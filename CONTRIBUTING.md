@@ -23,13 +23,11 @@ git checkout -b feature/you-feature-name
 
 ## Conventional Commits Format
 ```plain
-
 <type>(<scope>): <description>
 
 [optional body]
 
 [optional footer]
-
 ```
 ### Types:
 * `feat`: New feature (e.g., `feat(ingestion): add ANPDP connecter`)
@@ -63,6 +61,7 @@ Closes #4
 **Partner A** (Data Pipeline): `/backend/ingestion/`, `/backend/workers/`, `/backend/documents/`
 
 **Partner B** (Core App): `/backend/core/`, `/backend/api/`, `/backend/tasks/`
+
 **Shared**: `/backend/config/`, database migrations (coordinate), models
 
 ### Conflict Resolution
