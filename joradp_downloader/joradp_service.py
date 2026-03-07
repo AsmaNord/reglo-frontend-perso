@@ -3,34 +3,71 @@ from pathlib import Path
 from .downloader import download_pdf
 from .extractor import extract_text
 
-
-def generate_url(year: int, number: int) -> str:
-    """Generate JORADP PDF URL from year and number"""
-    # Format: https://www.joradp.dz/FTP/jo-arabe/'year'/A'year''number'.PDF
-    # year: 1964-now
-    # number should be 3 digits
-    number_str = f"{number:03d}"
-    return f"https://www.joradp.dz/FTP/jo-arabe/{year}/A{year}{number_str}.pdf"
+LANGUAGE_CONFIG = {
+    "ar": {"folder": "jo-arabe", "prefix": "A", "extension": ".pdf"},
+    "fr": {"folder": "jo-FRANCAIS", "prefix": "F", "extension": ".PDF"},
+}
 
 
-def download_issue(year: int, number: int):
+def generate_url(year: int, number: int, language: str = "ar") -> str:
+    if language not in LANGUAGE_CONFIG:
+        raise ValueError("language must be 'ar' or 'fr'")
 
-    url = generate_url(year, number)
+    config = LANGUAGE_CONFIG[language]
+    issue = f"{number:03d}"
+    return (
+        f"https://www.joradp.dz/FTP/{config['folder']}/"
+        f"{year}/{config['prefix']}{year}{issue}{config['extension']}"
+    )
 
-    path = Path(f"data/raw_joradp/{year}/A{year}{number:03d}.pdf")
 
-    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; 64x)"}
+def build_output_path(year: int, number: int, language: str, base_dir: Path) -> Path:
+    prefix = LANGUAGE_CONFIG[language]["prefix"]
+    extension = LANGUAGE_CONFIG[language]["extension"].lower()
+    filename = f"{prefix}{year}{number:03d}{extension}"
+    return base_dir / language / str(year) / filename
+
+
+def fetch_issue(
+    year: int,
+    number: int,
+    language: str = "ar",
+    base_dir: Path = Path("data/raw_joradp"),
+    headers: dict | None = None,
+    skip_existing: bool = True,
+):
+    url = generate_url(year, number, language)
+    path = build_output_path(year, number, language, base_dir)
+
+    if skip_existing and path.exists():
+        text = extract_text(path)
+        return {
+            "downloaded": False,
+            "already_exists": True,
+            "url": url,
+            "path": str(path),
+            "text_length": len(text),
+        }
+
+    if headers is None:
+        headers = {"User-Agent": "Mozilla/5.0"}
 
     success = download_pdf(url, path, headers)
-
     if not success:
-        return None
+        return {
+            "downloaded": False,
+            "already_exists": False,
+            "url": url,
+            "path": str(path),
+            "text_length": 0,
+        }
 
     text = extract_text(path)
-
     return {
-        "year": year,
-        "number": number,
+        "downloaded": True,
+        "already_exists": False,
+        "url": url,
         "path": str(path),
         "text_length": len(text),
+        "requires_ocr": len(text.strip()) < 500,
     }

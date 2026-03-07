@@ -1,4 +1,5 @@
 import json
+import time
 from pathlib import Path
 
 import fitz  # PuMuPdf
@@ -63,41 +64,52 @@ def extract_text(pdf_path: Path) -> str:
         return ""
 
 
-def main():
-    year = 2026
-    number = 1
+def process_range(year: int, start_num: int, end_num: int):
+    """Process multiple JORADP documents"""
+    raw_dir = Path(f"data/raw_joradp/{year}")
+    raw_dir.mkdir(parents=True, exist_ok=True)
 
-    url = generate_url(year, number)
-    pdf_path = Path(f"data/raw_joradp/{year}/A{year}{number:03d}.pdf")
-    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)"}
+    headers = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; 64x)"}
+    results = []
 
-    print(f"Step 1: Download {url}")
-    success = download_pdf(url, pdf_path, headers)
+    for num in range(start_num, end_num + 1):
+        url = generate_url(year, num)
+        pdf_path = raw_dir / f"A{year}{num:03}.pdf"
 
-    if success:
-        print("\nStep 2: Extract text")
+        print(f"\n[{num}/{end_num}] Processing...")
+        success = False
+
+        if pdf_path.exists():
+            print(f"Already exists: {pdf_path.name}")
+            success = True
+        else:
+            success = download_pdf(url, pdf_path, headers)
+        if not success:
+            continue
+
         text = extract_text(pdf_path)
 
-        result = {
-            "year": year,
-            "number": number,
-            "url": url,
-            "pdf_path": str(pdf_path),
-            "text_length": len(text),
-            "text_perview": text[:500],
-        }
+        results.append(
+            {
+                "year": year,
+                "number": num,
+                "url": url,
+                "filename": pdf_path.name,
+                "text_length": len(text),
+                "status": "success",
+            }
+        )
 
-        json_path = Path(f"data/joradp_{year}_{number:03d}.json")
-        json_path.parent.mkdir(parents=True, exist_ok=True)
+        time.sleep(2)  # 2 is safer (maybe change to 1)
 
-        with open(json_path, "w", encoding="utf-8") as f:
-            json.dump(result, f, indent=2, ensure_ascii=False)
+    with open(f"data/joradp_{year}_{start_num:03d}_{end_num:03d}.json", "w") as f:
+        json.dump(results, f, indent=2)
 
-        print(f"\nStep 3: Saved metadata to {json_path}")
-        print(f"\nText preview:\n{text[:200]}...")
+    print(f"\nCompleted: {len(results)} documents processed")
 
-    else:
-        print("Download failed, skippig extraction")
+
+def main():
+    process_range(2026, 10, 18)
 
 
 if __name__ == "__main__":
