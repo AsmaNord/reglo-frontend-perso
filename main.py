@@ -1,9 +1,9 @@
-from joradp_downloader.joradp_service import download_issue
+from joradp_downloader.joradp_service import fetch_issue
 
 
 def main():
 
-    result = download_issue(2026, 5)
+    result = fetch_issue(2026, 5)
 
     print(result)
 

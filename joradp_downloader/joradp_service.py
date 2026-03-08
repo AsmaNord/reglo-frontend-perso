@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from .downloader import download_pdf
+from .downloader import download_pdf, url_exists
 from .extractor import extract_text
 
 LANGUAGE_CONFIG = {
@@ -26,6 +26,25 @@ def build_output_path(year: int, number: int, language: str, base_dir: Path) -> 
     extension = LANGUAGE_CONFIG[language]["extension"].lower()
     filename = f"{prefix}{year}{number:03d}{extension}"
     return base_dir / language / str(year) / filename
+
+
+def find_latest_issue(
+    year: int,
+    language: str = "ar",
+    start_from: int = 300,
+    headers: dict | None = None,
+) -> int | None:
+
+    if headers is None:
+        headers = {"User-Agent": "Mozilla/5.0"}
+
+    for number in range(start_from, 0, -1):
+        url = generate_url(year, number, language)
+
+        if url_exists(url, headers=headers):
+            return number
+
+    return None
 
 
 def fetch_issue(

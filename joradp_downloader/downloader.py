@@ -3,6 +3,24 @@ from pathlib import Path
 import httpx
 
 
+def url_exists(url: str, headers: dict | None = None, timeout: int = 10) -> bool:
+    """Check if a URL exists"""
+
+    try:
+        response = httpx.head(url, headers=headers, timeout=timeout)
+
+        if response.status_code == 200:
+            return True
+
+        if response.status_code == 404:
+            return False
+
+        return False
+
+    except httpx.RequestError:
+        return False
+
+
 def download_pdf(url: str, save_path: Path, headers: dict) -> bool:
     """Download PDF, return True if success"""
     try:
