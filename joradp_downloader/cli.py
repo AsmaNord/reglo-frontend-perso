@@ -1,7 +1,7 @@
 import argparse
 from pathlib import Path
 
-from .joradp_service import fetch_issue
+from .joradp_service import fetch_issue, find_latest_issue
 
 
 def main():
@@ -22,6 +22,10 @@ def main():
     range_parser.add_argument("--language", choices=["ar", "fr"], default="ar")
     range_parser.add_argument("--output-dir", default="data/raw_joradp")
     range_parser.add_argument("--force", action="store_true")
+
+    latest_parser = subparsers.add_parser("latest", help="Find latest issue for a year")
+    latest_parser.add_argument("--year", type=int, required=True)
+    latest_parser.add_argument("--language", choices=["ar", "fr"], default="ar")
 
     args = parser.parse_args()
 
@@ -45,6 +49,17 @@ def main():
                 skip_existing=not args.force,
             )
             print(result)
+
+    elif args.command == "latest":
+        latest = find_latest_issue(
+            year=args.year,
+            language=args.language,
+        )
+
+        if latest is None:
+            print("No issue found")
+        else:
+            print(f"latest issue for {args.year} ({args.language}) is: {latest}")
 
 
 if __name__ == "__main__":
