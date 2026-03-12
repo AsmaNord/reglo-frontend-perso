@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from .downloader import download_pdf, url_exists
-from .extractor import extract_text
+from .extractor import extract_text, requires_ocr
 
 LANGUAGE_CONFIG = {
     "ar": {"folder": "jo-arabe", "prefix": "A", "extension": ".pdf"},
@@ -88,5 +88,5 @@ def fetch_issue(
         "url": url,
         "path": str(path),
         "text_length": len(text),
-        "requires_ocr": len(text.strip()) < 500,
+        "requires_ocr": requires_ocr(path),
     }
