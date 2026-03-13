@@ -1,5 +1,18 @@
 from rest_framework import serializers
 from .models import Source, Document, DocumentVersion, Section
+from apps.core.models import Domain
+
+
+class DomainSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Domain
+        fields = "__all__"
+
+
+class SectionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Section
+        fields = "__all__"
 
 
 class SourceSerializer(serializers.ModelSerializer):
