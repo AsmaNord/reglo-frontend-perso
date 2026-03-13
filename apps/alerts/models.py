@@ -26,6 +26,10 @@ class Alert(models.Model):
         ("IGNORED", "Ignored"),
     ]
 
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="alerts"
+    )
+
     version = models.ForeignKey(
         DocumentVersion, on_delete=models.CASCADE, related_name="alerts"
     )

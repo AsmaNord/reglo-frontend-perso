@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.regulatory",
     "apps.alerts",
+    "drf_spectacular",
 ]
 
 MIDDLEWARE = [
@@ -137,7 +138,15 @@ CORS_ALLOW_ALL_ORIGINS = True  # to authorise future communication Frontend - Ba
 AUTH_USER_MODEL = "core.User"
 
 REST_FRAMEWORK = {
+    "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",
     ),
+}
+
+SPECTACULAR_SETTINGS = {
+    "TITLE": "REGLO API",
+    "DESCRIPTION": "Regulatory monitoring platform API for businesses",
+    "VERSION": "1.0.0",
+    "SERVE_INCLUDE_SCHEMA": False,
 }

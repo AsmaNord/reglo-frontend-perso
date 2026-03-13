@@ -5,10 +5,21 @@ from .models import Alert
 class AlertSerializer(serializers.ModelSerializer):
     class Meta:
         model = Alert
-        fields = ["id", "keyword", "created_at"]
-        read_only_fields = ["id", "created_at"]
+        fields = [
+            "id",
+            "user",
+            "version",
+            "rule",
+            "alert_type",
+            "severity",
+            "status",
+            "content_excerpt",
+            "created_at",
+        ]
+        # 'user' is read-only because it's set automatically from the request context.
+        read_only_fields = ["id", "user", "created_at"]
 
     def create(self, validated_data):
-        # We automatically link the alert to the user who is logged in
+        # Automatically assign the logged-in user to the new alert.
         validated_data["user"] = self.context["request"].user
         return super().create(validated_data)
