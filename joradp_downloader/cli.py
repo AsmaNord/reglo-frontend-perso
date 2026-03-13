@@ -1,5 +1,5 @@
-import argparse
 from pathlib import Path
+import argparse
 
 from .joradp_service import fetch_issue, find_latest_issue
 
@@ -14,6 +14,12 @@ def main():
     issue_parser.add_argument("--language", choices=["ar", "fr"], default="ar")
     issue_parser.add_argument("--output-dir", default="data/raw_joradp")
     issue_parser.add_argument("--force", action="store_true")
+    issue_parser.add_argument(
+        "--ocr",
+        choices=["ask", "auto", "none"],
+        default="ask",
+        help="OCR behavior: ask(default), auto, or none",
+    )
 
     range_parser = subparsers.add_parser("range", help="Download a range of issues")
     range_parser.add_argument("--year", type=int, required=True)
@@ -22,6 +28,12 @@ def main():
     range_parser.add_argument("--language", choices=["ar", "fr"], default="ar")
     range_parser.add_argument("--output-dir", default="data/raw_joradp")
     range_parser.add_argument("--force", action="store_true")
+    range_parser.add_argument(
+        "--ocr",
+        choices=["ask", "auto", "none"],
+        default="ask",
+        help="OCR behavior: ask(default), auto, or none",
+    )
 
     latest_parser = subparsers.add_parser("latest", help="Find latest issue for a year")
     latest_parser.add_argument("--year", type=int, required=True)
@@ -36,6 +48,7 @@ def main():
             language=args.language,
             base_dir=Path(args.output_dir),
             skip_existing=not args.force,
+            ocr_mode=args.ocr,
         )
         print(result)
 
@@ -47,6 +60,7 @@ def main():
                 language=args.language,
                 base_dir=Path(args.output_dir),
                 skip_existing=not args.force,
+                ocr_mode=args.ocr,
             )
             print(result)
 

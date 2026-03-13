@@ -2,10 +2,11 @@ from pathlib import Path
 
 from .downloader import download_pdf, url_exists
 from .extractor import extract_text, requires_ocr
+from .ocr import ocr_pdf
 
 LANGUAGE_CONFIG = {
     "ar": {"folder": "jo-arabe", "prefix": "A", "extension": ".pdf"},
-    "fr": {"folder": "jo-FRANCAIS", "prefix": "F", "extension": ".PDF"},
+    "fr": {"folder": "jo-FRANCAIS", "prefix": "F", "extension": ".pdf"},
 }
 
 
@@ -23,7 +24,7 @@ def generate_url(year: int, number: int, language: str = "ar") -> str:
 
 def build_output_path(year: int, number: int, language: str, base_dir: Path) -> Path:
     prefix = LANGUAGE_CONFIG[language]["prefix"]
-    extension = LANGUAGE_CONFIG[language]["extension"].lower()
+    extension = LANGUAGE_CONFIG[language]["extension"]
     filename = f"{prefix}{year}{number:03d}{extension}"
     return base_dir / language / str(year) / filename
 
@@ -54,6 +55,7 @@ def fetch_issue(
     base_dir: Path = Path("data/raw_joradp"),
     headers: dict | None = None,
     skip_existing: bool = True,
+    ocr_mode="ask",
 ):
     url = generate_url(year, number, language)
     path = build_output_path(year, number, language, base_dir)
@@ -66,6 +68,7 @@ def fetch_issue(
             "url": url,
             "path": str(path),
             "text_length": len(text),
+            "requires_ocr": requires_ocr(path),
         }
 
     if headers is None:
@@ -82,11 +85,29 @@ def fetch_issue(
         }
 
     text = extract_text(path)
+    needs_ocr = requires_ocr(path)
+
+    if needs_ocr:
+        if ocr_mode == "auto":
+            print("Running OCR...")
+            text = ocr_pdf(path)
+
+        elif ocr_mode == "ask":
+            answer = input("OCR detected. Run OCR? (y/n): ").lower()
+            if answer == "y":
+                print("Running OCR...")
+                text = ocr_pdf(path)
+
+    if text:
+        txt_path = path.with_suffix(".txt")
+        with open(txt_path, "w", encoding="utf-8") as f:
+            f.write(text)
+
     return {
         "downloaded": True,
         "already_exists": False,
         "url": url,
         "path": str(path),
         "text_length": len(text),
-        "requires_ocr": requires_ocr(path),
+        "requires_ocr": needs_ocr,
     }
