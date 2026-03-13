@@ -16,6 +16,7 @@ class DocumentVersionSerializer(serializers.ModelSerializer):
             "version_hash",
             "extracted_text",
             "extraction_method",
+            "pdf_path",  # So the API can store the path if needed
             "language",
         ]
 

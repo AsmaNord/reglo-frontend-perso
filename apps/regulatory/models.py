@@ -39,7 +39,7 @@ class DocumentVersion(models.Model):
     extracted_text = models.TextField()
     extraction_method = models.CharField(max_length=50)  # OCR, Text-Mining
     pdf_path = models.CharField(max_length=255, null=True, blank=True)
-    language = models.CharField(max_length=10, default="fr")  # fr, ar
+    language = models.CharField(max_length=10)  # fr, ar
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
