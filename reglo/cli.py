@@ -1,7 +1,38 @@
-from pathlib import Path
 import argparse
+import time
+from pathlib import Path
 
-from .joradp_service import fetch_issue, find_latest_issue
+from .sources.joradp.service import fetch_issue, find_latest_issue
+
+
+def format_result(issue_number: int, result: dict) -> str:
+    status = "DOWNLOADED" if result.get("downloaded") else "SKIPPED"
+
+    if result.get("download_error"):
+        status = "ERROR"
+
+    ocr_needed = "YES" if result.get("requires_ocr") else "NO"
+    ocr_used = "YES" if result.get("ocr_used") else "NO"
+    chars = result.get("text_length", 0)
+
+    parts = [
+        f"Issue {issue_number:03d}",
+        f"Status: {status}",
+        f"OCR Needed: {ocr_needed}",
+        f"OCR Used: {ocr_used}",
+        f"Chars: {chars}",
+    ]
+
+    if result.get("already_exists"):
+        parts.append("Reason: already exists")
+
+    if result.get("download_error"):
+        parts.append(f"Download Error: {result['download_error']}")
+
+    if result.get("extraction_error"):
+        parts.append(f"Extraction Error: {result['extraction_error']}")
+
+    return " | ".join(parts)
 
 
 def main():
@@ -12,7 +43,7 @@ def main():
     issue_parser.add_argument("--year", type=int, required=True)
     issue_parser.add_argument("--number", type=int, required=True)
     issue_parser.add_argument("--language", choices=["ar", "fr"], default="ar")
-    issue_parser.add_argument("--output-dir", default="data/raw_joradp")
+    issue_parser.add_argument("--output-dir", default="data/joradp")
     issue_parser.add_argument("--force", action="store_true")
     issue_parser.add_argument(
         "--ocr",
@@ -26,7 +57,7 @@ def main():
     range_parser.add_argument("--start", type=int, required=True)
     range_parser.add_argument("--end", type=int, required=True)
     range_parser.add_argument("--language", choices=["ar", "fr"], default="ar")
-    range_parser.add_argument("--output-dir", default="data/raw_joradp")
+    range_parser.add_argument("--output-dir", default="data/joradp")
     range_parser.add_argument("--force", action="store_true")
     range_parser.add_argument(
         "--ocr",
@@ -50,7 +81,8 @@ def main():
             skip_existing=not args.force,
             ocr_mode=args.ocr,
         )
-        print(result)
+        print(format_result(args.number, result))
+        print("-" * 80)
 
     elif args.command == "range":
         for number in range(args.start, args.end + 1):
@@ -62,7 +94,9 @@ def main():
                 skip_existing=not args.force,
                 ocr_mode=args.ocr,
             )
-            print(result)
+            print(format_result(number, result))
+            print("-" * 80)
+            time.sleep(1.5)
 
     elif args.command == "latest":
         latest = find_latest_issue(

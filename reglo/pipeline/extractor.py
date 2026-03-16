@@ -1,7 +1,9 @@
 import fitz
 
+from reglo.pipeline.models import ExtractionResult
 
-def extract_text(pdf_path):
+
+def extract_text(pdf_path) -> ExtractionResult:
     """Extract text from PDF using PyMuPDF"""
 
     try:
@@ -9,13 +11,25 @@ def extract_text(pdf_path):
 
         with fitz.open(pdf_path) as doc:
             for page in doc:
-                text_parts.append(page.get_text() or "")  # better performance
+                text_parts.append(page.get_text() or "")
 
-        return "".join(text_parts)
+        text = "".join(text_parts)
+
+        return ExtractionResult(
+            success=True,
+            text=text,
+            text_length=len(text),
+            requires_ocr=False,
+        )
 
     except Exception as e:
-        print(f"Error extracting {pdf_path}: {e}")
-        return ""
+        return ExtractionResult(
+            success=False,
+            text="",
+            text_length=len(text),
+            requires_ocr=False,
+            error=str(e),
+        )
 
 
 def requires_ocr(pdf_path) -> bool:
