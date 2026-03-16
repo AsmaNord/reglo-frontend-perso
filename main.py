@@ -1,12 +1,4 @@
-from joradp_downloader.joradp_service import fetch_issue
-
-
-def main():
-
-    result = fetch_issue(2026, 5)
-
-    print(result)
-
+from reglo.cli import main
 
 if __name__ == "__main__":
     main()
