@@ -1,15 +1,28 @@
-# Python
+# Python & Environment
 __pycache__/
 *.py[cod]
 *$py.class
 venv/
+.venv/
+env/
 .env
 
-# Django
+# Django specific
 db.sqlite3
 media/
 staticfiles/
 
-# IDE
+# IDE & OS
 .vscode/
 .idea/
+.DS_Store
+Thumbs.db
+
+# Project data & Logs
+data/
+*.log
+
+# Build & Distribution
+dist/
+build/
+*.egg-info/
