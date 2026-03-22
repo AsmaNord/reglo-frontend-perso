@@ -68,7 +68,7 @@ def main():
 
     latest_parser = subparsers.add_parser("latest", help="Find latest issue for a year")
     latest_parser.add_argument("--year", type=int, required=True)
-    latest_parser.add_argument("--language", choices=["ar", "fr"], default="ar")  
+    latest_parser.add_argument("--language", choices=["ar", "fr"], default="ar")
 
     args = parser.parse_args()
 
