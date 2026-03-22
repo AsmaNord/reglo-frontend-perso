@@ -1,19 +1,20 @@
 ### What
-Brief description of changes
+Brief description
+
 ### Type
-* [] Feature
-* [] Fix
-* [] Docs
-* [] Refactor
+* [ ] Feature
+* [ ] Fix
+* [ ] Docs
+* [ ] Refactor
 ### Testing
-* [] Unit tests pass
-* [] Integration tested locally
-* [] Docker compose runs
+* [ ] Unit tests pass
+* [ ] Integration tested locally
+* [ ] Docker compose runs
 ### Checklist
-* [] Code followxs project style
-* [] Commits follow Conventional Commits
-* [] No secrets commited (check .env files)
-* [] Migration included if DB changes
-* [] Partner reviewd and approved
+* [ ] Code follows project style
+* [ ] Commits follow Conventional Commits
+* [ ] No secrets committed (check .env files)
+* [ ] Migration included if DB changes
+* [ ] Partner reviewed and approved
 ### Related Issues
 Closes #
