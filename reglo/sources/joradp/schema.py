@@ -27,7 +27,7 @@ class ActTypeNorm(str, Enum):
     ORDER = "ORDER"
     PRESIDENTIAL_DECREE = "PRESIDENTIAL_DECREE"
     EXECUTIVE_DECREE = "EXECUTIVE_DECREE"
-    MINISTERIAL_DECREE = "MINISTERIAL_DECREE"
+    MINISTERIAL_DESCISION = "MINISTERIAL_DESCISION"
     JOINT_MINISTERIAL_DESCISION = "JOINT_MINISTERIAL_DESCISION"
     DECISION = "DECISION"
     DELIBERATION = "DELIBERATION"
@@ -119,7 +119,7 @@ class Act(BaseModel):
     act_number_norm: Optional[str] = Field(
         default=None, description="Normalized act number, e.g. '14-153'"
     )
-    act_number_hijri: Optional[str] = Field(
+    act_date_hijri: Optional[str] = Field(
         default=None, description="Hijri act date as text"
     )
     act_date_gregorian: Optional[str] = Field(
