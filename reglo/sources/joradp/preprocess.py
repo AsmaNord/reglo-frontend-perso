@@ -6,6 +6,8 @@ from typing import Optional
 
 import fitz
 import re
+import shutil
+import subprocess
 import unicodedata
 
 
@@ -220,31 +222,124 @@ def score_candidate(candidate: ExtractionCandidate) -> float:
     return candidate.quality_score
 
 
+def build_poppler_candidate(pdf_path: Path) -> ExtractionCandidate:
+    pages_raw: list[str] = []
+    flags: list[str] = []
+
+    pdftotext_bin = shutil.which("pdftotext")
+    if pdftotext_bin is None:
+        return ExtractionCandidate(
+            name="poppler_pdftotext_layout",
+            source_type="pdf_direct",
+            pages_raw=[],
+            page_count=0,
+            flags=["pdftotext_not_found"],
+        )
+
+    try:
+        with fitz.open(pdf_path) as doc:
+            total_pages = len(doc)
+
+        for page_num in range(1, total_pages + 1):
+            proc = subprocess.run(
+                [
+                    pdftotext_bin,
+                    "-layout",
+                    "-enc",
+                    "UTF-8",
+                    "-f",
+                    str(page_num),
+                    "-l",
+                    str(page_num),
+                    str(pdf_path),
+                    "-",
+                ],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                check=False,
+            )
+
+            if proc.returncode != 0:
+                flags.append(f"pdftotext_page_{page_num}_failed")
+                pages_raw.append("")
+                continue
+
+            raw_text = proc.stdout.decode("utf-8", errors="replace")
+            text = _clean_page_whitespace(raw_text)
+            pages_raw.append(text)
+
+    except Exception as e:
+        return ExtractionCandidate(
+            name="poppler_pdftotext_layout",
+            source_type="pdf_direct",
+            pages_raw=[],
+            page_count=0,
+            flags=[f"pdftotext_exception:{type(e).__name__}"],
+        )
+
+    if not pages_raw:
+        flags.append("no_pages_extracted")
+
+    if any(not page.strip() for page in pages_raw):
+        flags.append("empty_pages_detected")
+
+    return ExtractionCandidate(
+        name="poppler_pdftotext_layout",
+        source_type="pdf_direct",
+        pages_raw=pages_raw,
+        page_count=len(pages_raw),
+        flags=flags,
+    )
+
+
+def choose_best_candidate(candidates: list[ExtractionCandidate]) -> ExtractionCandidate:
+    if not candidates:
+        raise ValueError("No exctraction candidates provided")
+
+    scored = sorted(
+        candidates,
+        key=lambda c: (c.quality_score, c.page_count),
+        reverse=True,
+    )
+    return scored[0]
+
+
 def preprocess_issue(
     pdf_path: Path, language: str, txt_path: Optional[Path] = None
 ) -> PreprocessingResult:
     try:
-        candidate = build_pymupdf_candidate(pdf_path)
-        score_candidate(candidate)
+        candidates = [
+            build_pymupdf_candidate(pdf_path),
+            build_poppler_candidate(pdf_path),
+        ]
 
-        pages_clean = normalize_pages(candidate.pages_raw)
-        joined_text = "_f".join(pages_clean)
+        for candidate in candidates:
+            score_candidate(candidate)
 
-        flags = list(candidate.flags)
+        best_candidate = choose_best_candidate(candidates)
 
-        requires_ocr = candidate.page_count == 0 or candidate.quality_score < 0.25
+        pages_clean = normalize_pages(best_candidate.pages_raw)
+        joined_text = "\f".join(pages_clean)
+
+        flags = list(best_candidate.flags)
+        for candidate in candidates:
+            flags.append(f"{candidate.name}_score:{candidate.quality_score}")
+
+        requires_ocr = (
+            best_candidate.page_count == 0 or best_candidate.quality_score < 0.25
+        )
 
         return PreprocessingResult(
             success=True,
             pdf_path=pdf_path,
             language=language,
-            engine_used=candidate.name,
-            source_type=candidate.source_type,
-            pages_raw=candidate.pages_raw,
+            engine_used=best_candidate.name,
+            source_type=best_candidate.source_type,
+            pages_raw=best_candidate.pages_raw,
             pages_clean=pages_clean,
-            page_count=candidate.page_count,
+            page_count=best_candidate.page_count,
             joined_text=joined_text,
-            quality_score=candidate.quality_score,
+            quality_score=best_candidate.quality_score,
             flags=flags,
             requires_ocr=requires_ocr,
             error=None,
@@ -255,8 +350,8 @@ def preprocess_issue(
             success=False,
             pdf_path=pdf_path,
             language=language,
-            engine_used="pymupdf_text",
-            source_type="pdf_direct",
+            engine_used="unknown",
+            source_type="unknown",
             pages_raw=[],
             pages_clean=[],
             page_count=0,
