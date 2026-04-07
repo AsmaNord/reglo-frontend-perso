@@ -1,0 +1,62 @@
+from django.db import models
+from apps.core.models import Domain
+
+
+class Source(models.Model):
+    name = models.CharField(max_length=100)  # e.g., JORADP
+    base_url = models.URLField()
+    source_type = models.CharField(max_length=50)  # HTML, RSS, API
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
+
+
+class Document(models.Model):
+    source = models.ForeignKey(
+        Source, on_delete=models.CASCADE, related_name="documents"
+    )
+    title = models.TextField()
+    url = models.URLField(unique=True)
+    publication_date = models.DateField()
+    content_type = models.CharField(max_length=50)  # PDF, HTML
+    journal_year = models.IntegerField(null=True, blank=True)
+    journal_number = models.IntegerField(null=True, blank=True)
+
+    # Many-to-Many with Domain via the intermediate table
+    domains = models.ManyToManyField(Domain, related_name="documents")
+
+    def __str__(self):
+        return f"{self.title[:50]}..."
+
+
+class DocumentVersion(models.Model):
+    document = models.ForeignKey(
+        Document, on_delete=models.CASCADE, related_name="versions"
+    )
+    version_hash = models.CharField(max_length=64)  # For change detection
+    extracted_text = models.TextField()
+    extraction_method = models.CharField(max_length=50)  # OCR, Text-Mining
+    pdf_path = models.CharField(max_length=255, null=True, blank=True)
+    language = models.CharField(max_length=10)  # fr, ar
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"Version of {self.document.id} - {self.created_at}"
+
+
+class Section(models.Model):
+    version = models.ForeignKey(
+        DocumentVersion, on_delete=models.CASCADE, related_name="sections"
+    )
+    title = models.CharField(max_length=255, null=True, blank=True)
+    content = models.TextField()
+    section_hash = models.CharField(max_length=64)
+    order = models.IntegerField()
+
+    class Meta:
+        ordering = ["order"]
+
+    def __str__(self):
+        return f"Section {self.order} - {self.version.id}"

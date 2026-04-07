@@ -27,3 +27,31 @@ data/
 dist/
 build/
 *.egg-info/
+# Python & Environment
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+env/
+.env
+
+# Django specific
+db.sqlite3
+media/
+staticfiles/
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Project data & Logs
+data/
+*.log
+
+# Build & Distribution
+dist/
+build/
+*.egg-info/
