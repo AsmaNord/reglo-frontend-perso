@@ -1,12 +1,13 @@
 from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticated
-from .models import Source, Document, Section
+from .models import Source, Document, Section, DocumentVersion
 from apps.core.models import Domain
 from .serializers import (
     SourceSerializer,
     DocumentSerializer,
     DomainSerializer,
     SectionSerializer,
+    DocumentVersionSerializer,
 )
 
 
@@ -62,4 +63,14 @@ class SectionViewSet(viewsets.ModelViewSet):
 
     queryset = Section.objects.all()
     serializer_class = SectionSerializer
+    permission_classes = [IsAuthenticated]
+
+
+class DocumentVersionViewSet(viewsets.ModelViewSet):
+    """
+    API endpoint pour mettre à jour les versions de documents (le texte extrait).
+    """
+
+    queryset = DocumentVersion.objects.all()
+    serializer_class = DocumentVersionSerializer
     permission_classes = [IsAuthenticated]

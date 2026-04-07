@@ -85,7 +85,7 @@ DATABASES = {
         "ENGINE": "django.db.backends.postgresql",
         "NAME": "reglo_db",
         "USER": "esma_user",
-        "PASSWORD": "very_very_hard_85_random",
+        "PASSWORD": "very_very_hard_85",
         "HOST": "127.0.0.1",  # Using 127.0.0.1 instead of localhost to avoid Linux bugs
         "PORT": "5432",
     }
@@ -150,3 +150,6 @@ SPECTACULAR_SETTINGS = {
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
 }
+
+# Augmentation de la limite à 10 Mo pour accepter les gros textes juridiques
+DATA_UPLOAD_MAX_MEMORY_SIZE = 10485760

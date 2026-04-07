@@ -31,7 +31,7 @@ def url_exists(
                 headers=headers,
                 timeout=timeout,
                 follow_redirects=True,
-                verify=DEFAULT_VERIFY,
+                verify=False,  # Désactivation de la vérification SSL si besoin
             )
 
             print(f"[url_exists] Status (response.status_code) for {url}")

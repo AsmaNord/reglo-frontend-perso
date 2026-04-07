@@ -26,12 +26,20 @@ class DocumentVersionSerializer(serializers.ModelSerializer):
         model = DocumentVersion
         fields = [
             "id",
+            "document",
             "version_hash",
             "extracted_text",
             "extraction_method",
             "pdf_path",  # So the API can store the path if needed
             "language",
         ]
+        # Pour mettre à jour le texte sans devoir renvoyer le hash ou la langue
+        extra_kwargs = {
+            "version_hash": {"required": False, "allow_blank": True},
+            "language": {"required": False},
+            "extraction_method": {"required": False},
+            "document": {"required": False},  # Pour ne pas casser le DocumentSerializer
+        }
 
 
 class DocumentSerializer(serializers.ModelSerializer):
