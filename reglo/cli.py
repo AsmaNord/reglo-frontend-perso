@@ -119,6 +119,11 @@ def main():
             skip_existing=not args.force,
             ocr_mode=args.ocr,
         )
+        # --- AJOUT PROFESSIONNEL : On sature le dictionnaire avec les métadonnées de contexte
+        # Si fetch_issue ne les a pas mis, on les ajoute pour que l'API les reçoive
+        result["year"] = result.get("year") or args.year
+        result["issue_number"] = result.get("issue_number") or args.number
+
         print(format_result(args.number, result))
         process_api_upload(result, args.language)
         print("-" * 40)

@@ -1,6 +1,8 @@
 from rest_framework import serializers
 from .models import Source, Document, DocumentVersion, Section
 from apps.core.models import Domain
+from django.db import models
+from django.db.models import Q
 
 
 class DomainSerializer(serializers.ModelSerializer):
@@ -22,6 +24,9 @@ class SourceSerializer(serializers.ModelSerializer):
 
 
 class DocumentVersionSerializer(serializers.ModelSerializer):
+    year = serializers.IntegerField(write_only=True, required=False)
+    issue_number = serializers.IntegerField(write_only=True, required=False)
+
     class Meta:
         model = DocumentVersion
         fields = [
@@ -30,20 +35,73 @@ class DocumentVersionSerializer(serializers.ModelSerializer):
             "version_hash",
             "extracted_text",
             "extraction_method",
-            "pdf_path",  # So the API can store the path if needed
+            "pdf_path",
             "language",
+            "year",
+            "issue_number",
         ]
-        # Pour mettre à jour le texte sans devoir renvoyer le hash ou la langue
         extra_kwargs = {
             "version_hash": {"required": False, "allow_blank": True},
             "language": {"required": False},
             "extraction_method": {"required": False},
-            "document": {"required": False},  # Pour ne pas casser le DocumentSerializer
+            "document": {"required": False},
         }
+
+    def create(self, validated_data):
+        year = validated_data.pop("year", None)
+        issue_number = validated_data.pop("issue_number", None)
+        document = validated_data.get("document")
+
+        # --- LOGIQUE DE LIAISON ET CRÉATION AUTOMATIQUE ---
+        if not document and year:
+            print(f"--- ANALYSE : Année {year}, Numéro {issue_number} ---")
+
+            # 1. Recherche STRICTE par année ET numéro
+            document = Document.objects.filter(
+                publication_date__year=year, title__icontains=f"n°{issue_number}"
+            ).first()
+
+            # 2. Si non trouvé, recherche de secours "Scraper" pour la même année
+            if not document:
+                document = Document.objects.filter(
+                    publication_date__year=year, title__icontains="Scraper"
+                ).first()
+
+            # 3. Si toujours rien, on CRÉE le document automatiquement
+            if not document:
+                print(f"--- CRÉATION AUTO DU DOCUMENT : n°{issue_number} ({year}) ---")
+                source, _ = Source.objects.get_or_create(name="joradp")
+
+                # Use a more reliable URL or a specific field to prevent duplicates
+                target_url = f"https://www.joradp.dz/HAR/Index.htm?year={year}&issue={issue_number}"
+
+                # Use 'url' as the lookup because it is unique in your database
+                document, created = Document.objects.get_or_create(
+                    url=target_url,
+                    defaults={
+                        "title": f"Journal Officiel n°{issue_number} - {year}",
+                        "publication_date": f"{year}-01-01",
+                        "source": source,
+                    },
+                )
+
+                if created:
+                    print(f"Nouveau document créé : {document.title}")
+                else:
+                    print(f"Document existant trouvé (via URL) : {document.title}")
+
+                validated_data["document"] = document
+
+        # Sécurité finale
+        if not validated_data.get("document"):
+            raise serializers.ValidationError(
+                {"document": "Impossible de lier ou créer un document parent."}
+            )
+
+        return super().create(validated_data)
 
 
 class DocumentSerializer(serializers.ModelSerializer):
-    # This allows the scraper to send versions along with the document
     versions = DocumentVersionSerializer(many=True)
 
     class Meta:
@@ -60,17 +118,13 @@ class DocumentSerializer(serializers.ModelSerializer):
         ]
 
     def create(self, validated_data):
-        # Extract the version data from the request
-        versions_data = validated_data.pop("versions")
-        domains_data = validated_data.pop("domains")
+        # On garde ici la logique de création groupée (Document + Versions)
+        versions_data = validated_data.pop("versions", [])
+        domains_data = validated_data.pop("domains", [])
 
-        # 1. Create the Document
         document = Document.objects.create(**validated_data)
-
-        # 2. Link the Domains
         document.domains.set(domains_data)
 
-        # 3. Create the linked Version(s)
         for version_data in versions_data:
             DocumentVersion.objects.create(document=document, **version_data)
 
