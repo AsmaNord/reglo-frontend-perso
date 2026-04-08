@@ -10,7 +10,12 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
+import os  # Add this
 from pathlib import Path
+from dotenv import load_dotenv  # Add this
+
+# Load the .env file from the root directory
+load_dotenv()
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -83,11 +88,11 @@ WSGI_APPLICATION = "config.wsgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": "reglo_db",
-        "USER": "esma_user",
-        "PASSWORD": "very_very_hard_85",
-        "HOST": "127.0.0.1",  # Using 127.0.0.1 instead of localhost to avoid Linux bugs
-        "PORT": "5432",
+        "NAME": os.getenv("DB_NAME", "reglo_db"),
+        "USER": os.getenv("DB_USER", "esma_user"),
+        "PASSWORD": os.getenv("DB_PASSWORD"),  # in the .env file
+        "HOST": os.getenv("DB_HOST", "127.0.0.1"),
+        "PORT": os.getenv("DB_PORT", "5432"),
     }
 }
 
