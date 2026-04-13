@@ -16,12 +16,17 @@ from .schema import (
 )
 
 
+_BIDI_CHARS = f"[{chr(0x200E)}{chr(0x200F)}{chr(0x202A)}-{chr(0x202E)}{chr(0xFEFF)}]"
+_BIDI_REGEX = re.compile(_BIDI_CHARS)
+
+
 def _clean_text(text: str) -> str:
+    text = _BIDI_REGEX.sub("", text)
     return re.sub(r"\s+", " ", text).strip()
 
 
 def _extract_issue_number(text: str) -> Optional[str]:
-    match = re.search(r"العدد\s*[:\-]?\s*(\d+)", text)
+    match = re.search(r"العدد\s+[:\-]?\s*(\d+)", text)
     return match.group(1) if match else None
 
 
@@ -82,7 +87,7 @@ def _match_section(line: str) -> tuple[Optional[str], SectionNorm]:
         return "مراسيم فردية", SectionNorm.INDIVIDUAL_DECREES
     if "قرارات" in s and "آراء" in s and "مقررات" in s:
         return "قرارات، مقررات، آراء", SectionNorm.DECISIONS_OPINIONS
-    if "إعلانات" and "بلاغات" in s:
+    if "إعلانات" in s and "بلاغات" in s:
         return "إعلانات و بلاغات", SectionNorm.ANNOUNCEMENTS
 
     return None, SectionNorm.UNKNOWN
