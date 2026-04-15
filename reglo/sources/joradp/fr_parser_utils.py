@@ -17,7 +17,7 @@ def extract_nature_reference_date(
     nature = nature_match.group(1).strip() if nature_match else None
 
     # Reference = after n°
-    ref_match = re.search(r"n°\s*([\d\-\/]+)", title)
+    ref_match = re.search(r"n°\s*([A-Za-z0-9.\-\/]+)", title)
     reference = ref_match.group(1).strip() if ref_match else None
 
     # Date = after "du"
