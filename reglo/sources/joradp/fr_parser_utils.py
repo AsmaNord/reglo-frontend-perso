@@ -7,7 +7,7 @@ def extract_nature_reference_date(
     title: str,
 ) -> Tuple[Optional[str], Optional[str], Optional[str]]:
     """Extract:
-    - nature (Décart, Arrêté, Décision...)
+    - nature (Décret, Arrêté, Décision...)
     - reference (24-57)
     - date (23 janvier 2024)
     """
