@@ -42,3 +42,20 @@ def normalize_title_for_search(title: str) -> str:
     text = "".join(ch for ch in text if unicodedata.category(ch) != "Mn")
 
     return text
+
+
+def extract_issue_metadata(text: str) -> tuple[str | None, str | None]:
+    """Extract issue-level metadata from the full journal text:
+    - journal number
+    - publication date
+    """
+
+    journal_match = re.search(r"N[°º]\s*([0-9]+)", text)
+    journal_number = journal_match.group(1) if journal_match else None
+
+    date_match = re.search(
+        r"Correspondant au\s+([0-9]{1,2}\s+\w+\s+[0-9]{4})", text, re.IGNORECASE
+    )
+    publication_date = date_match.group(1).strip() if date_match else None
+
+    return journal_number, publication_date

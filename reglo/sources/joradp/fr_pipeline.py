@@ -1,6 +1,7 @@
 from typing import List
 
 from reglo.sources.joradp.fr_models import LegalTextRecord
+from reglo.sources.joradp.fr_parser_utils import extract_issue_metadata
 from reglo.sources.joradp.fr_service import build_legal_text_record_from_title
 from reglo.sources.joradp.fr_splitter import split_into_legal_blocks
 
@@ -12,6 +13,8 @@ def build_records_from_issue_text(
     institution_or_ministry: str | None = None,
 ) -> List[LegalTextRecord]:
     """Build many structured records from one full journal text"""
+
+    journal_number, publication_date = extract_issue_metadata(text)
 
     blocks = split_into_legal_blocks(text)
     records: List[LegalTextRecord] = []
@@ -40,6 +43,9 @@ def build_records_from_issue_text(
             institution_or_ministry=institution_or_ministry,
             raw_text=block,
         )
+
+        record.journal_reference.journal_number = journal_number
+        record.journal_reference.publication_date = publication_date
 
         records.append(record)
 
