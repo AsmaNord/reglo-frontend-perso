@@ -246,3 +246,102 @@ def map_institution_to_sector(institution: str | None) -> str | None:
         return "AFFAIRES_SOCIALES"
 
     return None
+
+
+def extract_keywords_from_text(
+    title: str, raw_text: str, max_keywords: int = 12
+) -> list[str]:
+    """Extract simple keywords from title + text.
+    Prototype version:
+    - lowercase
+    - remove very short words
+    - remove common stopwords
+    - keep most repeatead useful words
+    """
+
+    stopwords = {
+        "de",
+        "du",
+        "des",
+        "la",
+        "le",
+        "les",
+        "et",
+        "ou",
+        "au",
+        "aux",
+        "un",
+        "une",
+        "en",
+        "à",
+        "a",
+        "par",
+        "pour",
+        "sur",
+        "dans",
+        "ce",
+        "cet",
+        "cette",
+        "ces",
+        "il",
+        "elle",
+        "ils",
+        "elles",
+        "du",
+        "au",
+        "aux",
+        "d",
+        "l",
+        "n",
+        "journal",
+        "officiel",
+        "république",
+        "algérienne",
+        "correspondant",
+        "article",
+        "articles",
+        # legal noise
+        "décision",
+        "décret",
+        "arrêté",
+        "loi",
+        "ordonnance",
+        "journal",
+        "officiel",
+        "république",
+        "algérienne",
+        # useless verbs / connectors
+        "portant",
+        "relative",
+        "modifiée",
+        "complétée",
+        "correspondant",
+        # dates
+        "janvier",
+        "février",
+        "mars",
+        "avril",
+        "mai",
+        "juin",
+        "juillet",
+        "août",
+        "septembre",
+        "octobre",
+        "noembre",
+        "décembre",
+        "rajab",
+        "safar",
+    }
+
+    text = f"{title} {raw_text}".lower()
+    words = re.findall(r"[a-zA-ZÀ-ÿ\-']{3,}", text)
+
+    counts = {}
+    for word in words:
+        if word in stopwords:
+            continue
+        counts[word] = counts.get(word, 0) + 1
+
+    sorted_words = sorted(counts.items(), key=lambda item: item[1], reverse=True)
+
+    return [word for word, _ in sorted_words[:max_keywords]]

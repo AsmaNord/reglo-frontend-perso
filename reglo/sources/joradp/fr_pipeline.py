@@ -5,6 +5,7 @@ from reglo.sources.joradp.fr_parser_utils import (
     clean_french_legal_block,
     extract_institution_headings,
     extract_issue_metadata,
+    extract_keywords_from_text,
     extract_page_positions,
     map_institution_to_sector,
 )
@@ -72,6 +73,11 @@ def build_records_from_issue_text(
 
         record.page_start = page
         record.journal_reference.page = page
+
+        record.keywords = extract_keywords_from_text(
+            title=record.title or "",
+            raw_text=record.raw_text,
+        )
 
         records.append(record)
 
