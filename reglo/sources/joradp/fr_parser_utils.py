@@ -59,3 +59,190 @@ def extract_issue_metadata(text: str) -> tuple[str | None, str | None]:
     publication_date = date_match.group(1).strip() if date_match else None
 
     return journal_number, publication_date
+
+
+def extract_page_from_block(block: str) -> int | None:
+    """Extract page number from a legal block.
+    Exemple inside block:
+    JOURNAL OFFICIEL DE LA REPUBLIQUE ALGERIENNE N° 05
+    26 Rajab 1446
+    46 janvier 2025
+    4
+    """
+
+    lines = [line.strip() for line in block.splitlines() if line.strip()]
+
+    for i, line in enumerate(lines):
+        if "JOURNAL OFFICIEL DE LA REPUBLIQUE ALGERIENNE" in line:
+            for next_line in lines[i + 1 : i + 6]:
+                if next_line.isdigit():
+                    return int(next_line)
+
+    return None
+
+
+def extract_page_positions(text: str) -> list[tuple[int, int]]:
+    """Find page numbers and their positions in the full text.
+    Return list of (page_number, index_in_text)
+    """
+
+    results = []
+
+    for match in re.finditer(r"\n(\d{1,3})\nJOURNAL OFFICIEL", text):
+        page = int(match.group(1))
+        pos = match.start()
+        results.append((page, pos))
+
+    return results
+
+
+def clean_french_legal_block(block: str) -> str:
+    """Light cleanup for French legal text blocks.
+    Keeps content, removes visual noise.
+    """
+
+    text = block
+
+    # remove long dotted lines
+    text = re.sub(r"\.{5,}", " ", text)
+
+    # remove repeated spaces and tabs
+    text = re.sub(r"[ \t]+", " ", text)
+
+    # join broken lines carefully
+    text = re.sub(r"\n+", "\n", text)
+
+    return text.strip()
+
+
+def extract_institution_headings(text: str) -> list[tuple[str, int]]:
+    """Extract institution or ministry headings and their positions in the full text.
+    Exemple headings:
+    - COUR CONSTITUTIONNELE
+    - MINISTERE DES FINANCES
+    - CONSEIL NATIONAL ECONOMIQUE, SOCIAL ET ENVIRONNEMENTAL
+    """
+
+    results = []
+    pattern = re.compile(
+        r"\n([A-ZÉÈÀÙÂÊÎÔÛÇ' ,\-]{5,})\n",
+        re.MULTILINE,
+    )
+
+    stop_words = {
+        "JOURNAL OFFICIEL",
+        "SOMMAIRE",
+        "DECRETS",
+        "ARRETES, DESICIONS ET AVIS",
+        "DESICIONS ET AVIS",
+        "CONVENTIONS ET ACCORDS INTERNATIONAUX",
+    }
+
+    for match in pattern.finditer(text):
+        heading = match.group(1).strip()
+
+        if heading in stop_words:
+            continue
+
+        if len(heading.split()) < 2:
+            continue
+
+        results.append((heading, match.start()))
+
+    return results
+
+
+def map_institution_to_sector(institution: str | None) -> str | None:
+    """Map institution or ministry to a prototype sector."""
+
+    if not institution:
+        return None
+
+    text = institution.lower()
+
+    if any(
+        key in text
+        for key in [
+            "présidence",
+            "cour constitutionnelle",
+            "cour des comptes",
+            "protection des données",
+            "transparence",
+            "migistrature",
+            "élections",
+            "parlement",
+            "défence",
+            "justice",
+        ]
+    ):
+        return "SOUVERAINETE"
+
+    if any(
+        key in text
+        for key in [
+            "finances",
+            "banque",
+            "industrie",
+            "commerce",
+            "energie",
+            "mines",
+        ]
+    ):
+        return "FINANCES_ET_ECONOMIE"
+
+    if any(
+        key in text
+        for key in [
+            "poste",
+            "télécommunications",
+            "travaux publics",
+            "transport",
+            "hydraulique",
+            "agriculture",
+            "pêche",
+        ]
+    ):
+        return "INFRASTRUCTURES_DE_BASE"
+
+    if any(
+        key in text
+        for key in [
+            "habitat",
+            "urbanisme",
+            "tourisme",
+            "artisanat",
+            "environnement",
+        ]
+    ):
+        return "SERVICES"
+
+    if any(
+        key in text
+        for key in [
+            "education",
+            "enseignement supérieur",
+            "culture",
+            "communication",
+            "formation",
+            "wakfs",
+            "affaires religieuses",
+        ]
+    ):
+        return "EDUCATION_ET_CULTURE"
+
+    if any(
+        key in text
+        for key in [
+            "travail",
+            "emploi",
+            "sécurité sociale",
+            "santé",
+            "solidarité",
+            "start-up",
+            "micro-entreprises",
+            "moujahidine",
+        ]
+    ):
+        return "AFFAIRES_SOCIALES"
+
+    return None
