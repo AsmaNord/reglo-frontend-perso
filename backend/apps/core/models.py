@@ -2,14 +2,6 @@ from django.contrib.auth.models import AbstractUser
 from django.db import models
 
 
-class Sector(models.Model):
-    name = models.CharField(max_length=255, unique=True)
-    description = models.TextField(blank=True)
-
-    def __str__(self):
-        return self.name
-
-
 class Domain(models.Model):
     name = models.CharField(max_length=255, unique=True)
     description = models.TextField(blank=True)
@@ -18,9 +10,22 @@ class Domain(models.Model):
         return self.name
 
 
+class Sector(models.Model):
+    name = models.CharField(max_length=255, unique=True)
+    description = models.TextField(blank=True)
+    # On ajoute cette ligne pour lier les domaines réglementaires par défaut
+    default_domains = models.ManyToManyField(Domain, related_name="sectors", blank=True)
+
+    def __str__(self):
+        return self.name
+
+
 class Company(models.Model):
     name = models.CharField(max_length=255)
     sectors = models.ManyToManyField(Sector, related_name="companies")
+    subscribed_domains = models.ManyToManyField(
+        "Domain", related_name="subscribed_companies", blank=True
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
