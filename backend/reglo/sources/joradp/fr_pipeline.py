@@ -1,5 +1,6 @@
 from typing import List
 
+from reglo.sources.joradp.fr_issue import extract_body_pages
 from reglo.sources.joradp.fr_models import LegalTextRecord
 from reglo.sources.joradp.fr_parser_utils import (
     clean_french_legal_block,
@@ -25,7 +26,10 @@ def build_records_from_issue_text(
     page_positions = extract_page_positions(text)
     institution_positions = extract_institution_headings(text)
 
-    blocks = split_into_legal_blocks(text)
+    body_pages = extract_body_pages(text)
+    body_text = "\n\n".join(page_text for _, page_text in body_pages)
+
+    blocks = split_into_legal_blocks(body_text)
     records: List[LegalTextRecord] = []
 
     for block in blocks:

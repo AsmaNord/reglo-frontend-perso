@@ -60,3 +60,42 @@ class Section(models.Model):
 
     def __str__(self):
         return f"Section {self.order} - {self.version.id}"
+
+
+class LegalTextRecord(models.Model):
+    document_version = models.ForeignKey(
+        DocumentVersion, on_delete=models.CASCADE, related_name="legal_records"
+    )
+
+    source = models.CharField(max_length=50, default="JORADP")
+    language = models.CharField(max_length=5, default="fr")
+
+    issue_year = models.IntegerField(null=True, blank=True)
+
+    journal_number = models.CharField(max_length=10, null=True, blank=True)
+    publication_date = models.CharField(max_length=100, null=True, blank=True)
+
+    sector = models.CharField(max_length=255, null=True, blank=True)
+    institution = models.CharField(max_length=255, null=True, blank=True)
+
+    nature = models.CharField(max_length=100, null=True, blank=True)
+    text_reference = models.CharField(max_length=255, null=True, blank=True)
+
+    title = models.TextField(null=True, blank=True)
+    normalized_title = models.TextField(null=True, blank=True)
+
+    page_start = models.IntegerField(null=True, blank=True)
+    page_end = models.IntegerField(null=True, blank=True)
+
+    raw_text = models.TextField()
+
+    keywords = models.JSONField(default=list, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["sector"]),
+            models.Index(fields=["institution"]),
+            models.Index(fields=["nature"]),
+        ]
