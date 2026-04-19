@@ -59,7 +59,7 @@ const AdminValidation = () => {
     return (
         <div>
             <h2 style={{ color: '#2c3e50', marginBottom: '10px' }}>Validations en attente</h2>
-            <p style={{ color: '#7f8c8d', marginBottom: '30px' }}>Approuvez les nouveaux comptes pour leur donner accès à Regolo.</p>
+            <p style={{ color: '#7f8c8d', marginBottom: '30px' }}>Approuvez les nouveaux comptes pour leur donner accès à Reglo.</p>
 
             <div style={containerStyle}>
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
