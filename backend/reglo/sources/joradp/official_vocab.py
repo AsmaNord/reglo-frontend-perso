@@ -4,20 +4,23 @@ from typing import Any
 
 
 def normalize_official_label(value: str) -> str:
-    """Normalize a raw official label so matching is stable across:
-    - accents
-    - apostrophe variants
-    - duplicated spaces
-    - casing
-    """
     if not value:
         return ""
 
     text = value.strip().upper()
     text = text.replace("’", "'").replace("`", "'").replace("´", "'")
+    text = re.sub(r"\b([A-Z])\s+(?=[A-Z]\b)", r"\1", text)
     text = unicodedata.normalize("NFD", text)
     text = "".join(ch for ch in text if unicodedata.category(ch) != "Mn")
+    text = re.sub(r"[^A-Z0-9'°º/\-(), ]+", " ", text)
     text = re.sub(r"\s+", " ", text)
+    tokens = text.split()
+    deduped: list[str] = []
+    for token in tokens:
+        if deduped and deduped[-1] == token:
+            continue
+        deduped.append(token)
+    text = " ".join(deduped)
 
     return text
 
@@ -29,6 +32,7 @@ def _entry(
     *,
     is_active: bool = True,
     kind: str | None = None,
+    sector_key: str | None = None,
 ) -> dict[str, Any]:
     item: dict[str, Any] = {
         "key": key,
@@ -38,6 +42,8 @@ def _entry(
     }
     if kind is not None:
         item["kind"] = kind
+    if sector_key is not None:
+        item["sector_key"] = sector_key
     return item
 
 
@@ -127,6 +133,7 @@ OFFICIAL_AUTHORITIES = [
         "presidence_republique",
         "PRESIDENCE DE LA REPUBLIQUE",
         kind="presidency",
+        sector_key="presidence_de_la_republique",
         aliases=[
             "PRESIDENCE DE L'ETAT",
             "PRESIDENCE DE L'EXECUTIF PROVISOIRE",
@@ -138,6 +145,7 @@ OFFICIAL_AUTHORITIES = [
         "premier_ministre",
         "PREMIER MINISTRE",
         kind="prime_ministry",
+        sector_key="chef_du_gouvernement",
         aliases=[
             "CHEF DU GOUVERNEMENT",
             "MINISTERE/CHEF DU GOUVERNEMENT",
@@ -148,199 +156,278 @@ OFFICIAL_AUTHORITIES = [
         "secretariat_general_gouvernement",
         "SECRETARIAT GENERAL DU GOUVERNEMENT",
         kind="secretariat",
+        sector_key="chef_du_gouvernement",
         aliases=["SGG"],
     ),
     _entry(
         "assemblee_populaire_nationale",
         "ASSEMBLEE POPULAIRE NATIONALE",
         kind="parliament",
+        sector_key="parlement",
         aliases=["APN"],
     ),
-    _entry("parlement", "PARLEMENT", kind="parliament"),
-    _entry("conseil_de_la_nation", "CONSEIL DE LA NATION", kind="parliament"),
+    _entry("parlement", "PARLEMENT", kind="parliament", sector_key="parlement"),
+    _entry(
+        "conseil_de_la_nation",
+        "CONSEIL DE LA NATION",
+        kind="parliament",
+        sector_key="parlement",
+    ),
     _entry(
         "cour_constitutionnelle",
         "COUR CONSTITUTIONNELLE",
         kind="court",
+        sector_key="justice",
         aliases=[
             "CONSEIL CONSTITUTIONNEL",
             "CONS. CONSTITUTIONNEL",
             "COUR CONSTITUTION",
         ],
     ),
-    _entry("cour_supreme", "COUR SUPREME", kind="court"),
-    _entry("cour_des_comptes", "COUR DES COMPTES", kind="court"),
+    _entry("cour_supreme", "COUR SUPREME", kind="court", sector_key="justice"),
+    _entry("cour_des_comptes", "COUR DES COMPTES", kind="court", sector_key="finances"),
     _entry(
         "conseil_etat",
         "CONSEIL D'ETAT",
         kind="court",
+        sector_key="justice",
         aliases=["CONS. ETAT"],
     ),
-    _entry("tribunal_des_conflits", "TRIBUNAL DES CONFLITS", kind="court"),
-    _entry("haut_comite_etat", "HAUT COMITE D'ETAT", kind="other", aliases=["HCE"]),
+    _entry(
+        "tribunal_des_conflits",
+        "TRIBUNAL DES CONFLITS",
+        kind="court",
+        sector_key="justice",
+    ),
+    _entry(
+        "haut_comite_etat",
+        "HAUT COMITE D'ETAT",
+        kind="other",
+        sector_key="presidence_de_la_republique",
+        aliases=["HCE"],
+    ),
     _entry(
         "autorite_protection_donnees",
         "AUTORITE NATIONALE DE PROTECTION DES DONNEES A CARACTERE PERSONNEL",
         kind="authority",
+        sector_key="droits_de_l_homme",
     ),
     _entry(
         "autorite_elections",
         "AUTORITE NATIONALE INDEPENDANTE DES ELECTIONS",
         kind="authority",
+        sector_key="parlement",
     ),
     _entry(
         "haute_autorite_transparence",
         "HAUTE AUTORITE DE TRANSPARENCE, DE PREVENTION ET DE LUTTE CONTRE LA CORRUPTION",
         kind="authority",
+        sector_key="justice",
     ),
     _entry(
         "haut_commissariat_amazighite",
         "HAUT COMMISSARIAT DE REHABILITATION DE L'AMAZIGHITE",
         kind="authority",
+        sector_key="culture",
         aliases=["HAUT COMMISSARIAT A LA REHABILITATION DE L'AMAZIGHITE"],
     ),
     _entry(
         "haut_commissariat_numerisation",
         "HAUT COMMISSARIAT A LA NUMERISATION",
         kind="authority",
+        sector_key="postes_et_telecommunications",
     ),
     _entry(
         "haute_commission_recours_investissement",
         "HAUTE COMMISSION DES RECOURS LIES A L'INVESTISSEMENT",
         kind="authority",
+        sector_key="economie",
     ),
     _entry(
         "haute_instance_surveillance_elections",
         "HAUTE INSTANCE INDEPENDANTE DE SURVEILLANCE DES ELECTIONS",
         kind="authority",
+        sector_key="parlement",
     ),
-    _entry("haut_conseil_islamique", "HAUT CONSEIL ISLAMIQUE", kind="council"),
     _entry(
-        "haut_conseil_langue_arabe", "HAUT CONSEIL DE LA LANGUE ARABE", kind="council"
+        "haut_conseil_islamique",
+        "HAUT CONSEIL ISLAMIQUE",
+        kind="council",
+        sector_key="affaires_religieuses",
     ),
-    _entry("haut_conseil_securite", "HAUT CONSEIL DE SECURITE", kind="council"),
-    _entry("conseil_concurrence", "CONSEIL DE LA CONCURRENCE", kind="council"),
+    _entry(
+        "haut_conseil_langue_arabe",
+        "HAUT CONSEIL DE LA LANGUE ARABE",
+        kind="council",
+        sector_key="culture",
+    ),
+    _entry(
+        "haut_conseil_securite",
+        "HAUT CONSEIL DE SECURITE",
+        kind="council",
+        sector_key="surete_nationale",
+    ),
+    _entry(
+        "conseil_concurrence",
+        "CONSEIL DE LA CONCURRENCE",
+        kind="council",
+        sector_key="commerce",
+    ),
     _entry(
         "conseil_national_droits_homme",
         "CONSEIL NATIONAL DES DROITS DE L'HOMME",
         kind="council",
+        sector_key="droits_de_l_homme",
         aliases=["CNDH"],
     ),
     _entry(
         "conseil_national_economique_social",
         "CONSEIL NATIONAL ECONOMIQUE ET SOCIAL",
         kind="council",
+        sector_key="economie",
         aliases=["CNES"],
     ),
     _entry(
         "conseil_national_economique_social_environnemental",
         "CONSEIL NATIONAL ECONOMIQUE, SOCIAL ET ENVIRONNEMENTAL",
         kind="council",
+        sector_key="economie",
         aliases=["CNESE"],
     ),
     _entry(
         "conseil_national_recherche_scientifique_technologies",
         "CONSEIL NATIONAL DE LA RECHERCHE SCIENTIFIQUE ET DES TECHNOLOGIES",
         kind="council",
+        sector_key="recherche_scientifique",
     ),
     _entry(
         "conseil_superieur_education",
         "CONSEIL SUPERIEUR DE L'EDUCATION",
         kind="council",
+        sector_key="education_et_enseignement_superieur",
     ),
     _entry(
         "conseil_superieur_information",
         "CONSEIL SUPERIEUR DE L'INFORMATION",
         kind="council",
+        sector_key="information",
     ),
     _entry(
-        "conseil_superieur_jeunesse", "CONSEIL SUPERIEUR DE LA JEUNESSE", kind="council"
+        "conseil_superieur_jeunesse",
+        "CONSEIL SUPERIEUR DE LA JEUNESSE",
+        kind="council",
+        sector_key="jeunesse_et_sport",
     ),
     _entry(
         "conseil_superieur_langue_arabe",
         "CONSEIL SUPERIEUR DE LA LANGUE ARABE",
         kind="council",
+        sector_key="culture",
     ),
     _entry(
         "conseil_superieur_magistrature",
         "CONSEIL SUPERIEUR DE LA MAGISTRATURE",
         kind="council",
+        sector_key="justice",
     ),
     _entry(
         "conseil_national_transition",
         "CONSEIL NATIONAL DE TRANSITION",
         kind="council",
+        sector_key="parlement",
         aliases=["CNT"],
     ),
     _entry(
         "commission_nationale_supervision_elections",
         "COMMISSION NATIONALE DE SUPERVISION DES ELECTIONS",
         kind="commission",
+        sector_key="parlement",
     ),
     _entry(
         "commission_reforme_systeme_educatif",
         "COMMISSION NATIONALE DE LA REFORME DU SYSTEME EDUCATIF",
         kind="commission",
+        sector_key="education_et_enseignement_superieur",
     ),
     _entry(
         "commission_prevention_lutte_cancer",
         "COMMISSION NATIONALE DE PREVENTION ET DE LUTTE CONTRE LE CANCER",
         kind="commission",
+        sector_key="sante",
     ),
-    _entry("djamaa_el_djazair", "DJAMAA EL DJAZAIR", kind="other"),
+    _entry(
+        "djamaa_el_djazair",
+        "DJAMAA EL DJAZAIR",
+        kind="other",
+        sector_key="affaires_religieuses",
+    ),
     _entry(
         "parti_front_liberation_nationale",
         "PARTI DU FRONT DE LIBERATION NATIONALE",
         kind="other",
+        sector_key="parlement",
         aliases=["FLN"],
     ),
-    _entry("mediateur_republique", "MEDIATEUR DE LA REPUBLIQUE", kind="authority"),
+    _entry(
+        "mediateur_republique",
+        "MEDIATEUR DE LA REPUBLIQUE",
+        kind="authority",
+        sector_key="justice",
+    ),
     _entry(
         "observatoire_corruption",
         "OBSERVATOIRE NATIONAL DE SURVEILLANCE ET DE PREVENTION DE LA CORRUPTION",
         kind="authority",
+        sector_key="justice",
     ),
     _entry(
         "observatoire_societe_civile",
         "OBSERVATOIRE NATIONAL DE LA SOCIETE CIVILE",
         kind="authority",
+        sector_key="services",
     ),
     _entry(
         "observatoire_droits_homme",
         "OBSERVATOIRE NATIONAL DES DROITS DE L'HOMME",
         kind="authority",
+        sector_key="droits_de_l_homme",
         aliases=["ONDH"],
     ),
     _entry(
         "organe_corruption",
         "ORGANE NATIONAL DE PREVENTION ET DE LUTTE CONTRE LA CORRUPTION",
         kind="authority",
+        sector_key="justice",
     ),
     _entry(
         "organe_enfance",
         "ORGANE NATIONAL DE LA PROTECTION ET DE LA PROMOTION DE L'ENFANCE",
         kind="authority",
+        sector_key="affaires_sociales",
     ),
     _entry(
         "academie_langue_arabe",
         "ACADEMIE ALGERIENNE DE LA LANGUE ARABE",
         kind="academy",
+        sector_key="culture",
     ),
     _entry(
         "academie_sciences_technologies",
         "ACADEMIE ALGERIENNE DES SCIENCES ET DES TECHNOLOGIES",
         kind="academy",
+        sector_key="recherche_scientifique",
     ),
     _entry(
         "academie_langue_amazighe",
         "ACADEMIE ALGERIENNE DE LA LANGUE AMAZIGHE",
         kind="academy",
+        sector_key="culture",
     ),
-    # Ministries / canonical ministries
     _entry(
         "ministere_agriculture",
         "MINISTERE DE L'AGRICULTURE",
         kind="ministry",
+        sector_key="agriculture",
         aliases=[
             "MINISTERE DE L'AGRICULTURE ET DE LA PECHE",
             "MINISTERE DE L'AGRICULTURE ET DU DEVELOPPEMENT RURAL",
@@ -353,6 +440,7 @@ OFFICIAL_AUTHORITIES = [
         "ministere_affaires_etrangeres",
         "MINISTERE DES AFFAIRES ETRANGERES",
         kind="ministry",
+        sector_key="affaires_etrangeres",
         aliases=[
             "MINISTERE DES AFFAIRES ETRANGERES ET DE LA COMMUNAUTE NATIONALE A L'ETRANGER",
             "MINISTERE DES AFFAIRES ETRANGERES ET DE LA COOPERATION INTERNATIONALE",
@@ -363,6 +451,7 @@ OFFICIAL_AUTHORITIES = [
         "ministere_affaires_religieuses",
         "MINISTERE DES AFFAIRES RELIGIEUSES",
         kind="ministry",
+        sector_key="affaires_religieuses",
         aliases=[
             "MINISTERE DES AFFAIRES RELIGIEUSES ET DES WAKFS",
             "MINISTERE DES HABOUS",
@@ -372,6 +461,7 @@ OFFICIAL_AUTHORITIES = [
         "ministere_affaires_sociales",
         "MINISTERE DES AFFAIRES SOCIALES",
         kind="ministry",
+        sector_key="affaires_sociales",
         aliases=[
             "MINISTERE DE L'ACTION SOCIALE ET DE LA SOLIDARITE NATIONALE",
             "MINISTERE DE LA SOLIDARITE NATIONALE",
@@ -384,6 +474,7 @@ OFFICIAL_AUTHORITIES = [
         "ministere_amenagement_territoire",
         "MINISTERE DE L'AMENAGEMENT DU TERRITOIRE",
         kind="ministry",
+        sector_key="amenagement_du_territoire",
         aliases=[
             "MINISTERE DE L'AMENAGEMENT DU TERRITOIRE, DE L'ENVIRONNEMENT ET DU TOURISME",
             "MINISTERE DE L'AMENAGEMENT DU TERRITOIRE, DE L'ENVIRONNEMENT ET DE LA VILLE",
@@ -394,6 +485,7 @@ OFFICIAL_AUTHORITIES = [
         "ministere_commerce",
         "MINISTERE DU COMMERCE",
         kind="ministry",
+        sector_key="commerce",
         aliases=[
             "MINISTERE DU COMMERCE EXTERIEUR ET DE LA PROMOTION DES EXPORTATIONS",
             "MINISTERE DU COMMERCE INTERIEUR ET DE LA REGULATION DU MARCHE NATIONAL",
@@ -404,14 +496,14 @@ OFFICIAL_AUTHORITIES = [
         "ministere_communication",
         "MINISTERE DE LA COMMUNICATION",
         kind="ministry",
-        aliases=[
-            "MINISTERE DE LA COMMUNICATION ET DE LA CULTURE",
-        ],
+        sector_key="communication",
+        aliases=["MINISTERE DE LA COMMUNICATION ET DE LA CULTURE"],
     ),
     _entry(
         "ministere_culture",
         "MINISTERE DE LA CULTURE",
         kind="ministry",
+        sector_key="culture",
         aliases=[
             "MINISTERE DE LA CULTURE ET DES ARTS",
             "MINISTERE DE LA CULTURE ET DE LA COMMUNICATION",
@@ -422,14 +514,19 @@ OFFICIAL_AUTHORITIES = [
         "ministere_defense_nationale",
         "MINISTERE DE LA DEFENSE NATIONALE",
         kind="ministry",
+        sector_key="defense_nationale",
     ),
     _entry(
-        "ministere_droits_homme", "MINISTERE DES DROITS DE L'HOMME", kind="ministry"
+        "ministere_droits_homme",
+        "MINISTERE DES DROITS DE L'HOMME",
+        kind="ministry",
+        sector_key="droits_de_l_homme",
     ),
     _entry(
         "ministere_economie",
         "MINISTERE DE L'ECONOMIE",
         kind="ministry",
+        sector_key="economie",
         aliases=[
             "MINISTERE DE L'ECONOMIE NATIONALE",
             "MINISTERE DE L'ECONOMIE DE LA CONNAISSANCE, DES START-UP ET DES MICRO-ENTREPRISES",
@@ -439,6 +536,7 @@ OFFICIAL_AUTHORITIES = [
         "ministere_education_nationale",
         "MINISTERE DE L'EDUCATION NATIONALE",
         kind="ministry",
+        sector_key="education_et_enseignement_superieur",
         aliases=[
             "MINISTERE DE L'EDUCATION",
             "MINISTERE DE L'EDUCATION ET DE LA FORMATION",
@@ -450,6 +548,7 @@ OFFICIAL_AUTHORITIES = [
         "ministere_enseignement_superieur_recherche",
         "MINISTERE DE L'ENSEIGNEMENT SUPERIEUR ET DE LA RECHERCHE SCIENTIFIQUE",
         kind="ministry",
+        sector_key="education_et_enseignement_superieur",
         aliases=[
             "MINISTERE DE L'ENSEIGNEMENT SUPERIEUR",
             "MINISTERE DE L'ENSEIGNEMENT ET DE LA RECHERCHE SCIENTIFIQUE",
@@ -460,6 +559,7 @@ OFFICIAL_AUTHORITIES = [
         "ministere_energie",
         "MINISTERE DE L'ENERGIE",
         kind="ministry",
+        sector_key="energie",
         aliases=[
             "MINISTERE DE L'ENERGIE ET DES ENERGIES RENOUVELABLES",
             "MINISTERE DE L'ENERGIE ET DES INDUSTRIES PETROCHIMIQUES",
@@ -470,14 +570,14 @@ OFFICIAL_AUTHORITIES = [
         "ministere_energie_mines",
         "MINISTERE DE L'ENERGIE ET DES MINES",
         kind="ministry",
-        aliases=[
-            "MINISTERE DE L'ENERGIE ET DES MINES ET DES ENERGIES RENOUVELABLES",
-        ],
+        sector_key="energie",
+        aliases=["MINISTERE DE L'ENERGIE ET DES MINES ET DES ENERGIES RENOUVELABLES"],
     ),
     _entry(
         "ministere_environnement",
         "MINISTERE DE L'ENVIRONNEMENT",
         kind="ministry",
+        sector_key="environnement",
         aliases=[
             "MINISTERE DE L'ENVIRONNEMENT ET DES ENERGIES RENOUVELABLES",
             "MINISTERE DE L'ENVIRONNEMENT ET DE LA QUALITE DE LA VIE",
@@ -487,6 +587,7 @@ OFFICIAL_AUTHORITIES = [
         "ministere_equipement",
         "MINISTERE DE L'EQUIPEMENT",
         kind="ministry",
+        sector_key="equipement",
         aliases=[
             "MINISTERE DE L'EQUIPEMENT ET DE L'AMENAGEMENT DU TERRITOIRE",
             "MINISTERE DE L'EQUIPEMENT ET DU LOGEMENT",
@@ -496,14 +597,14 @@ OFFICIAL_AUTHORITIES = [
         "ministere_finances",
         "MINISTERE DES FINANCES",
         kind="ministry",
-        aliases=[
-            "MINISTERE DES FINANCES ET DU PLAN",
-        ],
+        sector_key="finances",
+        aliases=["MINISTERE DES FINANCES ET DU PLAN"],
     ),
     _entry(
         "ministere_formation_professionnelle",
         "MINISTERE DE LA FORMATION PROFESSIONNELLE",
         kind="ministry",
+        sector_key="formation_professionnelle",
         aliases=[
             "MINISTERE DE LA FORMATION PROFESSIONNELLE ET DE L'EMPLOI",
             "MINISTERE DE LA FORMATION ET DE L'ENSEIGNEMENT PROFESSIONNELS",
@@ -514,6 +615,7 @@ OFFICIAL_AUTHORITIES = [
         "ministere_habitat",
         "MINISTERE DE L'HABITAT",
         kind="ministry",
+        sector_key="habitat",
         aliases=[
             "MINISTERE DE L'HABITAT ET DE L'URBANISME",
             "MINISTERE DE L'HABITAT ET DE LA CONSTRUCTION",
@@ -526,6 +628,7 @@ OFFICIAL_AUTHORITIES = [
         "ministere_hydraulique",
         "MINISTERE DE L'HYDRAULIQUE",
         kind="ministry",
+        sector_key="hydraulique_et_eaux",
         aliases=[
             "MINISTERE DE L'HYDRAULIQUE, DE L'ENVIRONNEMENT ET DES FORETS",
             "MINISTERE DE L'HYDRAULIQUE ET DES FORETS",
@@ -540,6 +643,7 @@ OFFICIAL_AUTHORITIES = [
         "ministere_industrie",
         "MINISTERE DE L'INDUSTRIE",
         kind="ministry",
+        sector_key="industries",
         aliases=[
             "MINISTERE DE L'INDUSTRIE ET DE LA PROMOTION DES INVESTISSEMENTS",
             "MINISTERE DE L'INDUSTRIE, DE LA PETITE ET MOYENNE ENTREPRISE ET DE LA PROMOTION DE L'INVESTISSEMENT",
@@ -553,22 +657,21 @@ OFFICIAL_AUTHORITIES = [
         "ministere_industrie_pharmaceutique",
         "MINISTERE DE L'INDUSTRIE PHARMACEUTIQUE",
         kind="ministry",
-        aliases=[
-            "MINISTERE DE L'INDUSTRIE ET DE LA PRODUCTION PHARMACEUTIQUE",
-        ],
+        sector_key="industries",
+        aliases=["MINISTERE DE L'INDUSTRIE ET DE LA PRODUCTION PHARMACEUTIQUE"],
     ),
     _entry(
         "ministere_information",
         "MINISTERE DE L'INFORMATION",
         kind="ministry",
-        aliases=[
-            "MINISTERE DE L'INFORMATION ET DE LA CULTURE",
-        ],
+        sector_key="information",
+        aliases=["MINISTERE DE L'INFORMATION ET DE LA CULTURE"],
     ),
     _entry(
         "ministere_interieur",
         "MINISTERE DE L'INTERIEUR",
         kind="ministry",
+        sector_key="interieur_et_collectivites_locales",
         aliases=[
             "MINISTERE DE L'INTERIEUR ET DES COLLECTIVITES LOCALES",
             "MINISTERE DE L'INTERIEUR, DES COLLECTIVITES LOCALES ET DE L'AMENAGEMENT DU TERRITOIRE",
@@ -581,21 +684,27 @@ OFFICIAL_AUTHORITIES = [
         "ministere_jeunesse_sports",
         "MINISTERE DE LA JEUNESSE ET DES SPORTS",
         kind="ministry",
-        aliases=[
-            "MINISTERE DE LA JEUNESSE, DES SPORTS ET DU TOURISME",
-        ],
+        sector_key="jeunesse_et_sport",
+        aliases=["MINISTERE DE LA JEUNESSE, DES SPORTS ET DU TOURISME"],
     ),
-    _entry("ministere_justice", "MINISTERE DE LA JUSTICE", kind="ministry"),
+    _entry(
+        "ministere_justice",
+        "MINISTERE DE LA JUSTICE",
+        kind="ministry",
+        sector_key="justice",
+    ),
     _entry(
         "ministere_mines",
         "MINISTERE DES MINES",
         kind="ministry",
+        sector_key="mines",
         aliases=["MINISTERE DES MINES ET DE L'INDUSTRIE"],
     ),
     _entry(
         "ministere_moudjahidine",
         "MINISTERE DES MOUDJAHIDINE",
         kind="ministry",
+        sector_key="moudjahidine",
         aliases=[
             "MINISTERE DES MOUDJAHIDINE ET DES AYANTS DROIT",
             "MINISTERE DES ANCIENS MOUDJAHIDINES",
@@ -606,22 +715,26 @@ OFFICIAL_AUTHORITIES = [
         "ministere_numerisation_statistiques",
         "MINISTERE DE LA NUMERISATION ET DES STATISTIQUES",
         kind="ministry",
+        sector_key="prospective_et_statistique",
     ),
     _entry(
         "ministere_orientation_nationale",
         "MINISTERE DE L'ORIENTATION NATIONALE",
         kind="ministry",
+        sector_key="services",
     ),
     _entry(
         "ministere_pme",
         "MINISTERE DE LA PETITE ET MOYENNE ENTREPRISE",
         kind="ministry",
+        sector_key="industries",
         aliases=["MINISTERE DE LA PETITE ET MOYENNE ENTREPRISE ET DE L'ARTISANAT"],
     ),
     _entry(
         "ministere_postes_telecommunications",
         "MINISTERE DES POSTES ET TELECOMMUNICATIONS",
         kind="ministry",
+        sector_key="postes_et_telecommunications",
         aliases=[
             "MINISTERE DES POSTES, TELEGRAPHE ET TELEPHONE",
             "MINISTERE DES POSTES ET TELECOMMUNICATIONS, DES TECHNOLOGIES ET DU NUMERIQUE",
@@ -633,35 +746,41 @@ OFFICIAL_AUTHORITIES = [
         "ministere_peche",
         "MINISTERE DE LA PECHE ET DES PRODUCTIONS HALIEUTIQUES",
         kind="ministry",
+        sector_key="peche",
         aliases=["MINISTERE DE LA PECHE ET DES RESSOURCES HALIEUTIQUES"],
     ),
     _entry(
         "ministere_planification",
         "MINISTERE DE LA PLANIFICATION",
         kind="ministry",
+        sector_key="planification",
         aliases=["MINISTERE DE LA PLANIFICATION ET DE L'AMENAGEMENT DU TERRITOIRE"],
     ),
     _entry(
         "ministere_prospective_statistiques",
         "MINISTERE DE LA PROSPECTIVE ET DES STATISTIQUES",
         kind="ministry",
+        sector_key="prospective_et_statistique",
     ),
     _entry(
         "ministere_reconstruction",
         "MINISTERE DE LA RECONSTRUCTION, DES TRAVAUX PUBLICS ET DES TRANSPORTS",
         kind="ministry",
+        sector_key="travaux_publics",
         aliases=["MINISTERE DE LA RECONSTRUCTION ET DE L'HABITAT"],
     ),
     _entry(
         "ministere_reforme_administrative",
         "MINISTERE DE LA REFORME ADMINISTRATIVE ET DE LA FONCTION PUBLIQUE",
         kind="ministry",
+        sector_key="reforme_administrative",
         aliases=["MINISTERE DE LA RESTRUCTURATION INDUSTRIELLE ET DE LA PARTICIPATION"],
     ),
     _entry(
         "ministere_sante",
         "MINISTERE DE LA SANTE",
         kind="ministry",
+        sector_key="sante",
         aliases=[
             "MINISTERE DE LA SANTE PUBLIQUE",
             "MINISTERE DE LA SANTE PUBLIQUE ET DE LA POPULATION",
@@ -674,6 +793,7 @@ OFFICIAL_AUTHORITIES = [
         "ministere_tourisme",
         "MINISTERE DU TOURISME",
         kind="ministry",
+        sector_key="tourisme_et_artisanat",
         aliases=[
             "MINISTERE DU TOURISME ET DE L'ARTISANAT",
             "MINISTERE DU TOURISME, DE L'ARTISANAT ET DU TRAVAIL FAMILIAL",
@@ -683,6 +803,7 @@ OFFICIAL_AUTHORITIES = [
         "ministere_transports",
         "MINISTERE DES TRANSPORTS",
         kind="ministry",
+        sector_key="transport",
         aliases=[
             "MINISTERE DES TRANSPORTS ET DE LA PECHE",
             "MINISTERE DES TRANSPORTS ET DES TELECOMMUNICATIONS",
@@ -692,16 +813,17 @@ OFFICIAL_AUTHORITIES = [
         "ministere_travail",
         "MINISTERE DU TRAVAIL",
         kind="ministry",
+        sector_key="travail",
         aliases=[
             "MINISTERE DU TRAVAIL ET DES AFFAIRES SOCIALES",
             "MINISTERE DU TRAVAIL, DE L'EMPLOI ET DE LA SECURITE SOCIALE",
         ],
     ),
-    # Generic groups for historical delegated / state-secretary variants
     _entry(
         "ministere_delegue",
         "MINISTRE DELEGUE",
         kind="delegated_ministry",
+        sector_key="services",
         aliases=[
             "MINISTERE DELEGUE",
             "MINISTRE DELEGUE AUPRES DU MINISTRE",
@@ -714,25 +836,21 @@ OFFICIAL_AUTHORITIES = [
         "secretariat_etat",
         "SECRETARIAT D'ETAT",
         kind="secretariat",
-        aliases=[
-            "SOUS SECRETARIAT D'ETAT",
-        ],
+        sector_key="services",
+        aliases=["SOUS SECRETARIAT D'ETAT"],
     ),
-    _entry(
-        "sans_ministeres",
-        "SANS MINISTERES",
-        kind="other",
-    ),
+    _entry("sans_ministeres", "SANS MINISTERES", kind="other", sector_key="services"),
 ]
 
 
-def _build_lookup(entries: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
-    lookup: dict[str, dict[str, Any]] = {}
+def _build_lookup(entries: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    lookup: dict[str, list[dict[str, Any]]] = {}
 
     for entry in entries:
         labels = [entry["label"], *entry["aliases"]]
         for raw_label in labels:
-            lookup[normalize_official_label(raw_label)] = entry
+            normalized = normalize_official_label(raw_label)
+            lookup.setdefault(normalized, []).append(entry)
 
     return lookup
 
@@ -742,26 +860,87 @@ OFFICIAL_NATURE_LOOKUP = _build_lookup(OFFICIAL_NATURES)
 OFFICIAL_AUTHORITY_LOOKUP = _build_lookup(OFFICIAL_AUTHORITIES)
 
 
+def _best_match(
+    raw_label: str, lookup: dict[str, list[dict[str, Any]]]
+) -> dict[str, Any] | None:
+    normalized = normalize_official_label(raw_label)
+    if not normalized:
+        return None
+
+    exact = lookup.get(normalized)
+    if exact:
+        return exact[0]
+
+    candidates: list[tuple[int, dict[str, Any]]] = []
+    for candidate_label, entries in lookup.items():
+        if candidate_label in normalized or normalized in candidate_label:
+            for entry in entries:
+                candidates.append((len(candidate_label), entry))
+
+    if not candidates:
+        return None
+
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    return candidates[0][1]
+
+
 def find_official_sector(raw_label: str) -> dict[str, Any] | None:
-    return OFFICIAL_SECTOR_LOOKUP.get(normalize_official_label(raw_label))
+    return _best_match(raw_label, OFFICIAL_SECTOR_LOOKUP)
 
 
 def find_official_nature(raw_label: str) -> dict[str, Any] | None:
-    return OFFICIAL_NATURE_LOOKUP.get(normalize_official_label(raw_label))
+    return _best_match(raw_label, OFFICIAL_NATURE_LOOKUP)
 
 
 def find_official_authority(raw_label: str) -> dict[str, Any] | None:
-    normalized = normalize_official_label(raw_label)
+    return _best_match(raw_label, OFFICIAL_AUTHORITY_LOOKUP)
 
-    # Exact match first
-    entry = OFFICIAL_AUTHORITY_LOOKUP.get(normalized)
-    if entry:
-        return entry
 
-    # Fallback: contains / prefix-based match for noisy extracted strings
-    for candidate, authority in OFFICIAL_AUTHORITY_LOOKUP.items():
-        if candidate and (candidate in normalized or normalized in candidate):
-            return authority
+def _ministry_text_variants(label: str) -> list[str]:
+    normalized = normalize_official_label(label)
+    variants = {normalized}
+
+    variants.add(normalized.replace("MINISTERE", "MINISTRE"))
+
+    return [variant for variant in variants if variant]
+
+
+def find_ministry_mentioned_in_text(raw_text: str) -> dict[str, Any] | None:
+    normalized = normalize_official_label(raw_text)
+    if not normalized:
+        return None
+
+    candidates: list[tuple[int, dict[str, Any]]] = []
+
+    for entry in OFFICIAL_AUTHORITIES:
+        if entry.get("kind") != "ministry":
+            continue
+
+        labels = [entry["label"], *entry["aliases"]]
+        for raw_label in labels:
+            for variant in _ministry_text_variants(raw_label):
+                if variant in normalized:
+                    candidates.append((len(variant), entry))
+
+    if not candidates:
+        return None
+
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    return candidates[0][1]
+
+
+def infer_sector_from_authority_label(raw_label: str) -> dict[str, Any] | None:
+    authority = find_official_authority(raw_label)
+    if not authority:
+        return None
+
+    sector_key = authority.get("sector_key")
+    if not sector_key:
+        return None
+
+    for sector in OFFICIAL_SECTORS:
+        if sector["key"] == sector_key:
+            return sector
 
     return None
 
@@ -777,4 +956,6 @@ __all__ = [
     "find_official_sector",
     "find_official_nature",
     "find_official_authority",
+    "find_ministry_mentioned_in_text",
+    "infer_sector_from_authority_label",
 ]

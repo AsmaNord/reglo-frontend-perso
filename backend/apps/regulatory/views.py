@@ -1,8 +1,9 @@
 from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticated
-from .models import Source, Document, Section, DocumentVersion
+from .models import Document, DocumentVersion, LegalTextRecord, Section, Source
 from apps.core.models import Domain
 from .serializers import (
+    LegalTextRecordSerializer,
     SourceSerializer,
     DocumentSerializer,
     DomainSerializer,
@@ -74,3 +75,32 @@ class DocumentVersionViewSet(viewsets.ModelViewSet):
     queryset = DocumentVersion.objects.all()
     serializer_class = DocumentVersionSerializer
     permission_classes = [IsAuthenticated]
+
+
+class LegalTextRecordViewSet(viewsets.ReadOnlyModelViewSet):
+    queryset = LegalTextRecord.objects.all().order_by("-created_at")
+    serializer_class = LegalTextRecordSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        queryset = super().get_queryset()
+
+        document_version_id = self.request.query_params.get("document_version")
+        if document_version_id:
+            queryset = queryset.filter(document_version_id=document_version_id)
+
+        company_id = self.request.query_params.get("company")
+        if company_id:
+            queryset = queryset.filter(company_matches__company_id=company_id).distinct()
+
+        company_domain_key = self.request.query_params.get("company_domain")
+        if company_domain_key:
+            queryset = queryset.filter(
+                domain_matches__company_domain__key=company_domain_key
+            ).distinct()
+
+        review_required = self.request.query_params.get("review_required")
+        if review_required in {"true", "false"}:
+            queryset = queryset.filter(review_required=review_required == "true")
+
+        return queryset

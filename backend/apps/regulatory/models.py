@@ -1,5 +1,5 @@
 from django.db import models
-from apps.core.models import Domain
+from apps.core.models import Company, CompanyDomain, Domain
 
 
 class Source(models.Model):
@@ -76,10 +76,14 @@ class LegalTextRecord(models.Model):
     publication_date = models.CharField(max_length=100, null=True, blank=True)
 
     sector = models.CharField(max_length=255, null=True, blank=True)
+    sector_key = models.CharField(max_length=100, null=True, blank=True)
     institution = models.CharField(max_length=255, null=True, blank=True)
+    institution_key = models.CharField(max_length=100, null=True, blank=True)
 
     nature = models.CharField(max_length=100, null=True, blank=True)
+    nature_key = models.CharField(max_length=100, null=True, blank=True)
     text_reference = models.CharField(max_length=255, null=True, blank=True)
+    text_date = models.CharField(max_length=150, null=True, blank=True)
 
     title = models.TextField(null=True, blank=True)
     normalized_title = models.TextField(null=True, blank=True)
@@ -90,12 +94,62 @@ class LegalTextRecord(models.Model):
     raw_text = models.TextField()
 
     keywords = models.JSONField(default=list, blank=True)
+    metadata_confidence = models.FloatField(default=0.0)
+    review_required = models.BooleanField(default=False)
+    review_flags = models.JSONField(default=list, blank=True)
 
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         indexes = [
             models.Index(fields=["sector"]),
+            models.Index(fields=["sector_key"]),
             models.Index(fields=["institution"]),
+            models.Index(fields=["institution_key"]),
             models.Index(fields=["nature"]),
+            models.Index(fields=["nature_key"]),
+            models.Index(fields=["review_required"]),
+        ]
+
+
+class LegalTextDomainMatch(models.Model):
+    legal_text = models.ForeignKey(
+        LegalTextRecord, on_delete=models.CASCADE, related_name="domain_matches"
+    )
+    company_domain = models.ForeignKey(
+        CompanyDomain, on_delete=models.CASCADE, related_name="legal_text_matches"
+    )
+    confidence = models.FloatField(default=0.0)
+    reason_codes = models.JSONField(default=list, blank=True)
+    reason_detail = models.TextField(blank=True)
+    is_primary = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("legal_text", "company_domain")]
+        indexes = [
+            models.Index(fields=["company_domain"]),
+            models.Index(fields=["confidence"]),
+        ]
+
+
+class CompanyLegalTextMatch(models.Model):
+    company = models.ForeignKey(
+        Company, on_delete=models.CASCADE, related_name="legal_text_matches"
+    )
+    legal_text = models.ForeignKey(
+        LegalTextRecord, on_delete=models.CASCADE, related_name="company_matches"
+    )
+    confidence = models.FloatField(default=0.0)
+    matched_domain_keys = models.JSONField(default=list, blank=True)
+    reason_codes = models.JSONField(default=list, blank=True)
+    review_required = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = [("company", "legal_text")]
+        indexes = [
+            models.Index(fields=["company"]),
+            models.Index(fields=["legal_text"]),
+            models.Index(fields=["review_required"]),
         ]

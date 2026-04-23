@@ -1,3 +1,44 @@
 from django.test import TestCase
 
-# Create your tests here.
+from apps.alerts.services import get_notification_recipients
+from apps.core.models import Company, Domain, User
+
+
+class NotificationRecipientTests(TestCase):
+    def test_returns_manager_and_matching_collaborators_only(self):
+        company = Company.objects.create(name="Acme")
+        domain_hse = Domain.objects.create(name="HSE")
+        domain_finance = Domain.objects.create(name="Finance")
+
+        manager = User.objects.create_user(
+            username="manager@example.com",
+            email="manager@example.com",
+            password="StrongPass123",
+            company=company,
+            role="MANAGER",
+        )
+        matching = User.objects.create_user(
+            username="match@example.com",
+            email="match@example.com",
+            password="StrongPass123",
+            company=company,
+            role="COLLABORATOR",
+        )
+        non_matching = User.objects.create_user(
+            username="other@example.com",
+            email="other@example.com",
+            password="StrongPass123",
+            company=company,
+            role="COLLABORATOR",
+        )
+
+        matching.assigned_domains.add(domain_hse)
+        non_matching.assigned_domains.add(domain_finance)
+
+        recipients = get_notification_recipients(company, [domain_hse.id])
+
+        self.assertQuerySetEqual(
+            recipients.order_by("email"),
+            [manager.email, matching.email],
+            transform=lambda user: user.email,
+        )

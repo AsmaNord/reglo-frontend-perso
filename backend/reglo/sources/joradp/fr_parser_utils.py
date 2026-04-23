@@ -1,265 +1,279 @@
+from __future__ import annotations
+
 import re
-import unicodedata
+from collections import Counter
 from typing import Optional, Tuple
 
+from reglo.sources.joradp.official_vocab import (
+    OFFICIAL_NATURES,
+    find_ministry_mentioned_in_text,
+    find_official_authority,
+    find_official_nature,
+    infer_sector_from_authority_label,
+    normalize_official_label,
+)
 
-def extract_nature_reference_date(
-    title: str,
-) -> Tuple[Optional[str], Optional[str], Optional[str]]:
-    """Extract:
-    - nature (Décret, Arrêté, Décision...)
-    - reference (24-57)
-    - date (23 janvier 2024)
-    """
-
-    # Nature = first words before "n°"
-    nature_match = re.match(r"^(.*?)\s+n°", title, re.IGNORECASE)
-    nature = nature_match.group(1).strip() if nature_match else None
-
-    # Reference = after n°
-    ref_match = re.search(r"n°\s*([A-Za-z0-9.\-\/]+)", title)
-    reference = ref_match.group(1).strip() if ref_match else None
-
-    # Date = after "du"
-    date_match = re.search(r"du\s+(.+)$", title, re.IGNORECASE)
-    date = date_match.group(1).strip() if date_match else None
-
-    return nature, reference, date
+TITLE_START_RE = re.compile(
+    r"^(LOI(?: ORGANIQUE)?|ORDONNANCE|DECRET(?: PRESIDENTIEL| EXECUTIF| LEGISLATIF)?S?|ARRETE(?: INTERMINISTERIEL)?S?|DECISION(?: CONJOINTE| INTER)?S?|AVIS|PROCLAMATION|REGLEMENT|RESOLUTION)\b"
+)
+TITLE_OBJECT_RE = re.compile(
+    r"\b(portant|fixant|relatif(?:s|ves)? a|modifiant|completant|mettant fin|nommant|portant nomination|portant ratification|instituant|creant|determinant|approuvant)\b",
+    re.IGNORECASE,
+)
+SECTION_HEADING_LABELS = {
+    "LOIS",
+    "DECRETS",
+    "DECISIONS INDIVIDUELLES",
+    "ARRETES, DECISIONS ET AVIS",
+    "CONVENTIONS ET ACCORDS INTERNATIONAUX",
+}
 
 
-def normalize_title_for_search(title: str) -> str:
-    """Make title simpler for search:
-    - lowercase
-    - remove extra spaces
-    - remove accents
-    """
-
-    text = title.lower().strip()
-
-    text = " ".join(text.split())
-
-    text = unicodedata.normalize("NFD", text)
-    text = "".join(ch for ch in text if unicodedata.category(ch) != "Mn")
-
+def cleanup_line(line: str) -> str:
+    text = line.replace("\x0c", " ").replace("’", "'").replace("`", "'").strip()
+    text = re.sub(r"[ \t]+", " ", text)
+    if re.fullmatch(r"(?:[A-Z]\s+){2,}[A-Z]", text):
+        text = text.replace(" ", "")
     return text
 
 
-def extract_issue_metadata(text: str) -> tuple[str | None, str | None]:
-    """Extract issue-level metadata from the full journal text:
-    - journal number
-    - publication date
-    """
+def join_wrapped_lines(lines: list[str]) -> str:
+    parts: list[str] = []
+    for raw_line in lines:
+        line = cleanup_line(raw_line)
+        if not line:
+            continue
+        if parts and parts[-1].endswith("-"):
+            parts[-1] = parts[-1][:-1] + line
+        else:
+            parts.append(line)
+    joined = " ".join(parts)
+    joined = re.sub(r"\s+([,.;:])", r"\1", joined)
+    joined = re.sub(r"\(\s+", "(", joined)
+    joined = re.sub(r"\s+\)", ")", joined)
+    return joined.strip()
 
-    journal_match = re.search(r"N[°º]\s*([0-9]+)", text)
-    journal_number = journal_match.group(1) if journal_match else None
+
+def normalize_title_for_search(title: str) -> str:
+    return normalize_official_label(title).lower()
+
+
+def extract_issue_metadata(text: str) -> tuple[str | None, str | None]:
+    journal_number = None
+    publication_date = None
+
+    journal_match = re.search(r"N[°º]\s*(\d+)", text)
+    if journal_match:
+        journal_number = journal_match.group(1)
 
     date_match = re.search(
-        r"Correspondant au\s+([0-9]{1,2}\s+\w+\s+[0-9]{4})", text, re.IGNORECASE
+        r"correspondant au\s+(\d{1,2}\s+[A-Za-zA-ZÉÈÊÀÙÂÎÔÛÇéèêàùâîôûç]+\s+\d{4})",
+        text,
+        re.IGNORECASE,
     )
-    publication_date = date_match.group(1).strip() if date_match else None
+    if date_match:
+        publication_date = date_match.group(1).strip()
+    else:
+        fallback_date_match = re.search(
+            r"(\d{1,2}\s+[A-Za-zA-ZÉÈÊÀÙÂÎÔÛÇéèêàùâîôûç]+\s+\d{4})",
+            text,
+            re.IGNORECASE,
+        )
+        if fallback_date_match:
+            publication_date = fallback_date_match.group(1).strip()
 
     return journal_number, publication_date
 
 
-def extract_page_from_block(block: str) -> int | None:
-    """Extract page number from a legal block.
-    Exemple inside block:
-    JOURNAL OFFICIEL DE LA REPUBLIQUE ALGERIENNE N° 05
-    26 Rajab 1446
-    46 janvier 2025
-    4
-    """
-
-    lines = [line.strip() for line in block.splitlines() if line.strip()]
-
-    for i, line in enumerate(lines):
-        if "JOURNAL OFFICIEL DE LA REPUBLIQUE ALGERIENNE" in line:
-            for next_line in lines[i + 1 : i + 6]:
-                if next_line.isdigit():
-                    return int(next_line)
-
-    return None
-
-
-def extract_page_positions(text: str) -> list[tuple[int, int]]:
-    """Find page numbers and their positions in the full text.
-    Return list of (page_number, index_in_text)
-    """
-
-    results = []
-
-    for match in re.finditer(r"\n(\d{1,3})\nJOURNAL OFFICIEL", text):
-        page = int(match.group(1))
-        pos = match.start()
-        results.append((page, pos))
-
-    return results
-
-
 def clean_french_legal_block(block: str) -> str:
-    """Light cleanup for French legal text blocks.
-    Keeps content, removes visual noise.
-    """
-
-    text = block
-
-    # remove long dotted lines
-    text = re.sub(r"\.{5,}", " ", text)
-
-    # remove repeated spaces and tabs
+    text = block.replace("\r\n", "\n").replace("\r", "\n").replace("\x0c", "\n")
+    text = re.sub(r"\n{3,}", "\n\n", text)
     text = re.sub(r"[ \t]+", " ", text)
-
-    # join broken lines carefully
-    text = re.sub(r"\n+", "\n", text)
-
     return text.strip()
 
 
-def extract_institution_headings(text: str) -> list[tuple[str, int]]:
-    """Extract institution or ministry headings and their positions in the full text.
-    Exemple headings:
-    - COUR CONSTITUTIONNELE
-    - MINISTERE DES FINANCES
-    - CONSEIL NATIONAL ECONOMIQUE, SOCIAL ET ENVIRONNEMENTAL
-    """
+def is_separator_line(line: str) -> bool:
+    return bool(re.fullmatch(r"[-—H ]{4,}", cleanup_line(line)))
 
-    results = []
-    pattern = re.compile(
-        r"\n([A-ZÉÈÀÙÂÊÎÔÛÇ' ,\-]{5,})\n",
-        re.MULTILINE,
+
+def is_signature_line(line: str) -> bool:
+    normalized = normalize_official_label(line)
+    return normalized.startswith(
+        (
+            "LE PRESIDENT DE LA REPUBLIQUE",
+            "LE PREMIER MINISTRE",
+            "LE CHEF DU GOUVERNEMENT",
+            "LE MINISTRE",
+            "ET LE MINISTRE",
+            "LE WALI",
+            "LES MINISTRES",
+        )
     )
 
-    stop_words = {
-        "JOURNAL OFFICIEL",
-        "SOMMAIRE",
-        "DECRETS",
-        "ARRETES, DESICIONS ET AVIS",
-        "DESICIONS ET AVIS",
-        "CONVENTIONS ET ACCORDS INTERNATIONAUX",
-    }
 
-    for match in pattern.finditer(text):
-        heading = match.group(1).strip()
+def is_probable_title_start(line: str) -> bool:
+    first_alpha = next((character for character in line if character.isalpha()), "")
+    if first_alpha and not first_alpha.isupper():
+        return False
 
-        if heading in stop_words:
-            continue
-
-        if len(heading.split()) < 2:
-            continue
-
-        results.append((heading, match.start()))
-
-    return results
+    normalized = normalize_official_label(line)
+    if not normalized:
+        return False
+    if normalized in SECTION_HEADING_LABELS:
+        return False
+    if not TITLE_START_RE.match(normalized):
+        return False
+    return "DU " in normalized or "N°" in normalized or "Nº" in normalized
 
 
-def map_institution_to_sector(institution: str | None) -> str | None:
-    """Map institution or ministry to a prototype sector."""
+def looks_like_upper_heading(line: str) -> bool:
+    text = cleanup_line(line)
+    if not text:
+        return False
+    normalized = normalize_official_label(text)
+    if normalized.startswith("ARTICLE") or normalized.startswith("ART."):
+        return False
+    if is_probable_title_start(text) or is_signature_line(text):
+        return False
+    return text == text.upper() and len(normalized.split()) >= 1
 
-    if not institution:
-        return None
 
-    text = institution.lower()
+def extract_title_lines(lines: list[str], start_index: int) -> tuple[list[str], int]:
+    title_lines: list[str] = [cleanup_line(lines[start_index])]
+    index = start_index + 1
 
-    if any(
-        key in text
-        for key in [
-            "présidence",
-            "cour constitutionnelle",
-            "cour des comptes",
-            "protection des données",
-            "transparence",
-            "migistrature",
-            "élections",
-            "parlement",
-            "défence",
-            "justice",
-        ]
-    ):
-        return "SOUVERAINETE"
+    while index < len(lines):
+        candidate = cleanup_line(lines[index])
+        if not candidate:
+            break
+        if is_separator_line(candidate) or is_signature_line(candidate):
+            break
+        previous = title_lines[-1].rstrip()
+        previous_normalized = normalize_official_label(previous)
+        if (
+            is_probable_title_start(candidate)
+            and candidate != title_lines[0]
+            and not previous_normalized.endswith(
+                (" LE", " LA", " L'", " DU", " DE", " DES", " D'")
+            )
+        ):
+            break
+        if looks_like_upper_heading(candidate) and title_lines[-1].endswith("."):
+            break
 
-    if any(
-        key in text
-        for key in [
-            "finances",
-            "banque",
-            "industrie",
-            "commerce",
-            "energie",
-            "mines",
-        ]
-    ):
-        return "FINANCES_ET_ECONOMIE"
+        title_lines.append(candidate)
+        index += 1
 
-    if any(
-        key in text
-        for key in [
-            "poste",
-            "télécommunications",
-            "travaux publics",
-            "transport",
-            "hydraulique",
-            "agriculture",
-            "pêche",
-        ]
-    ):
-        return "INFRASTRUCTURES_DE_BASE"
+        if candidate.endswith(".") and len(title_lines) >= 1:
+            break
 
-    if any(
-        key in text
-        for key in [
-            "habitat",
-            "urbanisme",
-            "tourisme",
-            "artisanat",
-            "environnement",
-        ]
-    ):
-        return "SERVICES"
+    return title_lines, index - start_index
 
-    if any(
-        key in text
-        for key in [
-            "education",
-            "enseignement supérieur",
-            "culture",
-            "communication",
-            "formation",
-            "wakfs",
-            "affaires religieuses",
-        ]
-    ):
-        return "EDUCATION_ET_CULTURE"
 
-    if any(
-        key in text
-        for key in [
-            "travail",
-            "emploi",
-            "sécurité sociale",
-            "santé",
-            "solidarité",
-            "start-up",
-            "micro-entreprises",
-            "moujahidine",
-        ]
-    ):
-        return "AFFAIRES_SOCIALES"
+def extract_nature_reference_date(
+    title: str,
+) -> Tuple[Optional[dict[str, str]], Optional[str], Optional[str]]:
+    normalized_title = normalize_official_label(title)
+    nature_entry = None
+
+    def _nature_variants(raw_label: str) -> list[str]:
+        normalized = normalize_official_label(raw_label)
+        variants = {normalized}
+        plural_map = {
+            "LOI": "LOIS",
+            "DECRET": "DECRETS",
+            "DECRET EXECUTIF": "DECRETS EXECUTIFS",
+            "DECRET PRESIDENTIEL": "DECRETS PRESIDENTIELS",
+            "ARRETE": "ARRETES",
+            "ARRETE INTER": "ARRETES INTER",
+            "ARRETE INTERMINISTERIEL": "ARRETES INTERMINISTERIELS",
+            "DECISION": "DECISIONS",
+            "DECISION CONJOINTE": "DECISIONS CONJOINTES",
+            "DECISION INTER": "DECISIONS INTER",
+            "ORDONNANCE": "ORDONNANCES",
+            "AVIS": "AVIS",
+            "RESOLUTION": "RESOLUTIONS",
+        }
+        plural = plural_map.get(normalized)
+        if plural:
+            variants.add(plural)
+        return sorted(variants, key=len, reverse=True)
+
+    candidates: list[tuple[str, dict[str, str]]] = []
+    for entry in OFFICIAL_NATURES:
+        for raw_label in [entry["label"], *entry["aliases"]]:
+            for variant in _nature_variants(raw_label):
+                candidates.append((variant, entry))
+    candidates.sort(key=lambda item: len(item[0]), reverse=True)
+
+    for normalized_candidate, entry in candidates:
+        if normalized_title.startswith(normalized_candidate):
+            nature_entry = entry
+            break
+
+    if not nature_entry:
+        explicit_nature = find_official_nature(title)
+        if explicit_nature:
+            nature_entry = explicit_nature
+
+    reference = None
+    ref_match = re.search(r"n[°º]\s*([A-Za-z0-9.\-/]+)", title, re.IGNORECASE)
+    if ref_match:
+        reference = ref_match.group(1).strip()
+
+    text_date = None
+    date_match = re.search(
+        r"\bdu\s+(.+?)(?=\s+(?:portant|fixant|relatif|modifiant|completant|mettant|nommant|creant|instituant|approuvant|determinant)\b)",
+        title,
+        re.IGNORECASE,
+    )
+    if date_match:
+        text_date = date_match.group(1).strip()
+
+    return nature_entry, reference, text_date
+
+
+def extract_signatory_authority(lines: list[str]) -> dict[str, str] | None:
+    for line in lines[:10]:
+        normalized = normalize_official_label(line)
+        if normalized.startswith("LE PRESIDENT DE LA REPUBLIQUE"):
+            return find_official_authority("PRESIDENCE DE LA REPUBLIQUE")
+        if normalized.startswith("LE PREMIER MINISTRE") or normalized.startswith(
+            "LE CHEF DU GOUVERNEMENT"
+        ):
+            return find_official_authority("PREMIER MINISTRE")
+
+        authority = find_ministry_mentioned_in_text(line)
+        if authority:
+            return authority
 
     return None
+
+
+def extract_explicit_authority_from_text(
+    title: str, body_lines: list[str]
+) -> dict[str, str] | None:
+    explicit = find_ministry_mentioned_in_text(title)
+    if explicit:
+        return explicit
+
+    authority_from_signature = extract_signatory_authority(body_lines)
+    if authority_from_signature:
+        return authority_from_signature
+
+    return None
+
+
+def map_institution_to_sector(institution: str | None) -> Optional[dict[str, str]]:
+    if not institution:
+        return None
+    return infer_sector_from_authority_label(institution)
 
 
 def extract_keywords_from_text(
     title: str, raw_text: str, max_keywords: int = 12
 ) -> list[str]:
-    """Extract simple keywords from title + text.
-    Prototype version:
-    - lowercase
-    - remove very short words
-    - remove common stopwords
-    - keep most repeatead useful words
-    """
-
-    stopwords = {
+    stop_words = {
         "de",
         "du",
         "des",
@@ -270,78 +284,42 @@ def extract_keywords_from_text(
         "ou",
         "au",
         "aux",
-        "un",
-        "une",
         "en",
-        "à",
-        "a",
+        "sur",
         "par",
         "pour",
-        "sur",
         "dans",
+        "avec",
+        "une",
+        "un",
         "ce",
-        "cet",
         "cette",
         "ces",
-        "il",
-        "elle",
-        "ils",
-        "elles",
-        "du",
-        "au",
-        "aux",
         "d",
         "l",
         "n",
-        "journal",
-        "officiel",
-        "république",
-        "algérienne",
         "correspondant",
-        "article",
-        "articles",
-        # legal noise
-        "décision",
-        "décret",
-        "arrêté",
-        "loi",
-        "ordonnance",
-        "journal",
-        "officiel",
-        "république",
-        "algérienne",
-        # useless verbs / connectors
         "portant",
         "relative",
-        "modifiée",
-        "complétée",
-        "correspondant",
-        # dates
-        "janvier",
-        "février",
-        "mars",
-        "avril",
-        "mai",
-        "juin",
-        "juillet",
-        "août",
-        "septembre",
-        "octobre",
-        "noembre",
-        "décembre",
-        "rajab",
-        "safar",
+        "journal",
+        "officiel",
+        "republique",
+        "algerienne",
+        "article",
+        "chapitre",
+        "decret",
+        "decrets",
+        "arrete",
+        "arretes",
+        "decision",
+        "decisions",
+        "loi",
+        "lois",
     }
 
-    text = f"{title} {raw_text}".lower()
-    words = re.findall(r"[a-zA-ZÀ-ÿ\-']{3,}", text)
-
-    counts = {}
-    for word in words:
-        if word in stopwords:
-            continue
-        counts[word] = counts.get(word, 0) + 1
-
-    sorted_words = sorted(counts.items(), key=lambda item: item[1], reverse=True)
-
-    return [word for word, _ in sorted_words[:max_keywords]]
+    corpus = f"{title}\n{raw_text}"
+    normalized = normalize_official_label(corpus).lower()
+    words = re.findall(r"[a-zA-Z0-9]{3,}", normalized)
+    filtered = [word for word in words if word not in stop_words and not word.isdigit()]
+    counts = Counter(filtered)
+    return [word for word, _ in counts.most_common(max_keywords)]
