@@ -139,3 +139,38 @@ class LegalTextRelevanceTests(TestCase):
 
         company_match = CompanyLegalTextMatch.objects.get(legal_text=legal_text)
         self.assertEqual(company_match.company, company)
+
+    def test_company_match_is_created_when_company_domains_are_added_after_ingestion(self):
+        sample_text = SAMPLE_ISSUE_PATH.read_text(encoding="utf-8")
+        serializer = DocumentVersionSerializer(
+            data={
+                "document": self.document.id,
+                "version_hash": "hash-4",
+                "extracted_text": sample_text,
+                "extraction_method": "OCR",
+                "language": "fr",
+                "year": 2020,
+                "issue_number": 20,
+            }
+        )
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+        version = serializer.save()
+
+        legal_text = LegalTextRecord.objects.get(
+            document_version=version, text_reference="20-82"
+        )
+        self.assertEqual(
+            CompanyLegalTextMatch.objects.filter(legal_text=legal_text).count(), 0
+        )
+
+        company = Company.objects.create(name="Late Fish")
+        company.company_domains.add(
+            CompanyDomain.objects.get(key="agriculture_food_fisheries")
+        )
+
+        company_match = CompanyLegalTextMatch.objects.get(
+            company=company, legal_text=legal_text
+        )
+        self.assertEqual(
+            company_match.matched_domain_keys, ["agriculture_food_fisheries"]
+        )

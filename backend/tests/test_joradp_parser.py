@@ -3,7 +3,10 @@ import unittest
 
 from reglo.sources.joradp.fr_issue import build_issue_pages
 from reglo.sources.joradp.fr_parser_utils import extract_nature_reference_date
-from reglo.sources.joradp.fr_pipeline import build_records_from_issue_text, inspect_issue_structure
+from reglo.sources.joradp.fr_pipeline import (
+    build_records_from_issue_text,
+    inspect_issue_structure,
+)
 from reglo.sources.joradp.official_vocab import find_official_authority
 
 
@@ -51,7 +54,9 @@ class JoradpFrenchParserTests(unittest.TestCase):
         )
         self.assertIn("MINISTERE DE L'INTERIEUR", authority_events)
         self.assertIn("MINISTERE DE LA SANTE", authority_events)
-        self.assertIn("MINISTERE DE LA PECHE ET DES PRODUCTIONS HALIEUTIQUES", authority_events)
+        self.assertIn(
+            "MINISTERE DE LA PECHE ET DES PRODUCTIONS HALIEUTIQUES", authority_events
+        )
 
     def test_authority_normalization_handles_noisy_heading_variants(self):
         authority = find_official_authority(
@@ -92,7 +97,9 @@ class JoradpFrenchParserTests(unittest.TestCase):
         adrar_record = next(
             record for record in self.records if "wilaya d' Adrar" in (record.title or "")
         )
-        self.assertEqual(adrar_record.institution_or_ministry, "MINISTERE DE L'INTERIEUR")
+        self.assertEqual(
+            adrar_record.institution_or_ministry, "MINISTERE DE L'INTERIEUR"
+        )
         self.assertEqual(adrar_record.sector, "INTERIEUR ET COLLECTIVITES LOCALES")
         self.assertEqual(adrar_record.page_start, 23)
         self.assertEqual(adrar_record.page_end, 23)

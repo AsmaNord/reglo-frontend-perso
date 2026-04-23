@@ -40,7 +40,7 @@ class Company(models.Model):
 
     name = models.CharField(max_length=255)
     registration_number = models.CharField(max_length=100, blank=True)
-    sectors = models.ManyToManyField(Sector, related_name="companies")
+    sectors = models.ManyToManyField(Sector, related_name="companies", blank=True)
     subscribed_domains = models.ManyToManyField(
         "Domain", related_name="subscribed_companies", blank=True
     )

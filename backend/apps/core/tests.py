@@ -9,10 +9,11 @@ class CoreFlowTests(APITestCase):
     def setUp(self):
         self.sector = Sector.objects.create(name="Industrie")
         self.domain = Domain.objects.create(name="HSE")
-        self.company_domain = CompanyDomain.objects.create(
+        self.company_domain, _ = CompanyDomain.objects.get_or_create(
             key="industry_mines",
-            label="Industrie et mines",
+            defaults={"label": "Industrie et mines"},
         )
+        self.assertEqual(self.company_domain.label, "Industrie et mines")
         self.sector.default_domains.add(self.domain)
         self.sector.default_company_domains.add(self.company_domain)
         self.admin = User.objects.create_user(
@@ -50,6 +51,25 @@ class CoreFlowTests(APITestCase):
         self.assertEqual(manager.company.company_domains.count(), 1)
         self.assertEqual(manager.assigned_domains.count(), 1)
         self.assertEqual(manager.assigned_company_domains.count(), 1)
+
+    def test_signup_can_use_company_domains_without_requiring_sector_selection(self):
+        response = self.client.post(
+            reverse("api-signup"),
+            {
+                "full_name": "Nadia Manager",
+                "email": "nadia@example.com",
+                "password": "StrongPass123",
+                "company_name": "Domain First",
+                "registration_number": "RC-456",
+                "company_domain_ids": [self.company_domain.id],
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        manager = User.objects.get(email="nadia@example.com")
+        self.assertEqual(manager.company.sectors.count(), 0)
+        self.assertEqual(manager.company.company_domains.count(), 1)
 
     def test_admin_can_review_company_verification(self):
         company = Company.objects.create(name="Acme", verification_status="PENDING")

@@ -3,19 +3,9 @@ from typing import List
 
 
 def split_into_legal_blocks(text: str) -> List[str]:
-    """Split a full journal text into blocks.
-    Each block should represent one legal text.
-
-    Strategy:
-    Split when we detect a new legal text start like:
-    - Décret
-    - Arrêté
-    - Décision
-    - Loi
-    """
+    """Legacy regex splitter kept for archive purposes only."""
 
     pattern = r"(?=\n(?:Décret|Arrêté|Décision|Loi|Avis|Proclamation)\b)"
-
     blocks = re.split(pattern, text)
 
     cleaned_blocks = []

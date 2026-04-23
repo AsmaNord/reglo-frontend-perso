@@ -84,7 +84,7 @@ class SignupSerializer(serializers.Serializer):
     company_name = serializers.CharField(max_length=255)
     registration_number = serializers.CharField(max_length=100, required=False)
     sector_ids = serializers.ListField(
-        child=serializers.IntegerField(), write_only=True, allow_empty=False
+        child=serializers.IntegerField(), write_only=True, allow_empty=True, required=False
     )
     domain_ids = serializers.ListField(
         child=serializers.IntegerField(), write_only=True, required=False

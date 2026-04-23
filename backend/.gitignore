@@ -27,6 +27,12 @@ data/
 dist/
 build/
 *.egg-info/
+
+# Local debug and scratch files
+scripts/debug_*.local.py
+scripts/debug_output/
+tmp_*
+archive/**/__pycache__/
 # Python & Environment
 __pycache__/
 *.py[cod]

@@ -3,7 +3,10 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from reglo.sources.joradp.fr_pipeline import build_records_from_issue_text, inspect_issue_structure
+from reglo.sources.joradp.fr_pipeline import (
+    build_records_from_issue_text,
+    inspect_issue_structure,
+)
 
 
 def main() -> None:

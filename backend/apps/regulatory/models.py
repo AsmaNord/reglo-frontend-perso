@@ -111,6 +111,14 @@ class LegalTextRecord(models.Model):
             models.Index(fields=["review_required"]),
         ]
 
+    @property
+    def institution_or_ministry(self):
+        return self.institution
+
+    @property
+    def institution_or_ministry_key(self):
+        return self.institution_key
+
 
 class LegalTextDomainMatch(models.Model):
     legal_text = models.ForeignKey(

@@ -109,7 +109,7 @@ def get_company_domain_match_candidates(
         if legal_text.sector_key and legal_text.sector_key in rule["sector_keys"]:
             reason_codes.append("sector_key")
             detail_parts.append(f"sector_key={legal_text.sector_key}")
-            confidence += 0.45
+            confidence += 0.55
 
         if (
             legal_text.institution_key
@@ -117,7 +117,7 @@ def get_company_domain_match_candidates(
         ):
             reason_codes.append("institution_key")
             detail_parts.append(f"institution_key={legal_text.institution_key}")
-            confidence += 0.35
+            confidence += 0.6
 
         if legal_text.nature_key and legal_text.nature_key in rule["nature_keys"]:
             reason_codes.append("nature_key")
@@ -128,13 +128,19 @@ def get_company_domain_match_candidates(
         if title_hits:
             reason_codes.append("title_pattern")
             detail_parts.append(f"title_patterns={title_hits}")
-            confidence += 0.1
+            confidence += 0.05
 
         body_hits = _pattern_hit(raw_text[:2000], rule["body_patterns"])
         if body_hits:
             reason_codes.append("body_pattern")
             detail_parts.append(f"body_patterns={body_hits}")
             confidence += 0.05
+
+        has_structural_match = (
+            "sector_key" in reason_codes or "institution_key" in reason_codes
+        )
+        if not has_structural_match:
+            continue
 
         if reason_codes:
             candidates.append(
@@ -150,6 +156,59 @@ def get_company_domain_match_candidates(
 
     candidates.sort(key=lambda item: item.confidence, reverse=True)
     return candidates
+
+
+def refresh_company_legal_text_matches(company: Company) -> None:
+    CompanyLegalTextMatch.objects.filter(company=company).delete()
+
+    company_domains = list(company.company_domains.all())
+    if not company_domains:
+        return
+
+    legal_texts = (
+        LegalTextRecord.objects.filter(domain_matches__company_domain__in=company_domains)
+        .distinct()
+        .prefetch_related("domain_matches__company_domain")
+    )
+
+    company_domain_keys = {company_domain.key for company_domain in company_domains}
+    new_matches: list[CompanyLegalTextMatch] = []
+
+    for legal_text in legal_texts:
+        matching_domain_matches = [
+            domain_match
+            for domain_match in legal_text.domain_matches.all()
+            if domain_match.company_domain.key in company_domain_keys
+        ]
+        if not matching_domain_matches:
+            continue
+
+        new_matches.append(
+            CompanyLegalTextMatch(
+                company=company,
+                legal_text=legal_text,
+                confidence=max(
+                    domain_match.confidence for domain_match in matching_domain_matches
+                ),
+                matched_domain_keys=sorted(
+                    {
+                        domain_match.company_domain.key
+                        for domain_match in matching_domain_matches
+                    }
+                ),
+                reason_codes=sorted(
+                    {
+                        reason_code
+                        for domain_match in matching_domain_matches
+                        for reason_code in domain_match.reason_codes
+                    }
+                ),
+                review_required=legal_text.review_required,
+            )
+        )
+
+    if new_matches:
+        CompanyLegalTextMatch.objects.bulk_create(new_matches)
 
 
 def refresh_legal_text_relevance(legal_text: LegalTextRecord) -> None:

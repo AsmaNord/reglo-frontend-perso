@@ -43,28 +43,18 @@ def find_latest_issue(
         while low <= high:
             mid = (low + high) // 2
             url = generate_url(year, mid, language)
-
-            print(
-                f"[find_latest_issue] Checking issue {mid:03} "
-                f"(low={low}, high{high} -> {url})\n"
-            )
-
             exists = url_exists(url, headers=headers)
 
             if exists:
-                print(f"\n[find_latest_issue] Issue {mid:03}: EXISTS")
                 latest = mid
                 low = mid + 1
             else:
-                print(f"\n[find_latest_issue] Issue {mid:03}: NOT FOUND")
                 high = mid - 1
-
-            print("-" * 100)
 
             time.sleep(delay)
 
-    except ExistenceCheckError as e:
-        print(f"\n[find_latest_issue] Aborted: {e}")
+    except ExistenceCheckError:
+        return latest
 
     return latest
 
@@ -136,14 +126,12 @@ def fetch_issue(
 
     if needs_ocr:
         if ocr_mode == "auto":
-            print("Running OCR...")
             final_text = ocr_pdf(raw_path, language=language)
             ocr_used = True
 
         elif ocr_mode == "ask":
             answer = input("OCR detected. Run OCR? (y/n): ").strip().lower()
             if answer == "y":
-                print("Running OCR...")
                 final_text = ocr_pdf(raw_path, language=language)
                 ocr_used = True
 

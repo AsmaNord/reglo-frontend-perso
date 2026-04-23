@@ -250,6 +250,10 @@ class CompanyLegalTextMatchSerializer(serializers.ModelSerializer):
 
 
 class LegalTextRecordSerializer(serializers.ModelSerializer):
+    institution_or_ministry = serializers.CharField(source="institution", read_only=True)
+    institution_or_ministry_key = serializers.CharField(
+        source="institution_key", read_only=True
+    )
     domain_matches = LegalTextDomainMatchSerializer(many=True, read_only=True)
     company_matches = CompanyLegalTextMatchSerializer(many=True, read_only=True)
 
@@ -267,6 +271,8 @@ class LegalTextRecordSerializer(serializers.ModelSerializer):
             "sector_key",
             "institution",
             "institution_key",
+            "institution_or_ministry",
+            "institution_or_ministry_key",
             "nature",
             "nature_key",
             "text_reference",

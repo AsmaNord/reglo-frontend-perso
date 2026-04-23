@@ -156,6 +156,7 @@ This supports:
 - company domain selection during signup
 - collaborator assignment by company domain
 - later company dashboard and alert routing
+- `Sector` remains for legacy support only and is no longer required for company creation
 
 ## JORADP metadata to REGLO domain mapping
 
@@ -195,6 +196,7 @@ Key functions:
 - `compute_metadata_review()`
 - `get_company_domain_match_candidates()`
 - `refresh_legal_text_relevance()`
+- `refresh_company_legal_text_matches()`
 
 ## Persistence model for relevance
 
@@ -283,14 +285,14 @@ Parser inspection:
 
 ```bash
 cd backend
-python inspect_fr_issue.py data/joradp/txt/fr/2020/F2020020.txt
+python scripts/debug_inspect_fr_issue.py data/joradp/txt/fr/2020/F2020020.txt
 ```
 
 Parser unit tests:
 
 ```bash
 cd backend
-python -m unittest test_joradp_fr_parser
+python -m unittest tests.test_joradp_parser
 ```
 
 ## What is guaranteed now
@@ -301,6 +303,7 @@ python -m unittest test_joradp_fr_parser
 - canonical REGLO company domains persisted
 - legal texts matched to one or more REGLO company domains
 - companies matched by domain intersection
+- company/legal-text matches refreshed when `Company.company_domains` changes
 - frontend-readable API payloads for legal text metadata and relevance
 
 ## Current limitations
