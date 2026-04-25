@@ -1,0 +1,646 @@
+.team-container {
+    max-width: 1000px;
+    margin: 0 auto;
+}
+
+.team-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 40px;
+}
+
+.team-header h1 {
+    font-size: 32px;
+    color: #001a0d;
+    letter-spacing: -0.03em;
+    margin-bottom: 8px;
+}
+
+.team-header p {
+    color: #66706b;
+    font-size: 15px;
+}
+
+.team-count {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: #eef2f0;
+    padding: 8px 16px;
+    border-radius: 12px;
+    font-weight: 700;
+    color: #001a0d;
+    font-size: 14px;
+}
+
+/* Invitation Card */
+.invite-section {
+    margin-bottom: 48px;
+}
+
+.invite-card {
+    background: white;
+    padding: 32px;
+    border-radius: 24px;
+    border: 1.5px solid #eef2f0;
+    box-shadow: 0 4px 20px rgba(0, 26, 13, 0.02);
+}
+
+.invite-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.invite-title h3 {
+    font-size: 18px;
+    color: #001a0d;
+}
+
+.icon-green {
+    color: #2da464;
+}
+
+.invite-form {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.input-group {
+    flex: 1;
+    min-width: 200px;
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.input-icon {
+    position: absolute;
+    left: 14px;
+    color: #94a39b;
+}
+
+.input-group input,
+.input-group select {
+    width: 100%;
+    padding: 12px 14px 12px 42px;
+    border-radius: 12px;
+    border: 1.5px solid #eef2f0;
+    background: #fcfdfc;
+    font-size: 14px;
+    outline: none;
+    transition: 0.2s;
+}
+
+.input-group input:focus,
+.input-group select:focus {
+    border-color: #2da464;
+    background: white;
+}
+
+.invite-btn {
+    padding: 13px 24px;
+    background: #001a0d;
+    color: white;
+    border: none;
+    border-radius: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.3s;
+}
+
+.invite-btn:hover {
+    background: #2da464;
+    transform: translateY(-2px);
+}
+
+/* Members Table */
+.team-table-wrapper {
+    background: white;
+    border-radius: 20px;
+    border: 1.5px solid #eef2f0;
+    overflow: hidden;
+}
+
+.team-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.team-table th {
+    text-align: left;
+    padding: 16px 24px;
+    background: #fcfdfc;
+    color: #94a39b;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    border-bottom: 1.5px solid #eef2f0;
+}
+
+.team-table td {
+    padding: 16px 24px;
+    border-bottom: 1px solid #f8faf9;
+}
+
+.user-cell {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.user-avatar {
+    width: 36px;
+    height: 36px;
+    background: #d4f5e2;
+    color: #2da464;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 14px;
+}
+
+.user-email {
+    font-weight: 600;
+    color: #001a0d;
+    font-size: 14px;
+}
+
+.role-badge {
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.role-badge.lecteur {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+.role-badge.analyste {
+    background: #eef2ff;
+    color: #4f46e5;
+}
+
+.status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.status-pill.active {
+    color: #2da464;
+}
+
+.status-pill.pending {
+    color: #f59e0b;
+}
+
+.delete-member-btn {
+    background: transparent;
+    border: none;
+    color: #94a39b;
+    cursor: pointer;
+    transition: 0.2s;
+    padding: 8px;
+    border-radius: 8px;
+}
+
+.delete-member-btn:hover {
+    color: #e53935;
+    background: #fff0f0;
+}
+
+.text-right {
+    text-align: right;
+}
+
+.empty-team {
+    padding: 40px;
+    text-align: center;
+    color: #94a39b;
+    font-style: italic;
+}
+
+/* Loader */
+.loader-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 300px;
+}
+
+.spinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid #eef2f0;
+    border-top: 3px solid #2da464;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin-bottom: 16px;
+}
+
+@keyframes spin {
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+
+
+/* Container & Header */
+.team-container {
+    max-width: 1100px;
+    margin: 40px auto;
+    padding: 0 20px;
+}
+
+.team-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 40px;
+}
+
+.header-text h1 {
+    font-size: 32px;
+    color: #001a0d;
+    letter-spacing: -0.03em;
+    margin-bottom: 8px;
+}
+
+.header-text p {
+    color: #66706b;
+    font-size: 15px;
+}
+
+/* 1. Smart Quota Widget */
+.quota-card-minimal {
+    background: white;
+    padding: 16px;
+    border-radius: 16px;
+    border: 1.5px solid #eef2f0;
+    min-width: 260px;
+}
+
+.quota-stats {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 700;
+    color: #66706b;
+    margin-bottom: 8px;
+}
+
+.quota-count.full {
+    color: #001a0d;
+}
+
+.quota-bar-track {
+    height: 6px;
+    background: #f0f3f1;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.quota-bar-fill {
+    height: 100%;
+}
+
+.quota-premium-tag {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    color: #001a0d;
+    font-weight: 800;
+    margin-top: 8px;
+}
+
+/* 2. Feature Gating & Invite Card */
+.invite-section.is-locked {
+    border-style: dashed;
+    background: #fcfdfc;
+    border-radius: 24px;
+}
+
+.invite-card {
+    background: white;
+    padding: 32px;
+    border-radius: 24px;
+    border: 1.5px solid #eef2f0;
+    position: relative;
+}
+
+.invite-title {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 24px;
+}
+
+.invite-form {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.lock-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(255, 255, 255, 0.7);
+    backdrop-filter: blur(4px);
+    border-radius: 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+}
+
+.lock-overlay p {
+    font-weight: 800;
+    color: #001a0d;
+    margin: 10px 0;
+}
+
+.upgrade-link {
+    background: none;
+    border: none;
+    color: #2da464;
+    font-weight: 800;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.invite-btn.premium-glow {
+    background: linear-gradient(135deg, #001a0d 0%, #2da464 100%);
+    box-shadow: 0 8px 20px rgba(45, 164, 100, 0.2);
+    animation: glow 2s infinite alternate;
+}
+
+@keyframes glow {
+    from {
+        box-shadow: 0 0 5px rgba(45, 164, 100, 0.2);
+    }
+
+    to {
+        box-shadow: 0 0 15px rgba(45, 164, 100, 0.5);
+    }
+}
+
+/* 3. Modern Table & Avatars */
+.team-table-wrapper {
+    background: white;
+    border-radius: 24px;
+    border: 1.5px solid #eef2f0;
+    overflow: hidden;
+}
+
+.team-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.team-table th {
+    text-align: left;
+    padding: 20px 24px;
+    background: #fcfdfc;
+    color: #94a39b;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    border-bottom: 1.5px solid #eef2f0;
+}
+
+.team-table td {
+    padding: 20px 24px;
+    border-bottom: 1px solid #f8faf9;
+}
+
+.user-cell {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.user-avatar-modern {
+    width: 40px;
+    height: 40px;
+    background: #001a0d;
+    color: #2da464;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+}
+
+.user-info-text {
+    display: flex;
+    flex-direction: column;
+}
+
+.user-email {
+    font-weight: 600;
+    color: #001a0d;
+    font-size: 14px;
+}
+
+.user-activity {
+    font-size: 11px;
+    color: #94a39b;
+}
+
+.role-badge-modern {
+    padding: 5px 12px;
+    border-radius: 8px;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+}
+
+.role-badge-modern.analyste {
+    background: #eef2ff;
+    color: #4f46e5;
+}
+
+.role-badge-modern.lecteur {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+/* Status Indicators */
+.status-flex {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.active-solid {
+    background: #2da464;
+}
+
+.pending-pulse {
+    background: #f59e0b;
+    animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+    0% {
+        opacity: 1;
+    }
+
+    50% {
+        opacity: 0.4;
+    }
+
+    100% {
+        opacity: 1;
+    }
+}
+
+/* 4. Double-Tap Delete Styling */
+.confirm-group {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.btn-confirm-yes {
+    background: #e53935;
+    color: white;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+.btn-confirm-no {
+    background: #f1f5f9;
+    color: #475569;
+    border: none;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+/* 6. Notifications (Toasts) */
+.reglo-toast {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #001a0d;
+    color: white;
+    padding: 14px 28px;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-weight: 600;
+    font-size: 14px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+    z-index: 1000;
+}
+
+.reglo-toast.success {
+    border-left: 4px solid #2da464;
+}
+
+.reglo-toast.error {
+    border-left: 4px solid #e53935;
+}
+
+/* Loader */
+.spinner {
+    width: 30px;
+    height: 30px;
+    border: 3px solid #eef2f0;
+    border-top: 3px solid #2da464;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+    margin-bottom: 12px;
+}
+
+@keyframes spin {
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+/* Role Selector Interactif */
+.role-selector-container {
+    position: relative;
+    display: inline-block;
+}
+
+.role-badge-modern.interactive {
+    appearance: none;
+    /* Cache la flèche par défaut du navigateur */
+    -webkit-appearance: none;
+    cursor: pointer;
+    border: 2px solid transparent;
+    padding: 6px 28px 6px 12px;
+    /* Plus d'espace à droite pour notre icône */
+    transition: all 0.2s ease;
+    outline: none;
+}
+
+.role-badge-modern.interactive:hover {
+    filter: brightness(0.95);
+    border-color: rgba(0, 0, 0, 0.1);
+    transform: translateY(-1px);
+}
+
+.role-badge-modern.interactive:focus {
+    border-color: #2da464;
+    box-shadow: 0 0 0 3px rgba(45, 164, 100, 0.1);
+}
+
+/* Icône personnalisée pour le select */
+.select-icon-overlay {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+    /* L'icône ne bloque pas le clic sur le select */
+    opacity: 0.5;
+    color: inherit;
+}
+
+/* Couleurs spécifiques conservées */
+.role-badge-modern.analyste {
+    background: #eef2ff;
+    color: #4f46e5;
+}
+
+.role-badge-modern.lecteur {
+    background: #f1f5f9;
+    color: #475569;
+}

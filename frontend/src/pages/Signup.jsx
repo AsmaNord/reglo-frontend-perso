@@ -1,219 +1,232 @@
+import { useState, useEffect } from "react";
 import axios from 'axios';
 import Select from 'react-select';
-import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { motion, AnimatePresence } from "framer-motion";
+import { useNavigate, Link } from "react-router-dom";
+import { User, Mail, Lock, Eye, EyeOff, Building2, FileText, Briefcase, ArrowRight, ArrowLeft, AlertCircle } from "lucide-react";
 import "./Signup.css";
-import { useNavigate } from "react-router-dom";
 
 function Signup() {
     const [step, setStep] = useState(1);
-    const [sectors, setSectors] = useState([]); // Pour stocker la liste des secteurs
+    const [sectors, setSectors] = useState([]);
+    const [showPassword, setShowPassword] = useState(false);
+    const [isLoading, setIsLoading] = useState(false);
+    const navigate = useNavigate();
 
-    // Charger les secteurs depuis le backend au chargement de la page
+    const [formData, setFormData] = useState({
+        fullName: "", email: "", password: "", confirmPassword: "",
+        companyName: "", registrationNumber: "", sectors: []
+    });
+
+    // Validation d'étape
+    const isStep1Valid = formData.fullName &&
+        formData.email.includes('@') &&
+        formData.password.length >= 8 &&
+        formData.password === formData.confirmPassword;
+
+    const isStep2Valid = formData.companyName &&
+        formData.registrationNumber &&
+        formData.sectors.length > 0;
+
     useEffect(() => {
         const fetchSectors = async () => {
             try {
                 const response = await axios.get('http://127.0.0.1:8000/api/core/sectors/');
-                setSectors(response.data);
-            } catch (error) {
-                console.error("Erreur lors du chargement des secteurs :", error);
-            }
+                setSectors(response.data.map(s => ({ value: s.id, label: s.name })));
+            } catch (err) { console.error(err); }
         };
         fetchSectors();
     }, []);
 
-    // Définition de l'état formData ---
-    const [formData, setFormData] = useState({
-        fullName: "",
-        email: "",
-        password: "",
-        companyName: "",
-        registrationNumber: "",
-        sector: []
-    });
-
-    // Fonction pour mettre à jour l'état quand on tape ---
     const handleChange = (e) => {
-        const { name, value } = e.target;
-        setFormData({ ...formData, [name]: value });
+        setFormData({ ...formData, [e.target.name]: e.target.value });
     };
 
-    // Fonction pour passer à l'étape suivante
-    const nextStep = (e) => {
+    const handleSignup = async (e) => {
         e.preventDefault();
-        setStep(2);
-    };
-
-    // Fonction pour revenir en arrière
-    const prevStep = () => setStep(1);
-
-    const navigate = useNavigate(); // Initialise le hook
-
-    // Fonction Integration Backend-Frontend
-    const handleSignup = async (e) => { // Empêche le rechargement de la page
-        e.preventDefault();
-
-        // On prépare l'objet avec les noms exacts attendus par le SignupSerializer du backend
-        const dataToSend = {
-            full_name: formData.fullName,
-            email: formData.email,
-            password: formData.password,
-            company_name: formData.companyName,
-            sector_ids: formData.sectors
-        };
-
+        if (!isStep2Valid) return;
+        setIsLoading(true);
         try {
-            const response = await axios.post('http://127.0.0.1:8000/api/core/signup/', dataToSend);
-
-            alert("Inscription réussie ! Votre compte est en attente de validation.");
-
-            // 3. ICI : On redirige l'utilisateur vers la WaitingRopm
+            await axios.post('http://127.0.0.1:8000/api/core/signup/', {
+                full_name: formData.fullName,
+                email: formData.email,
+                password: formData.password,
+                company_name: formData.companyName,
+                sector_ids: formData.sectors
+            });
             navigate('/waiting');
-
         } catch (error) {
-            console.error("Erreur :", error.response?.data);
             alert("Erreur lors de l'inscription.");
-        }
+        } finally { setIsLoading(false); }
     };
 
-    // On prépare les options pour le Select (il attend un format {value, label})
-    const sectorOptions = sectors.map(s => ({
-        value: s.id,
-        label: s.name
-    }));
-
-    const handleSectorChange = (selectedOptions) => {
-        // selectedOptions est un tableau d'objets [{value: 1, label: 'Industrie'}, ...]
-        // On extrait juste les IDs pour les envoyer au backend plus tard
-        const values = selectedOptions ? selectedOptions.map(option => option.value) : [];
-        setFormData({ ...formData, sectors: values });
+    const customSelectStyles = {
+        // Le conteneur principal
+        control: (base, state) => ({
+            ...base,
+            borderRadius: '14px',
+            padding: '4px 8px',
+            backgroundColor: '#fcfdfc',
+            border: state.isFocused ? '1.5px solid #2da464' : '1.5px solid #eef2f0',
+            boxShadow: state.isFocused ? '0 0 0 4px rgba(45, 164, 100, 0.08)' : 'none',
+            '&:hover': {
+                border: '1.5px solid #2da464'
+            }
+        }),
+        // Les "chips" (les secteurs sélectionnés)
+        multiValue: (base) => ({
+            ...base,
+            backgroundColor: '#d4f5e2', // Le vert clair de tes badges
+            borderRadius: '8px',
+            padding: '2px 8px',
+        }),
+        // Le texte dans les chips
+        multiValueLabel: (base) => ({
+            ...base,
+            color: '#001a0d', // Ton noir profond
+            fontWeight: '600',
+            fontSize: '13px',
+        }),
+        // La petite croix pour supprimer un chip
+        multiValueRemove: (base) => ({
+            ...base,
+            color: '#2da464',
+            cursor: 'pointer',
+            '&:hover': {
+                backgroundColor: '#2da464',
+                color: 'white',
+                borderRadius: '0 8px 8px 0',
+            },
+        }),
+        // Les options dans le menu déroulant
+        option: (base, state) => ({
+            ...base,
+            backgroundColor: state.isSelected
+                ? '#2da464'
+                : state.isFocused
+                    ? '#f0fdf4'
+                    : 'white',
+            color: state.isSelected ? 'white' : '#001a0d',
+            cursor: 'pointer',
+            '&:active': {
+                backgroundColor: '#2da464',
+            },
+        }),
+        // Le menu déroulant lui-même
+        menu: (base) => ({
+            ...base,
+            borderRadius: '12px',
+            overflow: 'hidden',
+            boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
+        })
     };
 
     return (
-        <div className="signup-container">
-            <div className="signup-card">
-                <h1 className="brand-title">REGLO</h1>
-                <p className="subtitle">Créer un compte Manager</p>
-
-                <div className="stepper">
-                    <div className={`step ${step === 1 ? "active" : "completed"}`}>1</div>
-                    <div className="line"></div>
-                    <div className={`step ${step === 2 ? "active" : ""}`}>2</div>
+        <div className="signup-page">
+            <motion.div className="signup-card" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+                <div className="signup-header">
+                    <div className="brand-badge">REGLO</div>
+                    <h2>Inscription Manager</h2>
+                    <p>Complétez les deux étapes pour créer votre espace.</p>
                 </div>
 
-                {/* --- MODIFICATION : Ajout de onSubmit ici --- */}
+                <div className="stepper-ui">
+                    <div className={`step-item ${step === 1 ? 'active' : 'done'}`}>
+                        <div className="step-circle">{step > 1 ? "✓" : "1"}</div>
+                        <span>Profil</span>
+                    </div>
+                    <div className={`step-line ${step > 1 ? 'done' : ''}`}></div>
+                    <div className={`step-item ${step === 2 ? 'active' : ''}`}>
+                        <div className="step-circle">2</div>
+                        <span>Entreprise</span>
+                    </div>
+                </div>
+
                 <form onSubmit={handleSignup}>
-                    {step === 1 ? (
-                        <div className="fade-in">
-                            <h3>Informations personnelles</h3>
-                            <div className="input-group">
-                                <label>Nom complet</label>
-                                {/* --- MODIFICATION : Ajout de name, value et onChange --- */}
-                                <input
-                                    type="text"
-                                    name="fullName"
-                                    value={formData.fullName}
-                                    onChange={handleChange}
-                                    placeholder="Ex: Ahmed Benali"
-                                    required
-                                />
-                            </div>
+                    <AnimatePresence mode="wait">
+                        {step === 1 ? (
+                            <motion.div key="s1" initial={{ x: -10 }} animate={{ x: 0 }} exit={{ x: 10 }}>
+                                <div className="input-field">
+                                    <label>Nom complet <span className="req">*</span></label>
+                                    <div className="input-wrapper">
+                                        <User className="icon" size={18} />
+                                        <input type="text" name="fullName" value={formData.fullName} onChange={handleChange} placeholder="Mouloud Belkacem" required />
+                                    </div>
+                                </div>
 
-                            <div className="input-group">
-                                <label>Email Professionnel</label>
-                                <input
-                                    type="email"
-                                    name="email"
-                                    value={formData.email}
-                                    onChange={handleChange}
-                                    placeholder="manager@entreprise.dz"
-                                    required
-                                />
-                            </div>
+                                <div className="input-field">
+                                    <label>Email professionnel <span className="req">*</span></label>
+                                    <div className="input-wrapper">
+                                        <Mail className="icon" size={18} />
+                                        <input type="email" name="email" value={formData.email} onChange={handleChange} placeholder="m.bel@entreprise.dz" required />
+                                    </div>
+                                </div>
 
-                            <div className="input-group">
-                                <label>Mot de passe</label>
-                                <input
-                                    type="password"
-                                    name="password"
-                                    value={formData.password}
-                                    onChange={handleChange}
-                                    placeholder="8 caractères minimum"
-                                    required
-                                />
-                            </div>
+                                <div className="input-field">
+                                    <label>Mot de passe <span className="req">*</span></label>
+                                    <div className="input-wrapper">
+                                        <Lock className="icon" size={18} />
+                                        <input type={showPassword ? "text" : "password"} name="password" value={formData.password} onChange={handleChange} placeholder="8+ caractères" required />
+                                        <button type="button" className="eye" onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={16} /> : <Eye size={16} />}</button>
+                                    </div>
+                                </div>
 
-                            <button type="button" className="btn-primary" onClick={nextStep}>
-                                Continuer vers l'entreprise
-                            </button>
-                        </div>
-                    ) : (
-                        <div className="fade-in">
-                            <h3>Détails de l'entreprise</h3>
-                            <div className="input-group">
-                                <label>Nom de la société</label>
-                                <input
-                                    type="text"
-                                    name="companyName"
-                                    value={formData.companyName}
-                                    onChange={handleChange}
-                                    placeholder="Ex: ABC Industries"
-                                    required
-                                />
-                            </div>
+                                <div className="input-field">
+                                    <label>Confirmer le mot de passe <span className="req">*</span></label>
+                                    <div className="input-wrapper">
+                                        <Lock className="icon" size={18} />
+                                        <input type="password" name="confirmPassword" value={formData.confirmPassword} onChange={handleChange} required />
+                                    </div>
+                                    {formData.confirmPassword && formData.password !== formData.confirmPassword &&
+                                        <p className="error-text"><AlertCircle size={12} /> Les mots de passe ne correspondent pas</p>}
+                                </div>
 
-                            <div className="input-group">
-                                <label>Numéro de Registre de Commerce</label>
-                                <input
-                                    type="text"
-                                    name="registrationNumber"
-                                    value={formData.registrationNumber}
-                                    onChange={handleChange}
-                                    placeholder="Ex: 21B0123456"
-                                    required
-                                />
-                            </div>
-
-                            <div className="form-group">
-                                <label>Secteur d'activité</label>
-                                <Select
-                                    isMulti
-                                    name="sectors"
-                                    options={sectorOptions}
-                                    placeholder="Sélectionnez un ou plusieurs secteurs..."
-                                    className="basic-multi-select"
-                                    classNamePrefix="select"
-                                    onChange={(selectedOptions) => {
-                                        // On transforme le tableau d'objets en tableau d'IDs simples
-                                        const values = selectedOptions ? selectedOptions.map(opt => opt.value) : [];
-                                        setFormData({ ...formData, sectors: values });
-                                    }}
-                                    // Style optionnel pour que ça ressemble à tes autres inputs
-                                    styles={{
-                                        control: (base) => ({
-                                            ...base,
-                                            minHeight: '40px',
-                                        })
-                                    }}
-                                />
-                            </div>
-
-                            <div className="btn-group">
-                                <button type="button" className="btn-secondary" onClick={prevStep}>
-                                    Retour
+                                <button type="button" className="main-btn" disabled={!isStep1Valid} onClick={() => setStep(2)}>
+                                    Suivant <ArrowRight size={18} />
                                 </button>
-                                <button type="submit" className="btn-primary">
-                                    Finaliser l'inscription
-                                </button>
-                            </div>
-                        </div>
-                    )}
+                            </motion.div>
+                        ) : (
+                            <motion.div key="s2" initial={{ x: 10 }} animate={{ x: 0 }}>
+                                <div className="input-field">
+                                    <label>Société <span className="req">*</span></label>
+                                    <div className="input-wrapper">
+                                        <Building2 className="icon" size={18} />
+                                        <input type="text" name="companyName" value={formData.companyName} onChange={handleChange} placeholder="Nom officiel" required />
+                                    </div>
+                                </div>
+
+                                <div className="input-field">
+                                    <label>N° Registre Commerce <span className="req">*</span></label>
+                                    <div className="input-wrapper">
+                                        <FileText className="icon" size={18} />
+                                        <input type="text" name="registrationNumber" value={formData.registrationNumber} onChange={handleChange} placeholder="Ex: 21B0123456" required />
+                                    </div>
+                                </div>
+
+                                <div className="input-field">
+                                    <label>Secteurs de veille <span className="req">*</span></label>
+                                    <Select
+                                        isMulti
+                                        options={sectors}
+                                        styles={customSelectStyles}
+                                        placeholder="Choisir..."
+                                        className="react-select-container"
+                                        classNamePrefix="react-select"
+                                        onChange={(opts) => setFormData({ ...formData, sectors: opts ? opts.map(o => o.value) : [] })}
+                                    />
+                                </div>
+
+                                <div className="btn-row">
+                                    <button type="button" className="sec-btn" onClick={() => setStep(1)}><ArrowLeft size={18} /> Retour</button>
+                                    <button type="submit" className="main-btn" disabled={!isStep2Valid || isLoading}>
+                                        {isLoading ? "Envoi..." : "Créer mon compte"}
+                                    </button>
+                                </div>
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
                 </form>
-
-                <p className="footer-link">
-                    Déjà un compte ? <Link to="/login">Se connecter</Link>
-                </p>
-            </div>
+            </motion.div>
         </div>
     );
 }

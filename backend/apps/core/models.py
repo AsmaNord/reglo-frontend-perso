@@ -78,7 +78,9 @@ class User(AbstractUser):
     company = models.ForeignKey(
         Company, on_delete=models.CASCADE, null=True, blank=True, related_name="users"
     )
+
     role = models.CharField(max_length=50, choices=ROLE_CHOICES, blank=True)
+    # --- Code de ton binôme (Scraper/Domaines) ---
     assigned_domains = models.ManyToManyField(
         Domain, related_name="assigned_users", blank=True
     )
@@ -86,10 +88,18 @@ class User(AbstractUser):
         "CompanyDomain", related_name="assigned_users", blank=True
     )
 
+    # --- Ton code à toi (Login Mobile & Validation) ---
+    is_pending = models.BooleanField(default=False)
+    USERNAME_FIELD = 'email'
+    REQUIRED_FIELDS = ['username']
+
     def __str__(self):
         company_name = self.company.name if self.company else "No Company"
-        return f"{self.username} ({company_name})"
+        # On garde ton choix d'afficher l'email
+        return f"{self.email} ({company_name})"
 
+
+# --- ATTENTION : Garde bien ces classes qui suivent juste après ---
 
 class CompanyInvitation(models.Model):
     STATUS_CHOICES = [

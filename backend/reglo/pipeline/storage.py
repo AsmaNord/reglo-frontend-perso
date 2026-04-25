@@ -21,7 +21,7 @@ def get_auth_token():
         print("Error: API credentials not found in .env file")
         return None
     try:
-        login_data = {"username": username, "password": password}
+        login_data = {"email": username, "password": password}
         r = requests.post("http://127.0.0.1:8000/api/token/", json=login_data)
         r.raise_for_status()
         return r.json().get("access")

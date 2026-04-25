@@ -77,7 +77,7 @@ class DocumentVersionViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated]
 
 
-class LegalTextRecordViewSet(viewsets.ReadOnlyModelViewSet):
+class LegalTextRecordViewSet(viewsets.ModelViewSet):
     queryset = LegalTextRecord.objects.all().order_by("-created_at")
     serializer_class = LegalTextRecordSerializer
     permission_classes = [IsAuthenticated]

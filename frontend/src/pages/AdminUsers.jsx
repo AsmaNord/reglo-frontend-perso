@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 const AdminUsers = () => {
     // Simulation de la base de données globale des utilisateurs
     const [users] = useState([
-        { id: 1, name: "Asma ELMOKRETAR", email: "asma@univ-oran.dz", role: "ADMIN", company: "Regolo Team", status: "Actif" },
+        { id: 1, name: "Asma ELMOKRETAR", email: "asma@univ-oran.dz", role: "ADMIN", company: "Reglo Team", status: "Actif" },
         { id: 2, name: "Ahmed Ziri", email: "ahmed@almaproduits.com", role: "MANAGER", company: "Alma Produits", status: "Actif" },
         { id: 3, name: "Sami Ben", email: "sami@almaproduits.com", role: "COLLABORATEUR", company: "Alma Produits", status: "Actif" },
         { id: 4, name: "Karim Brahimi", email: "karim@btp-oran.dz", role: "MANAGER", company: "BTP Oran Nord", status: "Inactif" },

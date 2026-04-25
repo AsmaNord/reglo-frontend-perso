@@ -256,6 +256,7 @@ class LegalTextRecordSerializer(serializers.ModelSerializer):
     )
     domain_matches = LegalTextDomainMatchSerializer(many=True, read_only=True)
     company_matches = CompanyLegalTextMatchSerializer(many=True, read_only=True)
+    sections = serializers.SerializerMethodField()
 
     class Meta:
         model = LegalTextRecord
@@ -288,5 +289,20 @@ class LegalTextRecordSerializer(serializers.ModelSerializer):
             "review_flags",
             "domain_matches",
             "company_matches",
+            "sections",
             "created_at",
         ]
+        # AJOUT ICI : On rend ces champs optionnels pour le scraper
+        extra_kwargs = {
+            'document_version': {'required': False, 'allow_null': True},
+            'raw_text': {'required': False, 'allow_blank': True}
+        }
+
+    def get_sections(self, obj):
+        # On remonte à la version pour trouver les articles associés
+        version = obj.document_version
+        if version:
+            # On récupère les sections de cette version triées par ordre
+            sections = Section.objects.filter(version=version).order_by('order')
+            return SectionSerializer(sections, many=True).data
+        return []

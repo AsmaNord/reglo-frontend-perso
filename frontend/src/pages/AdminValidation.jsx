@@ -23,7 +23,7 @@ const AdminValidation = () => {
 
     const fetchUsers = async () => {
         try {
-            const token = localStorage.getItem('access_token'); // Vérifie si c'est 'access' ou 'token' dans ton localStorage
+            const token = localStorage.getItem('token'); // Vérifie si c'est 'access' ou 'token' dans ton localStorage
             const response = await axios.get('http://127.0.0.1:8000/api/core/pending-users/', {
                 headers: { Authorization: `Bearer ${token}` }
             });
@@ -37,7 +37,7 @@ const AdminValidation = () => {
 
     const handleApprove = async (userId) => {
         try {
-            const token = localStorage.getItem('access_token');
+            const token = localStorage.getItem('token');
 
             // On appelle l'API de validation (ou qu'il y a dans ton backend)
             await axios.post(`http://127.0.0.1:8000/api/core/approve-user/${userId}/`, {}, {
@@ -59,7 +59,7 @@ const AdminValidation = () => {
     return (
         <div>
             <h2 style={{ color: '#2c3e50', marginBottom: '10px' }}>Validations en attente</h2>
-            <p style={{ color: '#7f8c8d', marginBottom: '30px' }}>Approuvez les nouveaux comptes pour leur donner accès à Regolo.</p>
+            <p style={{ color: '#7f8c8d', marginBottom: '30px' }}>Approuvez les nouveaux comptes pour leur donner accès à Reglo.</p>
 
             <div style={containerStyle}>
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>

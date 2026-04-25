@@ -1,0 +1,184 @@
+/* Fonts */
+@import url('https://fonts.googleapis.com/css2?family=Hanken+Grotesk:ital,wght@0,400;0,500;0,600;0,700&family=Libre+Caslon+Text:ital@0;1&family=Host+Grotesk:wght@500&display=swap');
+
+.task-header { margin-bottom: 32px; }
+.task-header h1 { font-size: 28px; color: #001a0d; letter-spacing: -0.02em; }
+.task-header p { color: #66706b; }
+
+.task-list { display: grid; gap: 16px; }
+
+.task-row {
+    background: white;
+    padding: 20px 24px;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border: 1.5px solid #eef2f0;
+    transition: 0.2s;
+}
+
+.task-row.overdue { border-left: 6px solid #e53935; }
+
+.task-law-tag {
+    font-size: 10px;
+    font-weight: 800;
+    color: #94a39b;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.task-row h4 { margin: 4px 0; color: #001a0d; font-size: 16px; }
+
+.task-user { font-size: 13px; color: #66706b; font-weight: 500; }
+
+.deadline-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    background: #f8faf9;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #475569;
+}
+
+.deadline-badge.danger { background: #fff0f0; color: #e53935; }
+.alert-text { margin-left: 4px; font-size: 10px; }
+
+.btn-review {
+    background: #001a0d;
+    color: white;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: 0.2s;
+}
+
+.btn-review:hover { background: #2da464; }
+
+.status-text { font-size: 13px; font-weight: 600; color: #94a39b; }
+
+/* Modal System */
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 26, 13, 0.4);
+    backdrop-filter: blur(4px);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    z-index: 1000;
+}
+
+.modal-content {
+    background: white;
+    width: 580px;
+    max-width: 95%;
+    border-radius: 24px;
+    box-shadow: 0 20px 50px rgba(0,0,0,0.15);
+    overflow: hidden;
+}
+
+.modal-header {
+    padding: 24px 32px;
+    border-bottom: 1px solid #f0f0f0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.modal-title { display: flex; align-items: center; gap: 12px; }
+.modal-title h3 { color: #001a0d; font-size: 18px; }
+.icon-green { color: #2da464; }
+.close-x { background: none; border: none; color: #94a39b; cursor: pointer; }
+
+.modal-body { padding: 32px; }
+
+.task-summary { margin-bottom: 24px; color: #66706b; font-size: 14px; }
+
+.report-box {
+    background: #fcfdfc;
+    border: 1px solid #eef2f0;
+    padding: 20px;
+    border-radius: 16px;
+}
+
+.report-box label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 800;
+    color: #94a39b;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+}
+
+.report-box p { font-style: italic; color: #001a0d; line-height: 1.6; }
+
+.feedback-area { margin-top: 24px; }
+.feedback-area label { display: block; font-size: 12px; font-weight: 700; color: #e67e22; margin-bottom: 8px; }
+.feedback-area textarea {
+    width: 100%;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1.5px solid #ffedd5;
+    background: #fffaf5;
+    outline: none;
+    font-family: inherit;
+    height: 100px;
+}
+
+.modal-footer {
+    padding: 24px 32px;
+    background: #fcfdfc;
+    display: flex;
+    justify-content: space-between;
+}
+
+.action-btns { display: flex; gap: 12px; }
+
+.btn-secondary { background: none; border: none; color: #66706b; font-weight: 600; cursor: pointer; }
+.btn-warn { background: #fff7ed; color: #c2410c; border: 1.5px solid #fdba74; padding: 10px 20px; border-radius: 10px; font-weight: 600; cursor: pointer; }
+.btn-primary { background: #2da464; color: white; border: none; padding: 10px 24px; border-radius: 10px; font-weight: 700; cursor: pointer; }
+.btn-danger { background: #e53935; color: white; border: none; padding: 10px 24px; border-radius: 10px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px; }
+
+.regloLogoContainer {
+  position: absolute;
+  top: 11%;
+  left: 0;
+  transform: translateY(-50%);
+   
+}
+
+.regloLogo {
+  height: 100px;
+  width: auto;
+}
+
+.sidebar-header {
+    background-color: #F5FDF8;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    border-radius: 12px;
+    
+}
+
+.brand-name {
+    position: relative;
+    left: 60px;
+
+    font-size: 28px;
+    color: rgb(0, 26, 13);
+    font-family: "Host Grotesk", sans-serif;
+    font-weight: 500;
+    cursor: pointer;
+    letter-spacing: 1px;
+}

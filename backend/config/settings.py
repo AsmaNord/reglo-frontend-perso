@@ -30,7 +30,7 @@ SECRET_KEY = "django-insecure-dc&dk-@#s_hgs5xn^8&(32b(=82ql(@glpc(!frbzoc#qjsbxi
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '192.168.68.66']
 
 
 # Application definition
@@ -54,7 +54,6 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
-    "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -174,3 +173,5 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 10485760
 CORS_ALLOWED_ORIGINS = [  # integration front-backend
     "http://localhost:5173",
 ]
+
+EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'

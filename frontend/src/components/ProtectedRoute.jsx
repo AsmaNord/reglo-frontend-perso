@@ -1,7 +1,7 @@
 import { Navigate } from 'react-router-dom';
 
 const ProtectedRoute = ({ children }) => {
-    const token = localStorage.getItem('access_token');
+    const token = localStorage.getItem('token');
 
     // Si le token n'existe pas, on renvoie l'utilisateur vers le login
     if (!token) {

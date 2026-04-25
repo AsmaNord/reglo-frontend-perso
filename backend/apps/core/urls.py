@@ -14,15 +14,28 @@ from .views import (
     TeamInvitationListCreateView,
     InvitationAcceptView,
     TeamMemberAssignmentView,
+    MyTeamListView,
+    DeleteCollaboratorView,
+    SetupPasswordView,
+    PasswordResetRequestView,
+    PasswordResetConfirmView,
 )
 
 urlpatterns = [
+    # --- AUTHENTIFICATION & PROFIL ---
     path("me/", CurrentUserView.as_view(), name="current-user"),
     path("signup/", SignupView.as_view(), name="api-signup"),
+    path("login/", LoginView.as_view(), name="token_obtain_pair"),
+    path("setup-password/", SetupPasswordView.as_view(), name="setup-password"),
+    path("password-reset/", PasswordResetRequestView.as_view(), name="password_reset_request"),
+    path("password-reset-confirm/", PasswordResetConfirmView.as_view(), name="password_reset_confirm"),
+
+    # --- DONNÉES DE RÉFÉRENCE ---
     path("sectors/", SectorListView.as_view(), name="sector-list"),
     path("domains/", DomainListView.as_view(), name="domain-list"),
     path("company-domains/", CompanyDomainListView.as_view(), name="company-domain-list"),
-    path("login/", LoginView.as_view(), name="token_obtain_pair"),
+
+    # --- ADMINISTRATION (BACK-OFFICE) ---
     path("pending-users/", PendingUsersListView.as_view(), name="pending-users"),
     path("approve-user/<int:user_id>/", ApproveUserView.as_view(), name="approve-user"),
     path(
@@ -40,19 +53,16 @@ urlpatterns = [
         SubscriptionActivationView.as_view(),
         name="activate-company-subscription",
     ),
-    path(
-        "team/invitations/",
-        TeamInvitationListCreateView.as_view(),
-        name="team-invitations",
-    ),
-    path(
-        "team/invitations/<int:invitation_id>/accept/",
-        InvitationAcceptView.as_view(),
-        name="accept-invitation",
-    ),
-    path(
-        "team/members/<int:user_id>/assignments/",
-        TeamMemberAssignmentView.as_view(),
-        name="team-member-assignments",
-    ),
+
+    # --- GESTION D'ÉQUIPE (MOBILE & WEB) ---
+    # On fait pointer les anciennes routes vers les nouvelles vues compatibles
+    path("invite-collaborator/", TeamInvitationListCreateView.as_view(), name="invite-collab"),
+    path("my-team/", MyTeamListView.as_view(), name="my-team-list"),
+    path("delete-collaborator/<int:user_id>/", DeleteCollaboratorView.as_view(), name="delete-collab"),
+    path("update-role/<int:user_id>/", TeamMemberAssignmentView.as_view(), name="update-role"),
+    
+    # Nouvelles routes pour la gestion fine des permissions (Binôme)
+    path("team/invitations/", TeamInvitationListCreateView.as_view(), name="team-invitations"),
+    path("team/invitations/<int:invitation_id>/accept/", InvitationAcceptView.as_view(), name="accept-invitation"),
+    path("team/members/<int:user_id>/assignments/", TeamMemberAssignmentView.as_view(), name="team-member-assignments"),
 ]
