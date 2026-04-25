@@ -145,9 +145,10 @@ AUTH_USER_MODEL = "core.User"
 
 REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
-    "DEFAULT_AUTHENTICATION_CLASSES": (
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "rest_framework.authentication.SessionAuthentication",  # For test (delete)
         "rest_framework_simplejwt.authentication.JWTAuthentication",
-    ),
+    ],
 }
 
 SPECTACULAR_SETTINGS = {
@@ -155,6 +156,16 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "Regulatory monitoring platform API for businesses",
     "VERSION": "1.0.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "SECURITY": [{"BearerAuth": []}],  # test
+    "COMPONENTS": {
+        "securitySchemes": {
+            "BearerAuth": {
+                "type": "http",
+                "scheme": "bearer",
+                "bearerFormat": "JWT",
+            },
+        },
+    },
 }
 
 # Augmentation de la limite à 10 Mo pour accepter les gros textes juridiques

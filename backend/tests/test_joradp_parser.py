@@ -50,7 +50,12 @@ class JoradpFrenchParserTests(unittest.TestCase):
 
         self.assertEqual(
             nature_events,
-            ["LOIS", "DECRETS", "DECISIONS INDIVIDUELLES", "ARRETES, DECISIONS ET AVIS"],
+            [
+                "LOIS",
+                "DECRETS",
+                "DECISIONS INDIVIDUELLES",
+                "ARRETES, DECISIONS ET AVIS",
+            ],
         )
         self.assertIn("MINISTERE DE L'INTERIEUR", authority_events)
         self.assertIn("MINISTERE DE LA SANTE", authority_events)
@@ -95,7 +100,9 @@ class JoradpFrenchParserTests(unittest.TestCase):
 
     def test_sector_propagation_from_ministry_heading(self):
         adrar_record = next(
-            record for record in self.records if "wilaya d' Adrar" in (record.title or "")
+            record
+            for record in self.records
+            if "wilaya d' Adrar" in (record.title or "")
         )
         self.assertEqual(
             adrar_record.institution_or_ministry, "MINISTERE DE L'INTERIEUR"

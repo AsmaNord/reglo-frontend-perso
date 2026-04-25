@@ -69,6 +69,13 @@ The parser remains structural-first. Business-domain mapping only runs after off
 - `build_records_from_issue_text()` now returns normalized records built from structural blocks.
 - `inspect_issue_structure()` is the debug entry point for page zoning and structural events.
 
+### `service.py`
+
+- Active CLI-facing JORADP service.
+- `fetch_issue()` downloads the PDF, extracts text, runs OCR when requested, saves the extracted text, and runs the active French parser for French issues.
+- `find_latest_issue()` uses the active downloader URL-existence checks.
+- Archive modules under `sources/joradp/archive/` are reference-only and must not be imported by runtime production code.
+
 ## Official normalization
 
 ### `official_vocab.py`
@@ -293,6 +300,13 @@ Parser unit tests:
 ```bash
 cd backend
 python -m unittest tests.test_joradp_parser
+```
+
+CLI service wiring test:
+
+```bash
+cd backend
+python -m unittest tests.test_cli
 ```
 
 ## What is guaranteed now

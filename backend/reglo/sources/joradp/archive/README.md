@@ -6,6 +6,7 @@ Archived modules here are not part of the active production flow.
 
 Current production flow:
 
+- `service.py`
 - `fr_issue.py`
 - `fr_structure.py`
 - `fr_parser_utils.py`
