@@ -560,6 +560,10 @@ class ManagerTaskDetailView(APIView):
                 task.reviewed_by = request.user
                 task.reviewed_at = timezone.now()
 
+        # Nouveau : permettre de réassigner le membre de l'équipe
+        if "assigned_to" in request.data and _is_manager(request.user):
+            task.assigned_to_id = request.data["assigned_to"]
+
         if "report" in request.data:
             task.report = request.data["report"]
             if task.status in {"pending", "in_progress"}:
@@ -570,6 +574,21 @@ class ManagerTaskDetailView(APIView):
         task.save()
         return Response(_task_payload(task))
 
+    def delete(self, request, task_id):
+        """
+        Supprime une tâche. Seul un manager de la même entreprise peut le faire.
+        """
+        company = _require_company(request.user)
+        if not company:
+            return Response({"detail": "Company required."}, status=status.HTTP_403_FORBIDDEN)
+            
+        if not _is_manager(request.user):
+            return Response({"detail": "Seul un manager peut supprimer une tâche."}, status=status.HTTP_403_FORBIDDEN)
+
+        task = get_object_or_404(Task, id=task_id, company=company)
+        task.delete()
+        
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 class ManagerTeamView(APIView):
     permission_classes = [IsAuthenticated]
