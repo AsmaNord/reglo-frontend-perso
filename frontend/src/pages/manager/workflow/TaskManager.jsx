@@ -1,24 +1,55 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Calendar, AlertCircle, CheckCircle2, ClipboardList, MessageSquare, Send, X } from 'lucide-react';
+import axiosInstance from '../../../api/axiosConfig';
 import './TaskManager.css';
 
 const TaskManager = () => {
     const [selectedTask, setSelectedTask] = useState(null);
     const [showFeedbackField, setShowFeedbackField] = useState(false);
     const [feedbackText, setFeedbackText] = useState("");
+    const [error, setError] = useState("");
 
-    const [tasks, setTasks] = useState([
-        { id: 1, sectionTitle: "Article 2 - Sanctions", assignedTo: "Ahmed", deadline: "2026-04-15", status: "En cours", law: "Loi n° 24-05", report: "" },
-        { id: 2, sectionTitle: "Article 5 - Maintenance", assignedTo: "Sara", deadline: "2026-04-20", status: "À valider", law: "Loi n° 24-05", report: "L'installation est conforme aux nouvelles normes de sécurité incendie. Tous les capteurs ont été vérifiés." },
-        { id: 3, sectionTitle: "Annexe A - Normes", assignedTo: "Ahmed", deadline: "2026-05-10", status: "En cours", law: "Décret 22-10", report: "" },
-    ]);
+    const [tasks, setTasks] = useState([]);
+
+    const statusLabel = {
+        pending: "En attente",
+        in_progress: "En cours",
+        completed: "À valider",
+        validated: "Terminé",
+        rejected: "Correction demandée",
+    };
+
+    const fetchTasks = async () => {
+        try {
+            const response = await axiosInstance.get('manager/tasks/');
+            setTasks(response.data);
+        } catch (error) {
+            console.error("Erreur chargement tâches:", error);
+            setError(error.response?.data?.detail || "Erreur lors du chargement des tâches.");
+        }
+    };
+
+    useEffect(() => {
+        fetchTasks();
+    }, []);
 
     const today = new Date().toISOString().split('T')[0];
     const closeModal = () => {
         setSelectedTask(null);
         setShowFeedbackField(false);
         setFeedbackText("");
+    };
+
+    const updateTask = async (taskId, payload) => {
+        try {
+            await axiosInstance.patch(`manager/tasks/${taskId}/`, payload);
+            closeModal();
+            fetchTasks();
+        } catch (error) {
+            console.error("Erreur mise à jour tâche:", error);
+            setError(error.response?.data?.detail || "Mise à jour impossible.");
+        }
     };
 
     return (
@@ -35,9 +66,22 @@ const TaskManager = () => {
             </div>
 
             <div className="task-list">
+                {error && <p className="task-error">{error}</p>}
+                {tasks.length === 0 && !error && (
+                    <div className="task-row">
+                        <div className="task-main">
+                            <h4>Aucune tâche pour le moment</h4>
+                            <div className="task-meta">
+                                <span className="task-user">Les assignations créées depuis un texte juridique apparaîtront ici.</span>
+                            </div>
+                        </div>
+                    </div>
+                )}
                 {tasks.map(task => {
-                    const isOverdue = task.deadline < today && task.status !== "Terminé";
-                    const isToValidate = task.status === "À valider";
+                    const deadline = task.due_date ? task.due_date.split('T')[0] : "";
+                    const isOverdue = task.is_late || (deadline && deadline < today && task.status !== "validated");
+                    const isToValidate = task.status === "completed";
+                    const displayStatus = statusLabel[task.status] || task.status;
                     
                     return (
                         <motion.div 
@@ -46,17 +90,17 @@ const TaskManager = () => {
                             whileHover={{ scale: 1.01 }}
                         >
                             <div className="task-main">
-                                <span className="task-law-tag">{task.law}</span>
-                                <h4>{task.sectionTitle}</h4>
+                                <span className="task-law-tag">{task.legal_text_title || "Texte réglementaire"}</span>
+                                <h4>{task.title}</h4>
                                 <div className="task-meta">
-                                    <span className="task-user">👤 {task.assignedTo}</span>
+                                    <span className="task-user">👤 {task.assigned_to_name || task.assigned_to_email}</span>
                                 </div>
                             </div>
 
                             <div className="task-center">
                                 <span className={`deadline-badge ${isOverdue ? 'danger' : ''}`}>
                                     <Calendar size={14} />
-                                    {task.deadline}
+                                    {deadline || "-"}
                                     {isOverdue && <span className="alert-text">RETARD</span>}
                                 </span>
                             </div>
@@ -67,9 +111,16 @@ const TaskManager = () => {
                                         <ClipboardList size={16} /> Revoir Rapport
                                     </button>
                                 ) : (
-                                    <span className={`status-text ${task.status.replace(/\s+/g, '-').toLowerCase()}`}>
-                                        {task.status}
-                                    </span>
+                                    <div className="action-btns">
+                                        <span className={`status-text ${task.status.replace(/\s+/g, '-').toLowerCase()}`}>
+                                            {displayStatus}
+                                        </span>
+                                        {task.status === "pending" && (
+                                            <button className="btn-review" onClick={() => updateTask(task.id, { status: "in_progress" })}>
+                                                Démarrer
+                                            </button>
+                                        )}
+                                    </div>
                                 )}
                             </div>
                         </motion.div>
@@ -96,8 +147,8 @@ const TaskManager = () => {
 
                             <div className="modal-body">
                                 <div className="task-summary">
-                                    <p>Article : <strong>{selectedTask.sectionTitle}</strong></p>
-                                    <p>Responsable : <strong>{selectedTask.assignedTo}</strong></p>
+                                    <p>Article : <strong>{selectedTask.title}</strong></p>
+                                    <p>Responsable : <strong>{selectedTask.assigned_to_name || selectedTask.assigned_to_email}</strong></p>
                                 </div>
                                 
                                 <div className="report-box">
@@ -129,14 +180,17 @@ const TaskManager = () => {
                                         <button className="btn-warn" onClick={() => setShowFeedbackField(true)}>
                                             Demander correction
                                         </button>
-                                        <button className="btn-primary">
+                                        <button
+                                            className="btn-primary"
+                                            onClick={() => updateTask(selectedTask.id, { status: "validated" })}
+                                        >
                                             Valider & Clôturer
                                         </button>
                                     </div>
                                 ) : (
                                     <button 
                                         className="btn-danger"
-                                        onClick={() => { console.log("Refus envoyé :", feedbackText); closeModal(); }}
+                                        onClick={() => updateTask(selectedTask.id, { status: "rejected", manager_feedback: feedbackText })}
                                     >
                                         <Send size={16} /> Envoyer la demande
                                     </button>

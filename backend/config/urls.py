@@ -19,6 +19,7 @@ urlpatterns = [
     path("api/token/refresh/", TokenRefreshView.as_view(), name="token_refresh"),
     # Apps
     path("api/core/", include("apps.core.urls")),
+    path("api/manager/", include("apps.core.manager_urls")),
     path("api/regulatory/", include("apps.regulatory.urls")),
     path("api/alerts/", include("apps.alerts.urls")),
     # --- DOCUMENTATION API  ---

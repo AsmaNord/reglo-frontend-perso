@@ -150,6 +150,14 @@
 .btn-primary { background: #2da464; color: white; border: none; padding: 10px 24px; border-radius: 10px; font-weight: 700; cursor: pointer; }
 .btn-danger { background: #e53935; color: white; border: none; padding: 10px 24px; border-radius: 10px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 8px; }
 
+.task-error {
+    background: #fff0f0;
+    color: #e53935;
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-weight: 600;
+}
+
 .regloLogoContainer {
   position: absolute;
   top: 11%;

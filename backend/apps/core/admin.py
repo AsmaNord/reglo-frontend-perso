@@ -8,11 +8,48 @@ class SectorAdmin(admin.ModelAdmin):
     filter_horizontal = ("default_domains", "default_company_domains")
 
 
+class CompanyAdmin(admin.ModelAdmin):
+    list_display = (
+        "name",
+        "registration_number",
+        "verification_status",
+        "subscription_status",
+        "created_at",
+    )
+    search_fields = ("name", "registration_number")
+    filter_horizontal = ("sectors", "subscribed_domains", "company_domains")
+
+    def save_model(self, request, obj, form, change):
+        previous_status = None
+        if obj.pk:
+            previous_status = (
+                Company.objects.filter(pk=obj.pk)
+                .values_list("verification_status", flat=True)
+                .first()
+            )
+
+        super().save_model(request, obj, form, change)
+
+        if obj.verification_status == "VERIFIED" and previous_status != "VERIFIED":
+            obj.users.filter(role="MANAGER", is_active=False).update(is_active=True)
+
+
+class CompanyDomainAdmin(admin.ModelAdmin):
+    list_display = ("label", "key", "is_active")
+    search_fields = ("label", "key")
+    list_filter = ("is_active",)
+
+
+class DomainAdmin(admin.ModelAdmin):
+    list_display = ("name", "description")
+    search_fields = ("name",)
+
+
 # On enregistre Sector avec sa nouvelle configuration
 admin.site.register(Sector, SectorAdmin)
 
 admin.site.register(User)
-admin.site.register(Company)
-admin.site.register(Domain)
-admin.site.register(CompanyDomain)
+admin.site.register(Company, CompanyAdmin)
+admin.site.register(Domain, DomainAdmin)
+admin.site.register(CompanyDomain, CompanyDomainAdmin)
 admin.site.register(CompanyInvitation)

@@ -81,6 +81,7 @@
     color: #2da464;
     font-weight: 600;
     cursor: pointer;
+    text-decoration: none;
 }
 
 .empty-activity {
@@ -106,4 +107,19 @@
 .empty-activity span {
     font-size: 14px;
     color: #66706b;
+}
+
+.activity-link {
+    width: 100%;
+    padding: 14px 16px;
+    border: 1px solid #eef2f0;
+    border-radius: 12px;
+    text-align: left;
+    text-decoration: none;
+    color: #001a0d;
+}
+
+.activity-link span {
+    display: block;
+    margin-top: 4px;
 }

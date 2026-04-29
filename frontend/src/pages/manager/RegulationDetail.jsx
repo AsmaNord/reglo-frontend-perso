@@ -1,18 +1,55 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Search, AlertTriangle, UserPlus, Calendar, CheckCircle2, ShieldCheck } from 'lucide-react';
+import axiosInstance from '../../api/axiosConfig';
 import './RegulationDetail.css';
 
 const RegulationDetail = () => {
+    const { id } = useParams();
     const [searchTerm, setSearchTerm] = useState("");
     const [filterCritique, setFilterCritique] = useState(false);
+    const [legalText, setLegalText] = useState(null);
+    const [collaborators, setCollaborators] = useState([]);
+    const [assignments, setAssignments] = useState({});
+    const [loading, setLoading] = useState(true);
+    const [message, setMessage] = useState('');
+    const [error, setError] = useState('');
 
-    const [sections, setSections] = useState([
-        { id: 101, title: "Article 1 - Objet", content: "Le présent décret fixe les conditions de sécurité des installations électriques.", isAssigned: false },
-        { id: 102, title: "Article 2 - Sanctions", content: "Toute infraction sera punie d'une amende de 50 000 DA.", isAssigned: false },
-        { id: 103, title: "Article 3 - Délais", content: "Les entreprises disposent d'un délai de 6 mois pour se mettre en conformité.", isAssigned: false },
-        { id: 104, title: "Article 4 - Maintenance", content: "Un contrôle annuel est obligatoire pour tous les équipements.", isAssigned: false }
-    ]);
+    useEffect(() => {
+        const fetchDetail = async () => {
+            try {
+                const response = await axiosInstance.get(`manager/legal-texts/${id}/`);
+                setLegalText(response.data);
+                setCollaborators(response.data.collaborators || []);
+            } catch (error) {
+                console.error("Erreur chargement détail texte:", error);
+            } finally {
+                setLoading(false);
+            }
+        };
+        fetchDetail();
+    }, [id]);
+
+    const buildSections = () => {
+        if (!legalText) return [];
+        const raw = legalText.content || legalText.raw_text || "";
+        const chunks = raw
+            .split(/\n(?=Art\.|Article|ARTICLE|Art )/g)
+            .map(chunk => chunk.trim())
+            .filter(Boolean);
+        const source = chunks.length ? chunks : [raw || legalText.title || ""];
+        return source.map((content, index) => ({
+            id: index + 1,
+            title: content.match(/^(.*?)(?:\n|$)/)?.[1]?.slice(0, 90) || `Section ${index + 1}`,
+            content,
+        }));
+    };
+
+    const sections = buildSections();
+    const matchedDomainLabels = (legalText?.matched_domains || []).map(domain =>
+        typeof domain === 'string' ? domain : domain.label
+    ).filter(Boolean);
 
     const isCritical = (text) => {
         const keywords = ['amende', 'sanction', 'délai', 'prison', 'interdiction', 'obligatoire'];
@@ -26,6 +63,51 @@ const RegulationDetail = () => {
         return matchSearch && matchCritique;
     });
 
+    const handleAssignmentChange = (sectionId, key, value) => {
+        setAssignments(prev => ({
+            ...prev,
+            [sectionId]: {
+                ...(prev[sectionId] || {}),
+                [key]: value,
+            },
+        }));
+    };
+
+    const handleAssign = async (section) => {
+        const assignment = assignments[section.id] || {};
+        if (!assignment.assigned_to) {
+            setError("Choisissez un collaborateur avant de confirmer.");
+            return;
+        }
+        if (!assignment.due_date) {
+            setError("Choisissez une échéance avant de confirmer.");
+            return;
+        }
+        try {
+            setError('');
+            setMessage('');
+            await axiosInstance.post(`manager/legal-texts/${id}/assign/`, {
+                assigned_to: assignment.assigned_to,
+                due_date: assignment.due_date,
+                title: section.title,
+                description: section.content,
+            });
+            handleAssignmentChange(section.id, "done", true);
+            setMessage("Tâche assignée avec succès.");
+        } catch (error) {
+            console.error("Erreur assignation tâche:", error);
+            setError(error.response?.data?.detail || error.response?.data?.due_date || "Assignation impossible.");
+        }
+    };
+
+    if (loading) {
+        return <div className="detail-container"><p>Chargement du texte réglementaire...</p></div>;
+    }
+
+    if (!legalText) {
+        return <div className="detail-container"><p>Texte réglementaire introuvable.</p></div>;
+    }
+
     return (
         <motion.div 
             className="detail-container"
@@ -37,20 +119,31 @@ const RegulationDetail = () => {
                 <button className="back-btn" onClick={() => window.history.back()}>
                     <ArrowLeft size={18} /> Retour au flux
                 </button>
-                <div className="doc-badge">
-                    <ShieldCheck size={16} /> Document Vérifié par REGLO
-                </div>
+                {legalText.is_reglo_verified && (
+                    <div className="doc-badge">
+                        <ShieldCheck size={16} /> Document vérifié par REGLO
+                    </div>
+                )}
             </div>
 
             <header className="detail-header">
                 <div className="header-info">
-                    <h1>Loi n° 24-05 : Sécurité Électrique</h1>
-                    <p>Journal Officiel n° 42 • Publié le 10 Avril 2026</p>
-                </div>
-                <div className="header-stats">
-                    <div className="stat-pill">{sections.length} Articles analysés</div>
+                    <h1>{legalText.title || legalText.normalized_title}</h1>
+                    <p>
+                        Journal Officiel n° {legalText.journal_number || "-"} / {legalText.journal_year || "-"} • Publié le {legalText.publication_date || legalText.text_date || "-"}
+                    </p>
+                    <p>
+                        {legalText.nature || "Nature non renseignée"} • {legalText.institution || "Institution non renseignée"} • {legalText.sector || matchedDomainLabels.join(", ") || "Secteur non renseigné"}
+                    </p>
+                    <p>
+                        Réf. {legalText.text_reference || "-"} • Pages {legalText.page_start || "-"}{legalText.page_end ? `-${legalText.page_end}` : ""}
+                    </p>
+                    <p><strong>Domaines associés :</strong> {matchedDomainLabels.join(", ") || "-"}</p>
                 </div>
             </header>
+
+            {message && <p className="success-message">{message}</p>}
+            {error && <p className="error-message">{error}</p>}
 
             {/* Toolbar */}
             <div className="analysis-toolbar">
@@ -95,20 +188,30 @@ const RegulationDetail = () => {
                             <div className="assign-footer">
                                 <div className="assign-field">
                                     <label><UserPlus size={14} /> Responsable</label>
-                                    <select>
-                                        <option>Assigner à...</option>
-                                        <option>Ahmed (Dpt Technique)</option>
-                                        <option>Sara (Compliance)</option>
+                                    <select
+                                        value={(assignments[section.id] || {}).assigned_to || ""}
+                                        onChange={(e) => handleAssignmentChange(section.id, "assigned_to", e.target.value)}
+                                    >
+                                        <option value="">Assigner à...</option>
+                                        {collaborators.map(user => (
+                                            <option key={user.id} value={user.id}>
+                                                {user.full_name || user.email}
+                                            </option>
+                                        ))}
                                     </select>
                                 </div>
 
                                 <div className="assign-field">
                                     <label><Calendar size={14} /> Échéance</label>
-                                    <input type="date" />
+                                    <input
+                                        type="date"
+                                        value={(assignments[section.id] || {}).due_date || ""}
+                                        onChange={(e) => handleAssignmentChange(section.id, "due_date", e.target.value)}
+                                    />
                                 </div>
 
-                                <button className="confirm-btn">
-                                    <CheckCircle2 size={18} /> Confirmer
+                                <button className="confirm-btn" onClick={() => handleAssign(section)}>
+                                    <CheckCircle2 size={18} /> {(assignments[section.id] || {}).done ? "Assigné" : "Confirmer"}
                                 </button>
                             </div>
                         </motion.div>

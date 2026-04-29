@@ -12,6 +12,7 @@ from .views import (
     PendingCompanyVerificationListView,
     SubscriptionActivationView,
     TeamInvitationListCreateView,
+    InvitationAcceptByTokenView,
     InvitationAcceptView,
     TeamMemberAssignmentView,
     MyTeamListView,
@@ -64,5 +65,6 @@ urlpatterns = [
     # Nouvelles routes pour la gestion fine des permissions (Binôme)
     path("team/invitations/", TeamInvitationListCreateView.as_view(), name="team-invitations"),
     path("team/invitations/<int:invitation_id>/accept/", InvitationAcceptView.as_view(), name="accept-invitation"),
+    path("team/invitations/accept/<str:token>/", InvitationAcceptByTokenView.as_view(), name="accept-invitation-token"),
     path("team/members/<int:user_id>/assignments/", TeamMemberAssignmentView.as_view(), name="team-member-assignments"),
 ]

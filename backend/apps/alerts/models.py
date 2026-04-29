@@ -1,7 +1,7 @@
 from django.db import models
 from django.conf import settings
-from apps.core.models import Domain
-from apps.regulatory.models import DocumentVersion
+from apps.core.models import Company, Domain
+from apps.regulatory.models import CompanyLegalTextMatch, DocumentVersion, LegalTextRecord
 
 
 class ClassificationRule(models.Model):
@@ -60,7 +60,30 @@ class LLMGeneration(models.Model):
 
 
 class Task(models.Model):
-    alert = models.ForeignKey(Alert, on_delete=models.CASCADE, related_name="tasks")
+    STATUS_CHOICES = [
+        ("pending", "Pending"),
+        ("in_progress", "In Progress"),
+        ("completed", "Completed"),
+        ("validated", "Validated"),
+        ("rejected", "Rejected"),
+    ]
+
+    alert = models.ForeignKey(
+        Alert, on_delete=models.CASCADE, related_name="tasks", null=True, blank=True
+    )
+    company = models.ForeignKey(
+        Company, on_delete=models.CASCADE, related_name="tasks", null=True, blank=True
+    )
+    legal_text = models.ForeignKey(
+        LegalTextRecord, on_delete=models.CASCADE, related_name="tasks", null=True, blank=True
+    )
+    company_match = models.ForeignKey(
+        CompanyLegalTextMatch,
+        on_delete=models.SET_NULL,
+        related_name="tasks",
+        null=True,
+        blank=True,
+    )
     generation = models.ForeignKey(
         LLMGeneration, on_delete=models.SET_NULL, null=True, blank=True
     )
@@ -70,6 +93,16 @@ class Task(models.Model):
     title = models.CharField(max_length=255)
     description = models.TextField()
     due_date = models.DateTimeField(null=True, blank=True)
-    status = models.CharField(max_length=50, default="TODO")
+    status = models.CharField(max_length=50, choices=STATUS_CHOICES, default="pending")
+    report = models.TextField(blank=True)
+    manager_feedback = models.TextField(blank=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_tasks",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
     evidence = models.FileField(upload_to="task_evidence/", null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

@@ -1,0 +1,43 @@
+from django.urls import path
+
+from .manager_views import (
+    ManagerDashboardView,
+    ManagerCompanyDomainView,
+    ManagerGlobalSearchView,
+    ManagerLegalTextArchiveView,
+    ManagerLegalTextAssignView,
+    ManagerLegalTextDetailView,
+    ManagerLegalTextListView,
+    ManagerInvitationRevokeView,
+    ManagerPerformanceView,
+    ManagerSettingsView,
+    ManagerTaskDetailView,
+    ManagerTaskListView,
+    ManagerTeamDomainsView,
+    ManagerTeamInviteView,
+    ManagerTeamMemberDetailView,
+    ManagerTeamRevokeView,
+    ManagerTeamRoleView,
+    ManagerTeamView,
+)
+
+urlpatterns = [
+    path("dashboard/", ManagerDashboardView.as_view(), name="manager-dashboard"),
+    path("search/", ManagerGlobalSearchView.as_view(), name="manager-search"),
+    path("company-domains/", ManagerCompanyDomainView.as_view(), name="manager-company-domains"),
+    path("legal-texts/", ManagerLegalTextListView.as_view(), name="manager-legal-texts"),
+    path("legal-texts/<int:match_id>/", ManagerLegalTextDetailView.as_view(), name="manager-legal-text-detail"),
+    path("legal-texts/<int:match_id>/assign/", ManagerLegalTextAssignView.as_view(), name="manager-legal-text-assign"),
+    path("legal-text-matches/<int:match_id>/archive/", ManagerLegalTextArchiveView.as_view(), name="manager-legal-text-archive"),
+    path("tasks/", ManagerTaskListView.as_view(), name="manager-tasks"),
+    path("tasks/<int:task_id>/", ManagerTaskDetailView.as_view(), name="manager-task-detail"),
+    path("team/", ManagerTeamView.as_view(), name="manager-team"),
+    path("team/invite/", ManagerTeamInviteView.as_view(), name="manager-team-invite"),
+    path("team/invitations/<int:invitation_id>/revoke/", ManagerInvitationRevokeView.as_view(), name="manager-invitation-revoke"),
+    path("team/<int:user_id>/", ManagerTeamMemberDetailView.as_view(), name="manager-team-member-detail"),
+    path("team/<int:user_id>/role/", ManagerTeamRoleView.as_view(), name="manager-team-role"),
+    path("team/<int:user_id>/domains/", ManagerTeamDomainsView.as_view(), name="manager-team-domains"),
+    path("team/<int:user_id>/revoke/", ManagerTeamRevokeView.as_view(), name="manager-team-revoke"),
+    path("performance/", ManagerPerformanceView.as_view(), name="manager-performance"),
+    path("settings/", ManagerSettingsView.as_view(), name="manager-settings"),
+]

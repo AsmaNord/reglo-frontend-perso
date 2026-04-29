@@ -84,7 +84,13 @@ class DocumentVersionSerializer(serializers.ModelSerializer):
 
             # 3. Si toujours rien, on CRÉE le document automatiquement
             if not document:
-                source, _ = Source.objects.get_or_create(name="joradp")
+                source, _ = Source.objects.get_or_create(
+                    name="joradp",
+                    defaults={
+                        "base_url": "https://www.joradp.dz",
+                        "source_type": "PDF",
+                    },
+                )
 
                 # Use a more reliable URL or a specific field to prevent duplicates
                 target_url = f"https://www.joradp.dz/HAR/Index.htm?year={year}&issue={issue_number}"
@@ -96,6 +102,7 @@ class DocumentVersionSerializer(serializers.ModelSerializer):
                         "title": f"Journal Officiel n°{issue_number} - {year}",
                         "publication_date": f"{year}-01-01",
                         "source": source,
+                        "content_type": "PDF",
                     },
                 )
 

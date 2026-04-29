@@ -1,34 +1,31 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
 import { motion } from 'framer-motion';
 import { TrendingUp, TrendingDown, CheckCircle2, Clock, AlertCircle, BarChart3, Award } from 'lucide-react';
+import axiosInstance from '../../api/axiosConfig';
 import './TeamPerformance.css';
 
 const TeamPerformance = () => {
+    const currentYear = new Date().getFullYear();
     const [stats, setStats] = useState([]);
+    const [summary, setSummary] = useState(null);
+    const [year, setYear] = useState(currentYear);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         const fetchStats = async () => {
             try {
-                const token = localStorage.getItem('token');
-                const response = await axios.get('http://127.0.0.1:8000/api/core/team-stats/', {
-                    headers: { Authorization: `Bearer ${token}` }
-                });
-                setStats(response.data);
+                setLoading(true);
+                const response = await axiosInstance.get('manager/performance/', { params: { year } });
+                setStats(response.data.collaborators || []);
+                setSummary(response.data.summary || null);
                 setLoading(false);
             } catch (err) {
                 console.error("Erreur stats", err);
-                setStats([
-                    { name: "Ahmed", tasksDone: 12, tasksPending: 3, performance: 85, avatar: "A" },
-                    { name: "Sara", tasksDone: 8, tasksPending: 1, performance: 92, avatar: "S" },
-                    { name: "Ryad", tasksDone: 5, tasksPending: 6, performance: 45, avatar: "R" }
-                ]);
                 setLoading(false);
             }
         };
         fetchStats();
-    }, []);
+    }, [year]);
 
     if (loading) return (
         <div className="performance-loader">
@@ -48,11 +45,26 @@ const TeamPerformance = () => {
                     <h1>Performances d'Équipe</h1>
                     <p>Analyse de l'efficacité opérationnelle et de la conformité.</p>
                 </div>
-                <div className="overall-badge">
+                <label className="overall-badge year-selector">
                     <BarChart3 size={18} />
-                    <span>Vue d'ensemble 2026</span>
-                </div>
+                    <span>Année</span>
+                    <select value={year} onChange={(event) => setYear(Number(event.target.value))}>
+                        {[currentYear + 1, currentYear, currentYear - 1, currentYear - 2, currentYear - 3].map(item => (
+                            <option key={item} value={item}>{item}</option>
+                        ))}
+                    </select>
+                </label>
             </div>
+
+            {summary && (
+                <div className="company-summary-grid">
+                    <div><strong>{summary.total_tasks}</strong><span>Tâches totales</span></div>
+                    <div><strong>{summary.completed_tasks}</strong><span>Terminées/validées</span></div>
+                    <div><strong>{summary.in_progress_tasks}</strong><span>En cours</span></div>
+                    <div><strong>{summary.late_tasks}</strong><span>En retard</span></div>
+                    <div><strong>{summary.completion_percentage}%</strong><span>Complétion</span></div>
+                </div>
+            )}
 
             <div className="perf-grid">
                 {stats.map((member, index) => (
@@ -81,7 +93,7 @@ const TeamPerformance = () => {
                                 <motion.div 
                                     className="progress-bar-fill"
                                     initial={{ width: 0 }}
-                                    animate={{ width: `${(member.tasksDone / (member.tasksDone + member.tasksPending)) * 100}%` }}
+                                    animate={{ width: `${member.completion_percentage || member.performance || 0}%` }}
                                     transition={{ duration: 1, delay: 0.5 }}
                                 ></motion.div>
                             </div>
@@ -98,7 +110,7 @@ const TeamPerformance = () => {
                             <div className="m-stat-box">
                                 <AlertCircle size={16} className="text-red" />
                                 <div className="m-stat-data">
-                                    <span className="m-stat-val">0</span>
+                                    <span className="m-stat-val">{member.late_tasks || 0}</span>
                                     <span className="m-stat-label">Retards</span>
                                 </div>
                             </div>
@@ -106,7 +118,7 @@ const TeamPerformance = () => {
                                 <CheckCircle2 size={16} className="text-green" />
                                 <div className="m-stat-data">
                                     <span className="m-stat-val">{member.tasksDone}</span>
-                                    <span className="m-stat-label">Validées</span>
+                                    <span className="m-stat-label">Terminées</span>
                                 </div>
                             </div>
                         </div>

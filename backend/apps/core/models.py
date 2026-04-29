@@ -1,6 +1,11 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.utils import timezone
+from django.utils.crypto import get_random_string
+
+
+def generate_invitation_token():
+    return get_random_string(48)
 
 
 class Domain(models.Model):
@@ -39,7 +44,7 @@ class Company(models.Model):
     ]
 
     name = models.CharField(max_length=255)
-    registration_number = models.CharField(max_length=100, blank=True)
+    registration_number = models.CharField(max_length=100, unique=True, blank=True)
     sectors = models.ManyToManyField(Sector, related_name="companies", blank=True)
     subscribed_domains = models.ManyToManyField(
         "Domain", related_name="subscribed_companies", blank=True
@@ -61,6 +66,22 @@ class Company(models.Model):
     def __str__(self):
         return self.name
 
+    @staticmethod
+    def generate_registration_number():
+        today = timezone.now().strftime("%Y%m%d")
+        for _ in range(20):
+            suffix = get_random_string(4, allowed_chars="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+            candidate = f"REGLO-COMP-{today}-{suffix}"
+            if not Company.objects.filter(registration_number=candidate).exists():
+                return candidate
+        suffix = get_random_string(8, allowed_chars="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        return f"REGLO-COMP-{today}-{suffix}"
+
+    def save(self, *args, **kwargs):
+        if not self.registration_number:
+            self.registration_number = self.generate_registration_number()
+        super().save(*args, **kwargs)
+
     def activate_subscription(self):
         self.subscription_status = "ACTIVE"
         self.subscription_activated_at = timezone.now()
@@ -71,6 +92,8 @@ class User(AbstractUser):
     ROLE_CHOICES = [
         ("ADMIN", "Admin"),
         ("MANAGER", "Manager"),
+        ("ANALYSTE", "Analyste"),
+        ("LECTEUR", "Lecteur"),
         ("COLLABORATOR", "Collaborator"),
     ]
 
@@ -127,6 +150,12 @@ class CompanyInvitation(models.Model):
         null=True,
         blank=True,
         related_name="accepted_invitations",
+    )
+    token = models.CharField(
+        max_length=64,
+        unique=True,
+        default=generate_invitation_token,
+        editable=False,
     )
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="PENDING")
     invited_at = models.DateTimeField(auto_now_add=True)

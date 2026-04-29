@@ -15,4 +15,15 @@ admin.site.register(DocumentVersion)
 admin.site.register(Section)
 admin.site.register(LegalTextRecord)
 admin.site.register(LegalTextDomainMatch)
-admin.site.register(CompanyLegalTextMatch)
+@admin.register(CompanyLegalTextMatch)
+class CompanyLegalTextMatchAdmin(admin.ModelAdmin):
+    list_display = (
+        "company",
+        "legal_text",
+        "confidence",
+        "review_required",
+        "status",
+        "created_at",
+    )
+    list_filter = ("status", "review_required")
+    search_fields = ("company__name", "legal_text__title")

@@ -1,16 +1,37 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { FileText, AlertTriangle, CheckCircle, Users } from 'lucide-react';
+import axiosInstance from '../api/axiosConfig';
 import './Dashboard.css';
 
 function Dashboard() {
     const role = localStorage.getItem('user_role');
+    const [summary, setSummary] = useState({
+        tracked_legal_texts: 0,
+        critical_alerts: 0,
+        conformity: 100,
+        active_members: 0,
+        latest_activity: [],
+    });
+
+    useEffect(() => {
+        const fetchSummary = async () => {
+            try {
+                const response = await axiosInstance.get('manager/dashboard/');
+                setSummary(response.data);
+            } catch (error) {
+                console.error("Erreur chargement dashboard manager:", error);
+            }
+        };
+        fetchSummary();
+    }, []);
 
     const stats = [
-        { label: 'Lois suivies', value: '12', icon: <FileText color="#3498db" />, trend: '+2 ce mois' },
-        { label: 'Alertes critiques', value: '3', icon: <AlertTriangle color="#f1c40f" />, trend: 'Action requise' },
-        { label: 'Conformité', value: '85%', icon: <CheckCircle color="#2ecc71" />, trend: 'Stable' },
-        { label: 'Membres actifs', value: role === 'MANAGER' ? '5' : '1', icon: <Users color="#9b59b6" />, trend: 'En ligne' },
+        { label: 'Lois suivies', value: summary.tracked_legal_texts, icon: <FileText color="#3498db" />, trend: 'Flux entreprise' },
+        { label: 'Alertes critiques', value: summary.critical_alerts, icon: <AlertTriangle color="#f1c40f" />, trend: 'Action requise' },
+        { label: 'Conformité', value: `${summary.conformity}%`, icon: <CheckCircle color="#2ecc71" />, trend: 'Tâches validées' },
+        { label: 'Membres actifs', value: summary.active_members, icon: <Users color="#9b59b6" />, trend: 'Entreprise' },
     ];
 
     return (
@@ -46,14 +67,30 @@ function Dashboard() {
 
             <div className="activity-section">
                 <div className="section-header">
-                    <h3>Résumé de l'activité</h3>
-                    <button className="text-btn">Voir tout</button>
+                    <h3>Dernières actions</h3>
+                    <Link to="/manager/regulations" className="text-btn">Voir tout</Link>
                 </div>
-                <div className="empty-activity">
-                    <div className="empty-illustration">📜</div>
-                    <p>Aucune nouvelle alerte pour le moment.</p>
-                    <span>Les mises à jour du Journal Officiel apparaîtront ici.</span>
-                </div>
+                {summary.latest_activity?.length ? (
+                    <div className="empty-activity">
+                        {summary.latest_activity.map((item) => (
+                            <Link
+                                key={`${item.type}-${item.url}-${item.date}`}
+                                to={item.url || "/manager/regulations"}
+                                className="activity-link"
+                            >
+                                <strong>{item.title || "Action REGLO"}</strong>
+                                <span>
+                                    {item.type || "action"} • {item.status || "-"} • {item.date ? new Date(item.date).toLocaleString('fr-FR') : 'Date non renseignée'}
+                                </span>
+                            </Link>
+                        ))}
+                    </div>
+                ) : (
+                    <div className="empty-activity">
+                        <p>Aucune action récente.</p>
+                        <span>Les nouveaux textes, tâches, invitations et archives apparaîtront ici.</span>
+                    </div>
+                )}
             </div>
         </motion.div>
     );

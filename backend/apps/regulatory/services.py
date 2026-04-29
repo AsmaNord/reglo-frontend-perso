@@ -2,11 +2,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from apps.core.business_sectors import seed_business_company_domains
 from apps.core.models import Company, CompanyDomain
-from reglo.sources.joradp.domain_taxonomy import (
-    COMPANY_DOMAIN_CATALOG,
-    DOMAIN_MAPPING_RULES,
-)
+from reglo.sources.joradp.domain_taxonomy import DOMAIN_MAPPING_RULES
 from reglo.sources.joradp.official_vocab import normalize_official_label
 
 from .models import CompanyLegalTextMatch, LegalTextDomainMatch, LegalTextRecord
@@ -22,20 +20,7 @@ class DomainMatchCandidate:
 
 
 def ensure_company_domains_seeded() -> None:
-    existing_keys = set(CompanyDomain.objects.values_list("key", flat=True))
-    to_create = [
-        CompanyDomain(
-            key=entry["key"],
-            label=entry["label"],
-            description=entry.get("description", ""),
-            aliases=entry.get("aliases", []),
-            is_active=True,
-        )
-        for entry in COMPANY_DOMAIN_CATALOG
-        if entry["key"] not in existing_keys
-    ]
-    if to_create:
-        CompanyDomain.objects.bulk_create(to_create)
+    seed_business_company_domains(CompanyDomain)
 
 
 def compute_metadata_review(legal_text: LegalTextRecord) -> tuple[float, list[str]]:

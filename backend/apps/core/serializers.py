@@ -1,10 +1,62 @@
 from django.utils import timezone
+from django.conf import settings
+from django.core.mail import send_mail
 from rest_framework import serializers
 from django.contrib.auth.tokens import default_token_generator
 from django.utils.http import urlsafe_base64_decode
 from django.utils.encoding import force_str
 
 from .models import Company, CompanyDomain, CompanyInvitation, Domain, Sector, User
+
+
+def company_license_limit():
+    return getattr(settings, "FREE_LICENSE_MAX_COMPANY_USERS", 3)
+
+
+def company_license_slot_count(company):
+    active_users = company.users.filter(is_active=True).count()
+    active_emails = company.users.filter(is_active=True).values_list("email", flat=True)
+    pending_invitations = (
+        company.invitations.filter(status="PENDING")
+        .exclude(email__in=active_emails)
+        .count()
+    )
+    return active_users + pending_invitations
+
+
+def company_license_payload(company):
+    limit = company_license_limit()
+    used = company_license_slot_count(company)
+    return {
+        "name": "Licence Gratuite",
+        "limit": limit,
+        "used": used,
+        "remaining": max(limit - used, 0),
+        "is_limit_reached": used >= limit,
+    }
+
+
+def invitation_accept_url(invitation):
+    frontend_url = getattr(settings, "FRONTEND_URL", "http://localhost:5173").rstrip("/")
+    return f"{frontend_url}/accept-invitation/{invitation.token}"
+
+
+def send_invitation_email(invitation):
+    accept_url = invitation_accept_url(invitation)
+    company_name = invitation.company.name
+    subject = f"Invitation REGLO - {company_name}"
+    message = (
+        f"Vous avez ete invite a rejoindre l'espace REGLO de {company_name}.\n\n"
+        f"Acceptez l'invitation ici : {accept_url}\n\n"
+        "Ce lien est personnel et ne fonctionne qu'une seule fois."
+    )
+    send_mail(
+        subject,
+        message,
+        getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@reglo.local"),
+        [invitation.email],
+        fail_silently=False,
+    )
 
 # --- SERIALIZERS DE BASE ---
 
@@ -182,16 +234,81 @@ class CompanyInvitationSerializer(serializers.ModelSerializer):
     domains = DomainSerializer(many=True, read_only=True)
     company_domain_ids = serializers.ListField(child=serializers.IntegerField(), write_only=True, required=False)
     company_domains = CompanyDomainSerializer(many=True, read_only=True)
+    accept_url = serializers.SerializerMethodField()
 
     class Meta:
         model = CompanyInvitation
-        fields = ["id", "email", "full_name", "role", "status", "domains", "domain_ids", "company_domains", "company_domain_ids", "invited_at", "accepted_at"]
-        read_only_fields = ["id", "status", "invited_at", "accepted_at", "domains", "company_domains"]
+        fields = [
+            "id",
+            "email",
+            "full_name",
+            "role",
+            "status",
+            "domains",
+            "domain_ids",
+            "company_domains",
+            "company_domain_ids",
+            "accept_url",
+            "invited_at",
+            "accepted_at",
+        ]
+        read_only_fields = [
+            "id",
+            "status",
+            "invited_at",
+            "accepted_at",
+            "domains",
+            "company_domains",
+            "accept_url",
+        ]
+
+    def get_accept_url(self, obj):
+        if obj.status != "PENDING":
+            return None
+        return invitation_accept_url(obj)
 
     def validate(self, attrs):
         request = self.context["request"]
-        if request.user.role != "MANAGER":
+        if request.user.role != "MANAGER" or not request.user.company:
             raise serializers.ValidationError("Only managers can invite collaborators.")
+        if attrs.get("role") not in {"LECTEUR", "ANALYSTE"}:
+            raise serializers.ValidationError(
+                {"role": "Only LECTEUR and ANALYSTE can be invited."}
+            )
+
+        company = request.user.company
+        email = attrs.get("email", "").strip().lower()
+        attrs["email"] = email
+        if User.objects.filter(email__iexact=email).exists():
+            raise serializers.ValidationError({"email": "A user with this email already exists."})
+        if CompanyInvitation.objects.filter(
+            company=company, email__iexact=email, status="PENDING"
+        ).exists():
+            raise serializers.ValidationError({"email": "A pending invitation already exists for this email."})
+
+        if company_license_slot_count(company) >= company_license_limit():
+            raise serializers.ValidationError(
+                {
+                    "detail": (
+                        f"Licence Gratuite limitee a {company_license_limit()} "
+                        "utilisateurs actifs ou invitations en attente."
+                    )
+                }
+            )
+
+        company_domain_ids = set(attrs.get("company_domain_ids", []))
+        allowed_company_domain_ids = set(company.company_domains.values_list("id", flat=True))
+        if company_domain_ids - allowed_company_domain_ids:
+            raise serializers.ValidationError(
+                {"company_domain_ids": "Assigned domains must belong to the company."}
+            )
+
+        domain_ids = set(attrs.get("domain_ids", []))
+        allowed_domain_ids = set(company.subscribed_domains.values_list("id", flat=True))
+        if domain_ids - allowed_domain_ids:
+            raise serializers.ValidationError(
+                {"domain_ids": "Assigned domains must belong to the company's subscribed domains."}
+            )
         return attrs
 
     def create(self, validated_data):
@@ -204,7 +321,13 @@ class CompanyInvitationSerializer(serializers.ModelSerializer):
             **validated_data,
         )
         if domain_ids: invitation.domains.set(Domain.objects.filter(id__in=domain_ids))
-        if company_domain_ids: invitation.company_domains.set(CompanyDomain.objects.filter(id__in=company_domain_ids))
+        if company_domain_ids:
+            invitation.company_domains.set(
+                self.context["request"].user.company.company_domains.filter(
+                    id__in=company_domain_ids, is_active=True
+                )
+            )
+        send_invitation_email(invitation)
         return invitation
 
 class SubscriptionActivationSerializer(serializers.Serializer):
@@ -229,24 +352,43 @@ class InvitationAcceptanceSerializer(serializers.Serializer):
     full_name = serializers.CharField(max_length=255)
     password = serializers.CharField(write_only=True, min_length=8)
 
+    def validate(self, data):
+        invitation = self.context["invitation"]
+        if invitation.status != "PENDING":
+            raise serializers.ValidationError("Invitation already used or cancelled.")
+        if User.objects.filter(email__iexact=invitation.email).exists():
+            raise serializers.ValidationError("A user with this email already exists.")
+        if invitation.company.users.filter(is_active=True).count() >= company_license_limit():
+            raise serializers.ValidationError(
+                f"Licence Gratuite limitee a {company_license_limit()} utilisateurs actifs."
+            )
+        return data
+
     def save(self, **kwargs):
         invitation = self.context["invitation"]
+        full_name = self.validated_data["full_name"].strip()
+        parts = full_name.split(" ", 1)
         user = User.objects.create_user(
             username=invitation.email,
             email=invitation.email,
             password=self.validated_data["password"],
-            first_name=self.validated_data["full_name"],
+            first_name=parts[0],
+            last_name=parts[1] if len(parts) > 1 else "",
             company=invitation.company,
             role=invitation.role,
             is_active=True,
+            is_pending=False,
         )
         user.assigned_domains.set(invitation.domains.all())
+        user.assigned_company_domains.set(invitation.company_domains.all())
+        invitation.invited_user = user
         invitation.status = "ACCEPTED"
-        invitation.save()
+        invitation.accepted_at = timezone.now()
+        invitation.save(update_fields=["invited_user", "status", "accepted_at"])
         return user
     
 class TeamMemberAssignmentSerializer(serializers.Serializer):
-    role = serializers.ChoiceField(choices=["MANAGER", "COLLABORATOR"], required=False)
+    role = serializers.ChoiceField(choices=["LECTEUR", "ANALYSTE"], required=False)
     domain_ids = serializers.ListField(
         child=serializers.IntegerField(), write_only=True, required=False
     )

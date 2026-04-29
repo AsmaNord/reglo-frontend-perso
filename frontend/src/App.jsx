@@ -13,8 +13,10 @@ import RegulationDetail from './pages/manager/RegulationDetail.jsx';
 import TaskManager from './pages/manager/workflow/TaskManager.jsx';
 import SetupPassword from './pages/SetupPassword.jsx';
 import TeamPerformance from './pages/manager/TeamPerformance.jsx';
+import ManagerSettings from './pages/manager/ManagerSettings.jsx';
 import ForgotPassword from './pages/ForgotPasswrod.jsx';
 import ResetPasswordConfirm from './pages/ResetPasswordConfirm.jsx';
+import AcceptInvitation from './pages/AcceptInvitation.jsx';
 
 // Admin pages
 import AdminValidation from './pages/AdminValidation.jsx';
@@ -38,6 +40,7 @@ function App() {
 
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/password-reset-confirm/:uidb64/:token" element={<ResetPasswordConfirm />} />
+        <Route path="/accept-invitation/:token" element={<AcceptInvitation />} />
         
         {/* Ici, on protège le Dashboard */}
         <Route
@@ -97,6 +100,17 @@ function App() {
             <ProtectedRoute>
               <ManagerLayout>
                 <TeamPerformance />
+              </ManagerLayout>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/manager/settings"
+          element={
+            <ProtectedRoute>
+              <ManagerLayout>
+                <ManagerSettings />
               </ManagerLayout>
             </ProtectedRoute>
           }

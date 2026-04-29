@@ -142,6 +142,12 @@ class LegalTextDomainMatch(models.Model):
 
 
 class CompanyLegalTextMatch(models.Model):
+    STATUS_CHOICES = [
+        ("NEW", "New"),
+        ("READ", "Read"),
+        ("ARCHIVED", "Archived"),
+    ]
+
     company = models.ForeignKey(
         Company, on_delete=models.CASCADE, related_name="legal_text_matches"
     )
@@ -152,6 +158,8 @@ class CompanyLegalTextMatch(models.Model):
     matched_domain_keys = models.JSONField(default=list, blank=True)
     reason_codes = models.JSONField(default=list, blank=True)
     review_required = models.BooleanField(default=False)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="NEW")
+    archived_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -160,4 +168,5 @@ class CompanyLegalTextMatch(models.Model):
             models.Index(fields=["company"]),
             models.Index(fields=["legal_text"]),
             models.Index(fields=["review_required"]),
+            models.Index(fields=["status"]),
         ]

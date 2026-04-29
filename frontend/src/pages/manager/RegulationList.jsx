@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FileText, Eye, Archive, Filter, Calendar, Tag } from 'lucide-react';
 import axiosInstance from '../../api/axiosConfig'; // On utilise ton axiosConfig
@@ -8,32 +8,70 @@ import './RegulationList.css';
 const RegulationList = () => {
     // 1. On commence avec une liste vide et un état de chargement
     const [regulations, setRegulations] = useState([]);
+    const [domainFilters, setDomainFilters] = useState([]);
     const [loading, setLoading] = useState(true);
-    const [filter, setFilter] = useState('Tous');
+    const [statusFilter, setStatusFilter] = useState('ALL');
+    const [domainFilter, setDomainFilter] = useState('ALL');
+    const [searchParams, setSearchParams] = useSearchParams();
+    const [searchTerm, setSearchTerm] = useState(searchParams.get('q') || '');
+    const [error, setError] = useState('');
     
     const navigate = useNavigate();
-    const sectors = ['Tous', 'Industrie', 'Environnement', 'Santé'];
+    const statusFilters = [
+        { key: 'ALL', label: 'Tous' },
+        { key: 'NEW', label: 'Nouveau' },
+        { key: 'READ', label: 'Lu' },
+        { key: 'ARCHIVED', label: 'Archivé' },
+    ];
 
     // 2. Appeler Django au chargement du composant
     useEffect(() => {
         const fetchRegs = async () => {
             try {
-                // On appelle l'URL que ton binôme a préparée dans views.py
-                const response = await axiosInstance.get('regulatory/legal-texts/');
-                setRegulations(response.data);
+                setLoading(true);
+                setError('');
+                const params = { status: statusFilter };
+                if (domainFilter !== 'ALL') params.company_domain = domainFilter;
+                if (searchTerm.trim()) params.search = searchTerm.trim();
+                const response = await axiosInstance.get('manager/legal-texts/', { params });
+                setRegulations(response.data.results || []);
+                setDomainFilters(response.data.filters || []);
             } catch (error) {
                 console.error("Erreur lors de la récupération des textes:", error);
+                setError(error.response?.data?.detail || "Erreur lors du chargement du flux réglementaire.");
             } finally {
                 setLoading(false);
             }
         };
         fetchRegs();
-    }, []);
+    }, [statusFilter, domainFilter, searchTerm]);
 
-    // 3. Filtrage mis à jour pour utiliser 'sector' ou 'sector_key' de Django
-    const filteredRegs = filter === 'Tous' 
-        ? regulations 
-        : regulations.filter(r => r.sector === filter || r.sector_key === filter);
+    useEffect(() => {
+        setSearchTerm(searchParams.get('q') || '');
+    }, [searchParams]);
+
+    const formatLabel = (value) => {
+        if (typeof value === 'object' && value !== null) return value.label || value.key || "Non classé";
+        if (!value) return "Non classé";
+        return value
+            .toLowerCase()
+            .replaceAll('_', ' ')
+            .replace(/\b\w/g, letter => letter.toUpperCase());
+    };
+
+    const handleArchive = async (matchId) => {
+        if (!window.confirm("Archiver ce texte pour votre entreprise ?")) return;
+        try {
+            await axiosInstance.patch(`manager/legal-text-matches/${matchId}/archive/`);
+            setRegulations(prev => statusFilter === 'ARCHIVED'
+                ? prev.map(reg => reg.id === matchId ? { ...reg, status: 'ARCHIVED' } : reg)
+                : prev.filter(reg => reg.id !== matchId)
+            );
+        } catch (error) {
+            console.error("Erreur archivage texte:", error);
+            setError(error.response?.data?.detail || "Archivage impossible.");
+        }
+    };
 
     if (loading) {
         return (
@@ -57,17 +95,44 @@ const RegulationList = () => {
 
                 <div className="filter-group">
                     <Filter size={16} className="filter-icon" />
-                    {sectors.map(s => (
+                    {statusFilters.map(s => (
                         <button
-                            key={s}
-                            className={`filter-tab ${filter === s ? 'active' : ''}`}
-                            onClick={() => setFilter(s)}
+                            key={s.key}
+                            className={`filter-tab ${statusFilter === s.key ? 'active' : ''}`}
+                            onClick={() => setStatusFilter(s.key)}
                         >
-                            {s}
+                            {s.label}
                         </button>
                     ))}
+                    <select
+                        className="filter-tab"
+                        value={domainFilter}
+                        onChange={(e) => setDomainFilter(e.target.value)}
+                    >
+                        <option value="ALL">Tous domaines</option>
+                        {domainFilters.map(domain => (
+                            <option key={domain.key} value={domain.key}>{domain.label}</option>
+                        ))}
+                    </select>
+                    <input
+                        className="filter-search"
+                        type="search"
+                        value={searchTerm}
+                        placeholder="Rechercher dans la veille"
+                        onChange={(e) => {
+                            const value = e.target.value;
+                            setSearchTerm(value);
+                            if (value.trim()) {
+                                setSearchParams({ q: value.trim() });
+                            } else {
+                                setSearchParams({});
+                            }
+                        }}
+                    />
                 </div>
             </div>
+
+            {error && <p className="error-message">{error}</p>}
 
             <div className="reg-table-wrapper">
                 <table className="reg-table">
@@ -82,7 +147,7 @@ const RegulationList = () => {
                     </thead>
                     <tbody>
                         <AnimatePresence>
-                            {filteredRegs.map((reg) => (
+                            {regulations.map((reg) => (
                                 <motion.tr
                                     key={reg.id}
                                     initial={{ opacity: 0, y: 10 }}
@@ -91,9 +156,8 @@ const RegulationList = () => {
                                     layout
                                 >
                                     <td>
-                                        {/* On utilise review_required pour définir le badge */}
-                                        <span className={`status-badge ${reg.review_required ? 'nouveau' : 'lu'}`}>
-                                            {reg.review_required ? 'À réviser' : 'Vérifié'}
+                                        <span className={`status-badge ${reg.status === 'NEW' ? 'nouveau' : 'lu'}`}>
+                                            {reg.status === 'NEW' ? 'Nouveau' : reg.status === 'READ' ? 'Lu' : 'Archivé'}
                                         </span>
                                     </td>
                                     <td className="title-cell">
@@ -105,12 +169,12 @@ const RegulationList = () => {
                                     </td>
                                     <td>
                                         <div className="tag-sector">
-                                            <Tag size={12} /> {reg.sector || "Non classé"}
+                                            <Tag size={12} /> {formatLabel(reg.sector || (reg.matched_domains || [])[0])}
                                         </div>
                                     </td>
                                     <td>
                                         <div className="date-cell">
-                                            <Calendar size={14} /> {reg.publication_date || reg.text_date}
+                                            <Calendar size={14} /> {reg.publication_date || reg.text_date || "-"}
                                         </div>
                                     </td>
                                     <td className="text-right">
@@ -122,7 +186,11 @@ const RegulationList = () => {
                                             >
                                                 <Eye size={18} />
                                             </button>
-                                            <button className="btn-icon archive" title="Ignorer">
+                                            <button
+                                                className="btn-icon archive"
+                                                title="Archiver"
+                                                onClick={() => handleArchive(reg.id)}
+                                            >
                                                 <Archive size={18} />
                                             </button>
                                         </div>

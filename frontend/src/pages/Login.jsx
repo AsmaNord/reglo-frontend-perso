@@ -37,7 +37,7 @@ function Login() {
                 navigate('/');
             }
         } catch (err) {
-            setError("Identifiants incorrects ou compte non activé.");
+            setError(err.response?.data?.detail || "Identifiants incorrects ou compte non activé.");
         } finally {
             setIsLoading(false);
         }

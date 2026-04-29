@@ -1,6 +1,7 @@
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.core.mail import send_mail
+from django.contrib.auth import authenticate
 from django.contrib.auth.hashers import make_password
 from django.utils.crypto import get_random_string
 from django.contrib.auth.tokens import default_token_generator
@@ -74,19 +75,28 @@ class SignupView(APIView):
 
 class MyTokenObtainPairSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
-        # Support du login par Email (Code Esma)
-        email = attrs.get("email")
-        if email: attrs["username"] = email
-        
-        try:
-            data = super().validate(attrs)
-        except Exception:
+        email = (attrs.get("email") or attrs.get("username") or "").strip().lower()
+        password = attrs.get("password")
+
+        user = User.objects.filter(email__iexact=email).select_related("company").first()
+        if not user or not user.check_password(password):
             raise exceptions.AuthenticationFailed("Email ou mot de passe incorrect.")
 
-        if not self.user.is_active:
+        if not user.is_active:
             raise exceptions.AuthenticationFailed(
                 "Votre compte est en attente de validation par l'administrateur."
             )
+
+        authenticated_user = authenticate(
+            request=self.context.get("request"),
+            username=user.email,
+            password=password,
+        )
+        if authenticated_user is None:
+            raise exceptions.AuthenticationFailed("Email ou mot de passe incorrect.")
+
+        attrs["email"] = user.email
+        data = super().validate(attrs)
 
         # Data additionnelle pour Reglo (Code Binôme)
         data["username"] = self.user.username
@@ -185,7 +195,27 @@ class TeamInvitationListCreateView(APIView):
 class InvitationAcceptView(APIView):
     permission_classes = []
     def post(self, request, invitation_id):
-        invitation = get_object_or_404(CompanyInvitation, id=invitation_id)
+        invitation = get_object_or_404(
+            CompanyInvitation, id=invitation_id, status="PENDING"
+        )
+        token = request.data.get("token")
+        if token != invitation.token:
+            return Response(
+                {"detail": "Invitation token invalid."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        serializer = InvitationAcceptanceSerializer(data=request.data, context={"invitation": invitation})
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+        return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
+
+
+class InvitationAcceptByTokenView(APIView):
+    permission_classes = []
+    def post(self, request, token):
+        invitation = get_object_or_404(
+            CompanyInvitation, token=token, status="PENDING"
+        )
         serializer = InvitationAcceptanceSerializer(data=request.data, context={"invitation": invitation})
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
@@ -212,7 +242,13 @@ class TeamMemberAssignmentView(APIView):
     def patch(self, request, user_id):
         if request.user.role != "MANAGER" or not request.user.company:
             return Response({"detail": "Permission refusée."}, status=status.HTTP_403_FORBIDDEN)
-        target_user = get_object_or_404(User, id=user_id, company=request.user.company, role="COLLABORATOR")
+        target_user = get_object_or_404(
+            User,
+            id=user_id,
+            company=request.user.company,
+            is_active=True,
+            role__in=["LECTEUR", "ANALYSTE"],
+        )
         serializer = TeamMemberAssignmentSerializer(data=request.data, context={"target_user": target_user, "manager": request.user})
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
