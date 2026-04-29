@@ -8,6 +8,12 @@ import regloLogo from "../assets/regloLogo.png"
 const ManagerLayout = ({ children }) => {
     const navigate = useNavigate();
     const location = useLocation();
+    
+    // ---  Récupération des données utilisateur ---
+    // On récupère l'objet complet pour l'avatar ET le rôle pour le menu
+    const user = JSON.parse(localStorage.getItem('user')) || {};
+    const userRole = localStorage.getItem('user_role') || 'LECTEUR';
+    
     const [searchQuery, setSearchQuery] = useState('');
     const [searchResults, setSearchResults] = useState([]);
     const [searchOpen, setSearchOpen] = useState(false);
@@ -18,6 +24,8 @@ const ManagerLayout = ({ children }) => {
         localStorage.clear();
         navigate('/login');
     };
+
+    // ... tes useEffects de recherche restent identiques ...
 
     useEffect(() => {
         const query = searchQuery.trim();
@@ -59,27 +67,33 @@ const ManagerLayout = ({ children }) => {
         navigate(`/manager/regulations?q=${encodeURIComponent(query)}`);
     };
 
-    const menuItems = [
-        { path: '/dashboard', icon: <LayoutDashboard size={20} />, label: 'Dashboard' },
-        { path: '/manager/regulations', icon: <FileText size={20} />, label: 'Veille Réglementaire' },
-        { path: '/manager/tasks', icon: <CheckSquare size={20} />, label: "Tâches d'équipe" },
-        { path: '/manager/team', icon: <Users size={20} />, label: 'Mon Équipe' },
-        { path: '/manager/performance', icon: <LineChart size={20} />, label: 'Performances' },
-        { path: '/manager/settings', icon: <Settings size={20} />, label: 'Paramètres' },
+    // --- MODIFICATION : Menu dynamique ---
+    const allMenuItems = [
+        { path: '/dashboard', icon: <LayoutDashboard size={20} />, label: 'Dashboard', roles: ['MANAGER', 'ANALYSTE', 'LECTEUR'] },
+        { path: '/manager/regulations', icon: <FileText size={20} />, label: 'Veille Réglementaire', roles: ['MANAGER', 'ANALYSTE', 'LECTEUR'] },
+        { 
+            path: '/manager/tasks', 
+            icon: <CheckSquare size={20} />, 
+            label: userRole === 'MANAGER' ? "Tâches d'équipe" : "Mes Missions", 
+            roles: ['MANAGER', 'ANALYSTE'] 
+        },
+        { path: '/manager/team', icon: <Users size={20} />, label: 'Mon Équipe', roles: ['MANAGER'] },
+        { path: '/manager/performance', icon: <LineChart size={20} />, label: 'Performances', roles: ['MANAGER'] },
+        { path: '/manager/settings', icon: <Settings size={20} />, label: 'Paramètres', roles: ['MANAGER', 'ANALYSTE', 'LECTEUR'] },
     ];
+
+    // On filtre pour ne garder que ce qui correspond au rôle de l'utilisateur
+    const menuItems = allMenuItems.filter(item => item.roles.includes(userRole));
 
     return (
         <div className="manager-container">
-            {/* Sidebar */}
             <aside className="manager-sidebar">
                 <Link to={"/"}>
                     <div className="sidebar-header">
                         <div className='regloLogoContainer'>
                             <img src={regloLogo} alt="REGLO Logo" className='regloLogo' />
                         </div>
-
                         <span className="brand-name">REGLO</span>
-
                     </div>
                 </Link>
                 <nav className="sidebar-nav">
@@ -101,7 +115,6 @@ const ManagerLayout = ({ children }) => {
                 </button>
             </aside >
 
-            {/* Main Content */}
             < div className="main-wrapper" >
                 <header className="main-header">
                     <form className="search-bar" onSubmit={submitSearch} ref={searchRef}>
@@ -142,7 +155,10 @@ const ManagerLayout = ({ children }) => {
                     <div className="header-actions">
                         <button className="icon-btn"><Bell size={20} /></button>
                         <div className="user-profile">
-                            <div className="avatar">A</div>
+                            <div className="avatar">
+                                {/* Correction ici : on utilise l'objet user récupéré plus haut */}
+                                {user?.full_name?.charAt(0) || user?.email?.charAt(0) || 'U'}
+                            </div>
                         </div>
                     </div>
                 </header>

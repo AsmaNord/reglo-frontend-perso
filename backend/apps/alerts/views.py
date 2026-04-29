@@ -1,35 +1,44 @@
 from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticated
-from .models import Alert,Task
+from .models import Alert, Task
 from .serializers import AlertSerializer, TaskSerializer
-
 
 class AlertViewSet(viewsets.ModelViewSet):
     """
-    API endpoint for users to manage their regulatory tracking keywords.
+    API endpoint pour gérer les alertes.
     """
-
     serializer_class = AlertSerializer
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        # A user should only see and manage their own alerts
+        # Un utilisateur ne voit que ses propres alertes
         return Alert.objects.filter(user=self.request.user).order_by("-created_at")
 
 class TaskViewSet(viewsets.ModelViewSet):
-    queryset = Task.objects.all()
-    # serializer_class = TaskSerializer # On va le commenter pour l'instant
+    """
+    API endpoint pour gérer les tâches (Missions).
+    Accessible par Managers et Analystes.
+    """
+    serializer_class = TaskSerializer
     permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
-        # Pour Reglo, on veut que le manager voie les tâches de son entreprise
-        # Pour l'instant, on retourne tout pour tester la suppression
-        return Task.objects.all()
-    
-    class TaskViewSet(viewsets.ModelViewSet):
-        serializer_class = TaskSerializer
-        permission_classes = [IsAuthenticated]
+        user = self.request.user
+        
+        # Sécurité : Si l'utilisateur n'est pas authentifié, on ne retourne rien
+        if not user.is_authenticated:
+            return Task.objects.none()
 
-    def get_queryset(self):
-        # On retourne toutes les tâches pour que le manager puisse les voir
-        return Task.objects.all()
+        # 1. Le MANAGER voit toutes les tâches de son entreprise
+        if user.role == 'MANAGER':
+            return Task.objects.filter(company=user.company).order_by("-created_at")
+        
+        # 2. L'ANALYSTE (ou autre) ne voit QUE les tâches qui lui sont personnellement assignées
+        return Task.objects.filter(assigned_to=user).order_by("-created_at")
+
+    def perform_create(self, serializer):
+        # Optionnel : Associe automatiquement la company du manager à la tâche lors de la création
+        if self.request.user.role == 'MANAGER':
+            serializer.save(company=self.request.user.company)
+        else:
+            serializer.save()

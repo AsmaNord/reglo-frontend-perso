@@ -1,15 +1,15 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { 
-    Calendar, 
-    AlertCircle, 
-    CheckCircle2, 
-    ClipboardList, 
-    MessageSquare, 
-    Send, 
-    X, 
-    Trash2, 
-    User 
+import {
+    Calendar,
+    AlertCircle,
+    CheckCircle2,
+    ClipboardList,
+    MessageSquare,
+    Send,
+    X,
+    Trash2,
+    User
 } from 'lucide-react';
 import axiosInstance from '../../../api/axiosConfig';
 import './TaskManager.css';
@@ -22,34 +22,44 @@ const TaskManager = () => {
     const [tasks, setTasks] = useState([]);
     const [collaborators, setCollaborators] = useState([]);
 
+    // 1. Récupération des infos utilisateur (Email + Rôle)
+    const userRole = localStorage.getItem('user_role');
+    const userData = localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user')) : null;
+
+    // 2. Fonction pour charger les tâches
     const fetchTasks = useCallback(async () => {
         try {
-            const response = await axiosInstance.get('manager/tasks/');
+            // Utilisation de la route neutre /api/alerts/tasks/
+            const response = await axiosInstance.get('alerts/tasks/');
             setTasks(response.data);
         } catch (error) {
             console.error("Erreur chargement tâches:", error);
-            setError(error.response?.data?.detail || "Erreur lors du chargement des tâches.");
+            setError("Erreur lors du chargement des tâches.");
         }
     }, []);
 
+    // 3. Un SEUL useEffect pour tout charger proprement
     useEffect(() => {
         const fetchCollaborators = async () => {
-            try {
-                const response = await axiosInstance.get('manager/team/');
-                setCollaborators(response.data.members || []);
-            } catch (err) {
-                console.error("Erreur chargement collaborateurs", err);
+            if (userRole === 'MANAGER') {
+                try {
+                    const response = await axiosInstance.get('manager/team/');
+                    setCollaborators(response.data.members || []);
+                } catch (err) {
+                    console.error("Erreur collaborateurs", err);
+                }
             }
         };
 
         fetchCollaborators();
         fetchTasks();
-    }, [fetchTasks]);
+    }, [fetchTasks, userRole]);
 
+    // 4. Fonctions d'actions
     const deleteTask = async (taskId) => {
         if (window.confirm("Êtes-vous sûr de vouloir supprimer cette tâche ?")) {
             try {
-                await axiosInstance.delete(`manager/tasks/${taskId}/`);
+                await axiosInstance.delete(`alerts/tasks/${taskId}/`);
                 fetchTasks();
             } catch (error) {
                 setError("Impossible de supprimer la tâche.");
@@ -59,21 +69,10 @@ const TaskManager = () => {
 
     const handleReassign = async (taskId, newMemberId) => {
         try {
-            await axiosInstance.patch(`manager/tasks/${taskId}/`, { assigned_to: newMemberId });
+            await axiosInstance.patch(`alerts/tasks/${taskId}/`, { assigned_to: newMemberId });
             fetchTasks();
         } catch (error) {
             setError("Erreur lors de la réassignation.");
-        }
-    };
-
-    const updateTask = async (taskId, payload) => {
-        try {
-            await axiosInstance.patch(`manager/tasks/${taskId}/`, payload);
-            closeModal();
-            fetchTasks();
-        } catch (error) {
-            console.error("Erreur mise à jour tâche:", error);
-            setError(error.response?.data?.detail || "Mise à jour impossible.");
         }
     };
 
@@ -86,23 +85,24 @@ const TaskManager = () => {
     };
 
     const today = new Date().toISOString().split('T')[0];
-    
+
     const closeModal = () => {
         setSelectedTask(null);
         setShowFeedbackField(false);
         setFeedbackText("");
     };
 
+    // 5. FILTRAGE des tâches
+    // CORRECTION : On fait confiance au Backend (get_queryset) qui filtre déjà par utilisateur.
+    // On s'assure simplement que tasks est bien un tableau.
+    const filteredTasks = Array.isArray(tasks) ? tasks : [];
+
     return (
-        <motion.div
-            className="task-container"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-        >
+        <motion.div className="task-container" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
             <div className="task-header">
                 <div>
-                    <h1>Suivi du Travail</h1>
-                    <p>Supervisez l'avancement des mises en conformité.</p>
+                    <h1>{userRole === 'MANAGER' ? "Suivi du Travail" : "Mes Missions"}</h1>
+                    <p>{userRole === 'MANAGER' ? "Supervisez l'avancement." : "Gérez vos tâches de conformité."}</p>
                 </div>
             </div>
 
@@ -121,7 +121,7 @@ const TaskManager = () => {
                             </tr>
                         </thead>
                         <tbody>
-                            {tasks.length === 0 && !error ? (
+                            {filteredTasks.length === 0 && !error ? (
                                 <tr>
                                     <td colSpan="5" style={{ textAlign: 'center', padding: '40px' }}>
                                         <ClipboardList size={40} style={{ opacity: 0.3, marginBottom: '10px' }} />
@@ -129,10 +129,10 @@ const TaskManager = () => {
                                     </td>
                                 </tr>
                             ) : (
-                                tasks.map(task => {
+                                filteredTasks.map(task => {
                                     const deadline = task.due_date ? task.due_date.split('T')[0] : "";
                                     const isOverdue = deadline && deadline < today && task.status !== "validated";
-                                    
+
                                     return (
                                         <tr key={task.id}>
                                             <td>
@@ -144,16 +144,22 @@ const TaskManager = () => {
                                             <td>
                                                 <div className="reassign-wrapper" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                                     <User size={14} />
-                                                    <select
-                                                        className="table-select"
-                                                        value={task.assigned_to || ""}
-                                                        onChange={(e) => handleReassign(task.id, e.target.value)}
-                                                    >
-                                                        <option value="" disabled>{task.assigned_to_name || "Assigner..."}</option>
-                                                        {collaborators.map(user => (
-                                                            <option key={user.id} value={user.id}>{user.full_name || user.email}</option>
-                                                        ))}
-                                                    </select>
+                                                    {userRole === 'MANAGER' ? (
+                                                        <select
+                                                            className="table-select"
+                                                            value={task.assigned_to || ""}
+                                                            onChange={(e) => handleReassign(task.id, e.target.value)}
+                                                        >
+                                                            <option value="" disabled>{task.assigned_to_name || "Assigner..."}</option>
+                                                            {collaborators.map(userItem => (
+                                                                <option key={userItem.id} value={userItem.id}>
+                                                                    {userItem.full_name || userItem.email}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                    ) : (
+                                                        <span>{task.assigned_to_name || "Moi"}</span>
+                                                    )}
                                                 </div>
                                             </td>
                                             <td>
@@ -168,14 +174,21 @@ const TaskManager = () => {
                                             </td>
                                             <td className="text-right">
                                                 <div className="table-actions" style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
-                                                    {task.status === "completed" && (
-                                                        <button onClick={() => setSelectedTask(task)} title="Revoir le rapport" className="btn-icon-check">
+                                                    {userRole === 'ANALYSTE' && task.status !== 'validated' && (
+                                                        <button onClick={() => setSelectedTask(task)} className="btn-icon-work" title="Travailler">
+                                                            <Send size={18} />
+                                                        </button>
+                                                    )}
+                                                    {userRole === 'MANAGER' && task.status === "completed" && (
+                                                        <button onClick={() => setSelectedTask(task)} title="Revoir" className="btn-icon-check">
                                                             <ClipboardList size={18} />
                                                         </button>
                                                     )}
-                                                    <button onClick={() => deleteTask(task.id)} className="text-red" title="Supprimer">
-                                                        <Trash2 size={18} />
-                                                    </button>
+                                                    {userRole === 'MANAGER' && (
+                                                        <button onClick={() => deleteTask(task.id)} className="text-red" title="Supprimer">
+                                                            <Trash2 size={18} />
+                                                        </button>
+                                                    )}
                                                 </div>
                                             </td>
                                         </tr>
@@ -187,58 +200,27 @@ const TaskManager = () => {
                 </div>
             </div>
 
+            {/* Modal de validation / rapport */}
             <AnimatePresence>
                 {selectedTask && (
                     <div className="modal-overlay">
-                        <motion.div
-                            className="modal-content"
-                            initial={{ scale: 0.9, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            exit={{ scale: 0.9, opacity: 0 }}
-                        >
+                        <motion.div className="modal-content" initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}>
                             <div className="modal-header">
                                 <div className="modal-title">
                                     <CheckCircle2 size={24} className="icon-green" />
-                                    <h3>Validation de Conformité</h3>
+                                    <h3>{userRole === 'MANAGER' ? "Validation" : "Détails de la mission"}</h3>
                                 </div>
                                 <button className="close-x" onClick={closeModal}><X size={20} /></button>
                             </div>
-
                             <div className="modal-body">
-                                <div className="task-summary">
-                                    <p>Article : <strong>{selectedTask.title}</strong></p>
-                                    <p>Responsable : <strong>{selectedTask.assigned_to_name || selectedTask.assigned_to_email}</strong></p>
-                                </div>
-
+                                <p>Article : <strong>{selectedTask.title}</strong></p>
                                 <div className="report-box">
-                                    <label><MessageSquare size={14} /> Rapport de l'employé :</label>
-                                    <p>"{selectedTask.report || "Aucun rapport soumis."}"</p>
+                                    <label>Rapport :</label>
+                                    <p>{selectedTask.report || "Aucun rapport."}</p>
                                 </div>
-
-                                {showFeedbackField && (
-                                    <motion.div className="feedback-area">
-                                        <label>Commentaire de correction :</label>
-                                        <textarea
-                                            placeholder="Indiquez les points à corriger..."
-                                            value={feedbackText}
-                                            onChange={(e) => setFeedbackText(e.target.value)}
-                                        />
-                                    </motion.div>
-                                )}
                             </div>
-
                             <div className="modal-footer">
-                                <button className="btn-secondary" onClick={closeModal}>Annuler</button>
-                                {!showFeedbackField ? (
-                                    <div className="action-btns">
-                                        <button className="btn-warn" onClick={() => setShowFeedbackField(true)}>Correction</button>
-                                        <button className="btn-primary" onClick={() => updateTask(selectedTask.id, { status: "validated" })}>Valider</button>
-                                    </div>
-                                ) : (
-                                    <button className="btn-danger" onClick={() => updateTask(selectedTask.id, { status: "rejected", manager_feedback: feedbackText })}>
-                                        <Send size={16} /> Envoyer
-                                    </button>
-                                )}
+                                <button className="btn-secondary" onClick={closeModal}>Fermer</button>
                             </div>
                         </motion.div>
                     </div>

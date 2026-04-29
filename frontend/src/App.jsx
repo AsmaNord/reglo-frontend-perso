@@ -26,6 +26,7 @@ import AdminScraper from './pages/AdminScraper.jsx';
 import AdminCompanies from './pages/AdminCompanies.jsx';
 import AdminUsers from './pages/AdminUsers.jsx';
 
+
 function App() {
 
   return (
