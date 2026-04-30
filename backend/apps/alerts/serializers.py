@@ -32,3 +32,39 @@ class TaskSerializer(serializers.ModelSerializer):
     class Meta:
         model = Task
         fields = '__all__' # Cela inclut tous les champs du modèle Task
+
+class TaskWorkflowSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Task
+        fields = [
+            'id', 'title', 'description', 'status', 
+            'report', 'manager_feedback', 'assigned_to', 'reviewed_by'
+        ]
+        read_only_fields = ['title', 'description', 'assigned_to']
+
+    def update(self, instance, validated_data):
+        user = self.context['request'].user
+        
+        # LOGIQUE ANALYSTE : Il ne peut que rédiger et soumettre
+        if user.role == 'ANALYSTE':
+            if instance.status in ['pending', 'in_progress', 'rejected']:
+                instance.report = validated_data.get('report', instance.report)
+                # Si l'analyste a fini, le statut passe à 'completed' pour le manager
+                if validated_data.get('status') == 'completed':
+                    instance.status = 'completed'
+            else:
+                raise serializers.ValidationError("Vous ne pouvez plus modifier ce rapport car il est en cours de revue ou validé.")
+
+        # LOGIQUE MANAGER : Il ne peut que donner son feedback et changer le statut final
+        elif user.role == 'MANAGER':
+            if instance.status == 'completed':
+                instance.manager_feedback = validated_data.get('manager_feedback', instance.manager_feedback)
+                new_status = validated_data.get('status')
+                if new_status in ['validated', 'rejected']:
+                    instance.status = new_status
+                    instance.reviewed_by = user
+            else:
+                raise serializers.ValidationError("Le rapport n'a pas encore été soumis par l'analyste.")
+
+        instance.save()
+        return instance
