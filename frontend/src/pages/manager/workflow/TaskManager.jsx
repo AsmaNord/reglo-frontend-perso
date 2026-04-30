@@ -256,7 +256,12 @@ const TaskManager = () => {
             <AnimatePresence>
                 {selectedTask && (
                     <div className="modal-overlay">
-                        <motion.div className="modal-content" initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }}>
+                        <motion.div
+                            className="modal-content"
+                            initial={{ scale: 0.9, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            exit={{ scale: 0.9, opacity: 0 }}
+                        >
                             <div className="modal-header">
                                 <div className="modal-title">
                                     <CheckCircle2 size={24} className="icon-green" />
@@ -264,106 +269,91 @@ const TaskManager = () => {
                                 </div>
                                 <button className="close-x" onClick={closeModal}><X size={20} /></button>
                             </div>
+
                             <div className="modal-body">
-                                {/* Section Infos : Toujours visible en haut */}
+                                {/* Section Infos */}
                                 <div className="task-info-section">
                                     <div className="info-item">
                                         <span className="info-label">Article :</span>
                                         <span className="info-value"><strong>{selectedTask.title}</strong></span>
                                     </div>
                                     <div className="info-item">
-                                        <span className="info-label">Texte Juridique :</span>
-                                        <span className="info-value">{selectedTask.legal_text_title || "Non spécifié"}</span>
+                                        <span className="info-label">Référence :</span>
+                                        <span className="info-value">{selectedTask.legal_text_title || "Réglementation"}</span>
                                     </div>
                                 </div>
 
                                 <hr className="modal-divider" />
 
-                                {/* Section Action : Dépend du rôle */}
-                                {userRole === 'ANALYSTE' ? (
-                                    <div className="work-section">
-                                        {/* HISTORIQUE (Fil d'Ariane) - Visible si le manager a déjà fait un retour */}
+                                {/* Section Action */}
+                                <div className="work-section">
+
+                                    {/* TITRE ET SAUVEGARDE (Plus ergonomique) */}
+                                    {userRole === 'ANALYSTE' && selectedTask.status !== 'validated' && (
+                                        <div className="input-header-row">
+                                            <label className="main-label">
+                                                <ClipboardList size={18} /> Ma Rédaction Actuelle
+                                            </label>
+                                            <button className="btn-save-draft" onClick={() => handleUpdateTask(selectedTask.status)}>
+                                                Sauvegarder Brouillon
+                                            </button>
+                                        </div>
+                                    )}
+
+                                    {/* ZONE DE SAISIE (Uniquement pour celui qui doit travailler) */}
+                                    {((userRole === 'ANALYSTE' && selectedTask.status !== 'validated') ||
+                                        (userRole === 'MANAGER' && selectedTask.status === 'completed')) && (
+                                            <textarea
+                                                className="modal-textarea"
+                                                value={userRole === 'ANALYSTE' ? (selectedTask.report?.split('---')[0] || "") : feedbackText}
+                                                onChange={(e) => userRole === 'ANALYSTE'
+                                                    ? setSelectedTask({ ...selectedTask, report: e.target.value })
+                                                    : setFeedbackText(e.target.value)
+                                                }
+                                                placeholder={userRole === 'ANALYSTE' ? "Rédigez votre analyse..." : "Notez vos remarques ici..."}
+                                            />
+                                        )}
+
+                                    {/* LE FIL D'ARIANE (Fusion des historiques) */}
+                                    <div className="collaboration-history">
+                                        <h4 className="history-section-title">Historique des échanges</h4>
+
+                                        {/* On affiche le Feedback du Manager s'il existe */}
                                         {selectedTask.manager_feedback && (
-                                            <div className="workflow-history">
-                                                <label className="history-label">
-                                                    <MessageSquare size={14} /> Dernier retour du Manager
-                                                </label>
-                                                <div className="history-item">
-                                                    <span className="history-date">
-                                                        {selectedTask.reviewed_at ? new Date(selectedTask.reviewed_at).toLocaleDateString() : "Récemment"}
-                                                    </span>
-                                                    <p className="history-text">"{selectedTask.manager_feedback}"</p>
+                                            <div className="history-block manager-thread">
+                                                <span className="history-badge">Manager</span>
+                                                <div className="history-content">{selectedTask.manager_feedback}</div>
+                                            </div>
+                                        )}
+
+                                        {/* On affiche les archives du Rapport juste en dessous */}
+                                        {selectedTask.report?.includes('---') && (
+                                            <div className="history-block analyst-thread">
+                                                <span className="history-badge">Analyste (Archives)</span>
+                                                <div className="history-content">
+                                                    {selectedTask.report.substring(selectedTask.report.indexOf('---'))}
                                                 </div>
                                             </div>
                                         )}
-
-                                        <div className="input-group">
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                                                <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                                    <ClipboardList size={16} /> Votre Analyse Réglementaire
-                                                </label>
-                                                {/* Bouton de sauvegarde de brouillon (pro) */}
-                                                {selectedTask.status !== 'validated' && (
-                                                    <button className="btn-save-draft" onClick={() => handleUpdateTask(selectedTask.status)}>
-                                                        Enregistrer le brouillon
-                                                    </button>
-                                                )}
-                                            </div>
-                                            <textarea
-                                                className="modal-textarea"
-                                                value={selectedTask.report || ""}
-                                                onChange={(e) => setSelectedTask({ ...selectedTask, report: e.target.value })}
-                                                placeholder="Rédigez ici votre rapport détaillé..."
-                                                disabled={selectedTask.status === 'validated'}
-                                            />
-                                        </div>
                                     </div>
-                                ) : (
-                                    <div className="review-section">
-                                        <div className="report-preview">
-                                            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-                                                <ClipboardList size={16} /> Rapport soumis par l'analyste
-                                            </label>
-                                            <div className="text-display-box" style={{ minHeight: '150px' }}>
-                                                {selectedTask.report || "Aucun rapport soumis pour le moment."}
-                                            </div>
-                                        </div>
-
-                                        {/* Le manager ne donne un feedback que si la tâche est soumise (completed) */}
-                                        {selectedTask.status === 'completed' && (
-                                            <div className="input-group mt-20">
-                                                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
-                                                    <MessageSquare size={16} /> Vos remarques / Feedback
-                                                </label>
-                                                <textarea
-                                                    className="modal-textarea feedback"
-                                                    value={feedbackText}
-                                                    onChange={(e) => setFeedbackText(e.target.value)}
-                                                    placeholder="Ex: 'Analyse incomplète, merci de préciser...'"
-                                                />
-                                            </div>
-                                        )}
-                                    </div>
-                                )}
+                                </div>
                             </div>
 
-                            {/* FOOTER UNIQUE ET NETTOYÉ */}
                             <div className="modal-footer">
                                 <button className="btn-secondary" onClick={closeModal}>Fermer</button>
 
-                                {/* Actions spécifiques à l'Analyste */}
+                                {/* Actions Analyste */}
                                 {userRole === 'ANALYSTE' && selectedTask.status !== 'validated' && (
                                     <button
                                         className="btn-primary"
                                         onClick={() => handleUpdateTask('completed')}
-                                        disabled={!selectedTask.report || selectedTask.report.length < 10}
-                                        title="Envoyer définitivement au manager"
+                                        disabled={!selectedTask.report || selectedTask.report.length < 5}
                                     >
                                         <Send size={16} /> Soumettre au Manager
                                     </button>
                                 )}
 
-                                {/* Actions spécifiques au Manager */}
+                                {/* Actions Manager */}
                                 {userRole === 'MANAGER' && selectedTask.status === 'completed' && (
                                     <div className="manager-actions" style={{ display: 'flex', gap: '10px' }}>
                                         <button className="btn-outline-red" onClick={() => handleUpdateTask('rejected')}>

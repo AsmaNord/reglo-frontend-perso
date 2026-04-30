@@ -1,6 +1,6 @@
 from rest_framework import serializers
-from .models import Alert,Task
-
+from .models import Alert, Task
+from django.utils import timezone
 
 class AlertSerializer(serializers.ModelSerializer):
     class Meta:
@@ -16,11 +16,10 @@ class AlertSerializer(serializers.ModelSerializer):
             "content_excerpt",
             "created_at",
         ]
-        # 'user' is read-only because it's set automatically from the request context.
         read_only_fields = ["id", "user", "created_at"]
 
     def create(self, validated_data):
-        # Automatically assign the logged-in user to the new alert.
+        # Assigne automatiquement l'utilisateur connecté à l'alerte
         validated_data["user"] = self.context["request"].user
         return super().create(validated_data)
 
@@ -31,7 +30,7 @@ class TaskSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Task
-        fields = '__all__' # Cela inclut tous les champs du modèle Task
+        fields = '__all__'
 
 class TaskWorkflowSerializer(serializers.ModelSerializer):
     class Meta:
@@ -44,27 +43,46 @@ class TaskWorkflowSerializer(serializers.ModelSerializer):
 
     def update(self, instance, validated_data):
         user = self.context['request'].user
+        date_now = timezone.now().strftime("%d/%m/%Y %H:%M")
         
-        # LOGIQUE ANALYSTE : Il ne peut que rédiger et soumettre
+        # --- LOGIQUE ANALYSTE ---
         if user.role == 'ANALYSTE':
+            # L'analyste peut modifier tant que ce n'est pas validé
             if instance.status in ['pending', 'in_progress', 'rejected']:
-                instance.report = validated_data.get('report', instance.report)
-                # Si l'analyste a fini, le statut passe à 'completed' pour le manager
-                if validated_data.get('status') == 'completed':
-                    instance.status = 'completed'
-            else:
-                raise serializers.ValidationError("Vous ne pouvez plus modifier ce rapport car il est en cours de revue ou validé.")
+                new_report_content = validated_data.get('report', instance.report)
+                new_status = validated_data.get('status', instance.status)
 
-        # LOGIQUE MANAGER : Il ne peut que donner son feedback et changer le statut final
+                # Cas 1 : Soumission définitive au Manager
+                if new_status == 'completed':
+                    report_entry = f"--- Version soumise le {date_now} ---\n{new_report_content}\n\n"
+                    # On empile le nouveau rapport au-dessus de l'historique
+                    instance.report = report_entry + (instance.report or "")
+                    instance.status = 'completed'
+                
+                # Cas 2 : Simple sauvegarde de brouillon (statut in_progress)
+                else:
+                    instance.report = new_report_content
+                    instance.status = 'in_progress'
+            else:
+                raise serializers.ValidationError("Action impossible : la tâche est déjà validée ou en cours de revue.")
+
+        # --- LOGIQUE MANAGER ---
         elif user.role == 'MANAGER':
+            # Le manager n'intervient que sur les tâches soumises ('completed')
             if instance.status == 'completed':
-                instance.manager_feedback = validated_data.get('manager_feedback', instance.manager_feedback)
+                new_feedback = validated_data.get('manager_feedback')
+                
+                if new_feedback:
+                    feedback_entry = f"--- Feedback du {date_now} ---\n{new_feedback}\n\n"
+                    # On empile le feedback au-dessus de l'historique
+                    instance.manager_feedback = feedback_entry + (instance.manager_feedback or "")
+                
                 new_status = validated_data.get('status')
                 if new_status in ['validated', 'rejected']:
                     instance.status = new_status
                     instance.reviewed_by = user
             else:
-                raise serializers.ValidationError("Le rapport n'a pas encore été soumis par l'analyste.")
+                raise serializers.ValidationError("Le rapport n'est pas en attente de revue (statut 'completed' requis).")
 
         instance.save()
         return instance

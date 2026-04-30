@@ -319,3 +319,95 @@
 .btn-save-draft:hover {
     background: #eff6ff;
 }
+
+/* Style pour la zone d'historique dans le textarea */
+.history-display {
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 12px;
+    font-family: 'Courier New', Courier, monospace; /* Style machine à écrire */
+    font-size: 0.9rem;
+    color: #475569;
+    white-space: pre-wrap; /* Garde les sauts de ligne du Backend */
+    max-height: 200px;
+    overflow-y: auto;
+    margin-top: 10px;
+}
+
+.history-title {
+    font-size: 0.75rem;
+    font-weight: bold;
+    text-transform: uppercase;
+    color: #94a3b8;
+    margin-bottom: 5px;
+    display: block;
+}
+
+/* Entête avec bouton sauvegarde */
+.input-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+}
+
+.main-label {
+    font-weight: 700;
+    color: #1e293b;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 1.1rem;
+}
+
+/* Style "Thread" de discussion */
+.collaboration-history {
+    margin-top: 25px;
+    padding-top: 20px;
+    border-top: 2px solid #f1f5f9;
+}
+
+.history-section-title {
+    font-size: 0.9rem;
+    color: #64748b;
+    margin-bottom: 15px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.history-block {
+    padding: 15px;
+    border-radius: 10px;
+    margin-bottom: 15px;
+    position: relative;
+}
+
+.manager-thread {
+    background-color: #fff1f2; /* Rouge très léger */
+    border-left: 4px solid #f1a036;
+}
+
+.analyst-thread {
+    background-color: #f0f9ff; /* Bleu très léger */
+    border-left: 4px solid #0ea5e9;
+}
+
+.history-badge {
+    font-size: 0.7rem;
+    font-weight: 800;
+    padding: 2px 8px;
+    border-radius: 4px;
+    margin-bottom: 8px;
+    display: inline-block;
+}
+
+.manager-thread .history-badge { background: #f1a036; color: white; }
+.analyst-thread .history-badge { background: #0ea5e9; color: white; }
+
+.history-content {
+    font-size: 0.9rem;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    color: #334155;
+}
