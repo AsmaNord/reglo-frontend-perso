@@ -15,6 +15,9 @@ import axiosInstance from '../../../api/axiosConfig';
 import './TaskManager.css';
 
 const TaskManager = () => {
+    const queryParams = new URLSearchParams(window.location.search);
+    const highlightId = queryParams.get('highlight');
+    const highlightedRef = React.useRef(null);
     const [selectedTask, setSelectedTask] = useState(null);
     const [showFeedbackField, setShowFeedbackField] = useState(false);
     const [feedbackText, setFeedbackText] = useState("");
@@ -54,6 +57,20 @@ const TaskManager = () => {
         fetchCollaborators();
         fetchTasks();
     }, [fetchTasks, userRole]);
+
+    useEffect(() => {
+        // On vérifie si on a un ID et si la référence à l'élément existe dans le DOM
+        if (highlightId && highlightedRef.current) {
+            const timer = setTimeout(() => {
+                highlightedRef.current.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'center'
+                });
+            }, 600); // Un délai un peu plus long pour laisser l'animation de Framer Motion se finir
+
+            return () => clearTimeout(timer);
+        }
+    }, [highlightId, tasks]); // Se déclenche quand l'ID change ou quand les tâches sont chargées
 
     // 4. Fonctions d'actions
     const deleteTask = async (taskId) => {
@@ -186,7 +203,10 @@ const TaskManager = () => {
                                     const isOverdue = deadline && deadline < today && task.status !== "validated";
 
                                     return (
-                                        <tr key={task.id}>
+                                        <tr
+                                            key={task.id}
+                                            className={String(task.id) === highlightId ? 'highlighted-task' : ''}
+                                        >
                                             <td>
                                                 <div className="td-task-info">
                                                     <strong>{task.title}</strong>

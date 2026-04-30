@@ -1,7 +1,10 @@
 from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticated
-from .models import Alert, Task
-from .serializers import AlertSerializer, TaskSerializer, TaskWorkflowSerializer # Import ajouté ici
+from .models import Alert, Task, Notification
+from .serializers import AlertSerializer, TaskSerializer, TaskWorkflowSerializer, NotificationSerializer
+from rest_framework.decorators import action
+from rest_framework.response import Response
+
 
 class AlertViewSet(viewsets.ModelViewSet):
     """
@@ -54,3 +57,36 @@ class TaskViewSet(viewsets.ModelViewSet):
             serializer.save(company=self.request.user.company)
         else:
             serializer.save()
+
+# ... (tes autres ViewSets restent inchangés)
+
+class NotificationViewSet(viewsets.ModelViewSet):
+    """
+    API endpoint pour gérer les notifications personnelles.
+    """
+    serializer_class = NotificationSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        # Sécurité : Un utilisateur ne voit que ses propres notifications
+        return Notification.objects.filter(user=self.request.user).order_by("-created_at")
+
+    @action(detail=False, methods=['get'])
+    def unread_count(self, request):
+        """Retourne le nombre de notifications non lues."""
+        count = self.get_queryset().filter(is_read=False).count()
+        return Response({'unread_count': count})
+
+    @action(detail=True, methods=['post'])
+    def mark_as_read(self, request, pk=None):
+        """Marque une notification spécifique comme lue."""
+        notification = self.get_object()
+        notification.is_read = True
+        notification.save()
+        return Response({'status': 'read'})
+
+    @action(detail=False, methods=['post'])
+    def mark_all_as_read(self, request):
+        """Marque toutes les notifications de l'utilisateur comme lues."""
+        self.get_queryset().filter(is_read=False).update(is_read=True)
+        return Response({'status': 'all_read'})

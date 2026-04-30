@@ -4,16 +4,19 @@ import { LayoutDashboard, FileText, CheckSquare, Users, LineChart, LogOut, Searc
 import axiosInstance from '../api/axiosConfig';
 import './ManagerLayout.css';
 import regloLogo from "../assets/regloLogo.png"
+import notificationService from '../api/notificationService';
+import { formatDistanceToNow } from 'date-fns';
+import { fr } from 'date-fns/locale';
 
 const ManagerLayout = ({ children }) => {
     const navigate = useNavigate();
     const location = useLocation();
-    
+
     // ---  Récupération des données utilisateur ---
     // On récupère l'objet complet pour l'avatar ET le rôle pour le menu
     const user = JSON.parse(localStorage.getItem('user')) || {};
     const userRole = localStorage.getItem('user_role') || 'LECTEUR';
-    
+
     const [searchQuery, setSearchQuery] = useState('');
     const [searchResults, setSearchResults] = useState([]);
     const [searchOpen, setSearchOpen] = useState(false);
@@ -49,10 +52,17 @@ const ManagerLayout = ({ children }) => {
         return () => clearTimeout(timeout);
     }, [searchQuery]);
 
+    const notifRef = useRef(null);
+
     useEffect(() => {
         const handleClick = (event) => {
+            // Ferme la recherche si on clique ailleurs
             if (searchRef.current && !searchRef.current.contains(event.target)) {
                 setSearchOpen(false);
+            }
+            // Ferme les notifications si on clique ailleurs
+            if (notifRef.current && !notifRef.current.contains(event.target)) {
+                setIsNotifOpen(false);
             }
         };
         document.addEventListener('mousedown', handleClick);
@@ -71,11 +81,11 @@ const ManagerLayout = ({ children }) => {
     const allMenuItems = [
         { path: '/dashboard', icon: <LayoutDashboard size={20} />, label: 'Dashboard', roles: ['MANAGER', 'ANALYSTE', 'LECTEUR'] },
         { path: '/manager/regulations', icon: <FileText size={20} />, label: 'Veille Réglementaire', roles: ['MANAGER', 'ANALYSTE', 'LECTEUR'] },
-        { 
-            path: '/manager/tasks', 
-            icon: <CheckSquare size={20} />, 
-            label: userRole === 'MANAGER' ? "Tâches d'équipe" : "Mes Missions", 
-            roles: ['MANAGER', 'ANALYSTE'] 
+        {
+            path: '/manager/tasks',
+            icon: <CheckSquare size={20} />,
+            label: userRole === 'MANAGER' ? "Tâches d'équipe" : "Mes Missions",
+            roles: ['MANAGER', 'ANALYSTE']
         },
         { path: '/manager/team', icon: <Users size={20} />, label: 'Mon Équipe', roles: ['MANAGER'] },
         { path: '/manager/performance', icon: <LineChart size={20} />, label: 'Performances', roles: ['MANAGER'] },
@@ -84,6 +94,73 @@ const ManagerLayout = ({ children }) => {
 
     // On filtre pour ne garder que ce qui correspond au rôle de l'utilisateur
     const menuItems = allMenuItems.filter(item => item.roles.includes(userRole));
+
+    const [unreadCount, setUnreadCount] = useState(0);
+    useEffect(() => {
+        const fetchUnreadCount = async () => {
+            console.log("Tentative de récupération des notifications...");
+            try {
+                const response = await notificationService.getUnreadCount();
+                console.log("Réponse reçue du serveur :", response.data);
+                setUnreadCount(response.data.unread_count);
+            } catch (error) {
+                console.error("Erreur API détaillée :", error.response || error);
+            }
+        };
+
+        fetchUnreadCount();
+    }, []);
+
+    // 1. On déclare les états pour stocker les données et l'affichage
+    const [notifications, setNotifications] = useState([]);
+    const [isNotifOpen, setIsNotifOpen] = useState(false);
+
+    // 2. On prépare la fonction qui va ouvrir/fermer le menu
+    const toggleNotifications = async () => {
+        // Inverse l'état (ouvert -> fermé / fermé -> ouvert)
+        const nextState = !isNotifOpen;
+        setIsNotifOpen(nextState);
+
+        // Si on est en train d'ouvrir le menu, on charge les données
+        if (nextState) {
+            try {
+                console.log("Chargement de la liste des notifications...");
+                const response = await notificationService.getNotifications();
+                setNotifications(response.data);
+                console.log("Données reçues :", response.data);
+            } catch (error) {
+                console.error("Erreur lors du chargement des notifications :", error);
+            }
+        }
+    };
+    const markAsRead = async (id) => {
+        console.log("Clic détecté sur la notification ID :", id);
+        try {
+            await notificationService.markAsRead(id);
+
+            // Mise à jour locale de la liste pour enlever le style "unread" immédiatement
+            setNotifications(notifications.map(n =>
+                n.id === id ? { ...n, is_read: true } : n
+            ));
+
+            // On décrémente le compteur global
+            setUnreadCount(prev => Math.max(0, prev - 1));
+        } catch (error) {
+            console.error("Erreur lors du marquage comme lu", error);
+        }
+    };
+    const handleNotificationClick = async (notif) => {
+        // 1. Si elle n'est pas lue, on informe le serveur
+        if (!notif.is_read) {
+            await markAsRead(notif.id);
+        }
+
+        // 2. Dans tous les cas (lue ou non), on redirige l'utilisateur
+        if (notif.task) {
+            setIsNotifOpen(false); // On ferme le menu après le clic
+            navigate(`/manager/tasks?highlight=${notif.task}`);
+        }
+    };
 
     return (
         <div className="manager-container">
@@ -152,8 +229,47 @@ const ManagerLayout = ({ children }) => {
                             </div>
                         )}
                     </form>
-                    <div className="header-actions">
-                        <button className="icon-btn"><Bell size={20} /></button>
+                    <div className="header-actions" ref={notifRef}>
+                        <button className="icon-btn" onClick={toggleNotifications}>
+                            <Bell size={20} />
+                            {unreadCount > 0 && (
+                                <span className="notification-badge">{unreadCount}</span>
+                            )}
+                        </button>
+                        {isNotifOpen && (
+                            <div className="notifications-dropdown">
+                                <h4>Notifications</h4>
+                                {notifications.length === 0 ? (
+                                    <div className="notif-empty">Aucune notification pour le moment</div>
+                                ) : (
+                                    <ul className="notif-list">
+                                        {notifications.map((notif) => (
+                                            <li
+                                                key={notif.id}
+                                                className={`notif-item ${!notif.is_read ? 'unread' : ''}`}
+                                                onClick={() => handleNotificationClick(notif)}
+                                            >
+                                                <div className="notif-content">
+                                                    {/* On affiche le message envoyé par Django */}
+                                                    <p className="notif-message">{notif.message}</p>
+
+                                                    <div className="notif-meta">
+                                                        {/* Temps relatif : "il y a 20 minutes" */}
+                                                        <span className="notif-date">
+                                                            {formatDistanceToNow(new Date(notif.created_at), {
+                                                                addSuffix: true,
+                                                                locale: fr
+                                                            })}
+                                                        </span>
+                                                        <span className="notif-task-tag">{notif.task_title}</span>
+                                                    </div>
+                                                </div>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </div>
+                        )}
                         <div className="user-profile">
                             <div className="avatar">
                                 {/* Correction ici : on utilise l'objet user récupéré plus haut */}

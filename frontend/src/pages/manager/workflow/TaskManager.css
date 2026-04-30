@@ -411,3 +411,16 @@
     white-space: pre-wrap;
     color: #334155;
 }
+
+/* Animation de mise en surbrillance */
+@keyframes highlightFade {
+    0% { background-color: #fef08a; transform: scale(1.01); } /* Jaune clair et léger zoom */
+    100% { background-color: transparent; transform: scale(1); }
+}
+
+.highlighted-task {
+    animation: highlightFade 4s ease-in-out forwards;
+    border-left: 5px solid #facc15 !important; /* Barre jaune sur le côté */
+    position: relative;
+    z-index: 10;
+}

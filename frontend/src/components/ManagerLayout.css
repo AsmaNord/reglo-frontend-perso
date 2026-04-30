@@ -213,3 +213,145 @@
 .content-area {
     padding: 40px;
 }
+
+.icon-btn {
+    position: relative; /* Indispensable pour placer le badge par rapport au bouton */
+}
+
+.notification-badge {
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    background-color: #ef4444; /* Rouge */
+    color: white;
+    font-size: 10px;
+    font-weight: bold;
+    border-radius: 50%;
+    width: 18px;
+    height: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid white; /* Pour qu'il ressorte bien */
+}
+.notifications-dropdown {
+    position: absolute;
+    top: 60px;
+    right: 80px;
+    background: white;
+    border: 1px solid #ddd;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    width: 300px;
+    max-height: 400px;
+    overflow-y: auto;
+    z-index: 1000;
+    padding: 10px;
+    border-radius: 8px;
+    color: #333;
+}
+
+.notif-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+
+.notif-list li {
+    padding: 10px;
+    border-bottom: 1px solid #eee;
+    font-size: 14px;
+}
+
+.notif-list li.unread {
+    background-color: #f0f7ff; /* Un bleu très léger pour les non-lues */
+    font-weight: 500;
+}
+
+/* Le conteneur des actions (cloche + avatar) doit être en position relative */
+.header-actions {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+/* Le menu qui descend */
+.notifications-dropdown {
+    position: absolute;
+    top: 100%; /* Juste en dessous du header */
+    right: 0;
+    width: 320px;
+    background-color: white;
+    border-radius: 8px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+    border: 1px solid #e2e8f0;
+    margin-top: 10px;
+    z-index: 1000;
+    overflow: hidden; /* Pour que les coins soient arrondis */
+}
+
+.notifications-dropdown h4 {
+    padding: 12px 15px;
+    margin: 0;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 16px;
+    color: #1e293b;
+    background-color: #f8fafc;
+}
+
+.notif-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    max-height: 350px;
+    overflow-y: auto;
+}
+
+.notif-item {
+    padding: 12px 15px;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 14px;
+    line-height: 1.4;
+    transition: background-color 0.2s;
+    cursor: pointer;
+}
+
+.notif-item:hover {
+    background-color: #f1f5f9;
+}
+
+.notif-item.unread {
+    background-color: #eff6ff; /* Bleu très clair */
+    border-left: 3px solid #3b82f6; /* Barre bleue pour signaler le "nouveau" */
+}
+
+.notif-empty {
+    padding: 20px;
+    text-align: center;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.notif-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 5px;
+}
+
+.notif-date {
+    font-size: 11px;
+    color: #94a3b8;
+}
+
+.notif-task-tag {
+    font-size: 10px;
+    background: #f1f5f9;
+    padding: 2px 6px;
+    border-radius: 4px;
+    color: #475569;
+    max-width: 150px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}

@@ -47,7 +47,7 @@ INSTALLED_APPS = [
     "rest_framework_simplejwt",
     "apps.core",
     "apps.regulatory",
-    "apps.alerts",
+    "apps.alerts.apps.AlertsConfig",
     "drf_spectacular",
 ]
 

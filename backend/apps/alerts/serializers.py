@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Alert, Task
+from .models import Alert, Task, Notification
 from django.utils import timezone
 
 class AlertSerializer(serializers.ModelSerializer):
@@ -86,3 +86,27 @@ class TaskWorkflowSerializer(serializers.ModelSerializer):
 
         instance.save()
         return instance
+
+class NotificationSerializer(serializers.ModelSerializer):
+    # On ajoute ces champs pour que le Frontend puisse afficher des infos 
+    # sans refaire une requête sur la Task
+    task_title = serializers.ReadOnlyField(source='task.title')
+    created_at_formatted = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Notification
+        fields = [
+            'id', 
+            'notification_type', 
+            'message', 
+            'task', 
+            'task_title', 
+            'is_read', 
+            'created_at', 
+            'created_at_formatted'
+        ]
+        read_only_fields = ['id', 'created_at']
+
+    def get_created_at_formatted(self, obj):
+        # Pour afficher "Il y a 5 min" ou la date propre en React
+        return obj.created_at.strftime("%d/%m/%Y %H:%M")
