@@ -28,7 +28,7 @@ const ManagerLayout = ({ children }) => {
         navigate('/login');
     };
 
-    // ... tes useEffects de recherche restent identiques ...
+    // ... useEffect s de recherche restent identiques ...
 
     useEffect(() => {
         const query = searchQuery.trim();
@@ -64,6 +64,9 @@ const ManagerLayout = ({ children }) => {
             if (notifRef.current && !notifRef.current.contains(event.target)) {
                 setIsNotifOpen(false);
             }
+            if (profileRef.current && !profileRef.current.contains(event.target)) {
+                setIsProfileOpen(false);
+            }
         };
         document.addEventListener('mousedown', handleClick);
         return () => document.removeEventListener('mousedown', handleClick);
@@ -89,7 +92,7 @@ const ManagerLayout = ({ children }) => {
         },
         { path: '/manager/team', icon: <Users size={20} />, label: 'Mon Équipe', roles: ['MANAGER'] },
         { path: '/manager/performance', icon: <LineChart size={20} />, label: 'Performances', roles: ['MANAGER'] },
-        { path: '/manager/settings', icon: <Settings size={20} />, label: 'Paramètres', roles: ['MANAGER', 'ANALYSTE', 'LECTEUR'] },
+        { path: '/manager/settings', icon: <Settings size={20} />, label: 'Paramètres', roles: ['MANAGER'] },
     ];
 
     // On filtre pour ne garder que ce qui correspond au rôle de l'utilisateur
@@ -161,6 +164,67 @@ const ManagerLayout = ({ children }) => {
             navigate(`/manager/tasks?highlight=${notif.task}`);
         }
     };
+
+    const [isProfileOpen, setIsProfileOpen] = useState(false);
+    const profileRef = useRef(null); // Pour fermer le menu si on clique ailleurs
+
+    const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+
+    // État pour le message de confirmation (Toast)
+    const [showToast, setShowToast] = useState(false);
+
+    const [isEditing, setIsEditing] = useState(false);
+    const [formData, setFormData] = useState({
+        first_name: user?.first_name || '',
+        last_name: user?.last_name || '',
+        email: user?.email || ''
+    });
+
+    const handleInputChange = (e) => {
+        const { name, value } = e.target;
+        setFormData(prev => ({ ...prev, [name]: value }));
+    };
+
+    const handleSave = async () => {
+        try {
+            const response = await axiosInstance.put('core/me/update/', {
+                first_name: formData.first_name,
+                last_name: formData.last_name
+            });
+
+            if (response.status === 200) {
+                // On met à jour le localStorage avec la réponse du serveur
+                localStorage.setItem('user', JSON.stringify(response.data));
+
+                setShowToast(true);
+                setTimeout(() => {
+                    setShowToast(false);
+                    setIsProfileModalOpen(false);
+                }, 2000);
+            }
+        } catch (error) {
+            console.error("Erreur lors de la mise à jour :", error.response?.data);
+        }
+    };
+
+    // On vérifie si les champs actuels sont différents de ce qu'il y a dans le localStorage
+    const isDirty =
+        formData.first_name !== (user?.first_name || '') ||
+        formData.last_name !== (user?.last_name || '');
+
+    useEffect(() => {
+        if (isProfileModalOpen) {
+            // On récupère les données fraîches du localStorage
+            const currentUser = JSON.parse(localStorage.getItem('user')) || {};
+
+            // On met à jour le formulaire avec ces données
+            setFormData({
+                first_name: currentUser.first_name || '',
+                last_name: currentUser.last_name || '',
+                email: currentUser.email || ''
+            });
+        }
+    }, [isProfileModalOpen]);
 
     return (
         <div className="manager-container">
@@ -270,11 +334,32 @@ const ManagerLayout = ({ children }) => {
                                 )}
                             </div>
                         )}
-                        <div className="user-profile">
-                            <div className="avatar">
-                                {/* Correction ici : on utilise l'objet user récupéré plus haut */}
-                                {user?.full_name?.charAt(0) || user?.email?.charAt(0) || 'U'}
-                            </div>
+                        <div className="user-profile" ref={profileRef}>
+                            <button className="avatar-btn" onClick={() => setIsProfileOpen(!isProfileOpen)}>
+                                <div className="avatar">
+                                    {user?.full_name?.charAt(0) || user?.email?.charAt(0) || 'U'}
+                                </div>
+                            </button>
+
+                            {isProfileOpen && (
+                                <div className="profile-dropdown">
+                                    <div className="dropdown-header">
+                                        <strong>{user?.full_name || 'Utilisateur'}</strong>
+                                        <span>{userRole.toLowerCase()}</span>
+                                    </div>
+                                    <hr />
+                                    <button className="dropdown-item" onClick={() => {
+                                        setIsProfileOpen(false); // Ferme le dropdown
+                                        setIsProfileModalOpen(true); // Ouvre la modale
+                                    }}>
+                                        Mon Profil
+                                    </button>
+                                    <button className="dropdown-item logout" onClick={handleLogout}>
+                                        <LogOut size={16} />
+                                        Se déconnecter
+                                    </button>
+                                </div>
+                            )}
                         </div>
                     </div>
                 </header>
@@ -283,6 +368,79 @@ const ManagerLayout = ({ children }) => {
                     {children}
                 </main>
             </div >
+            {/* Modale de Profil */}
+            {isProfileModalOpen && (
+                <div className="modal-overlay" onClick={() => setIsProfileModalOpen(false)}>
+                    <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+                        <div className="modal-header">
+                            <h3>Mon Profil Personnel</h3>
+                            <button className="close-modal" onClick={() => setIsProfileModalOpen(false)}>×</button>
+                        </div>
+
+                        <div className="modal-body">
+                            <div className="profile-info-grid">
+                                <div className="info-group">
+                                    <label>Prénom</label>
+                                    <input
+                                        type="text"
+                                        name="first_name" // Doit correspondre à la clé dans formData
+                                        className="reglo-input"
+                                        value={formData.first_name}
+                                        onChange={handleInputChange}
+                                    />
+                                </div>
+
+                                <div className="info-group">
+                                    <label>Nom</label>
+                                    <input
+                                        type="text"
+                                        name="last_name" // Doit correspondre à la clé dans formData
+                                        className="reglo-input"
+                                        value={formData.last_name}
+                                        onChange={handleInputChange}
+                                    />
+                                </div>
+
+                                <div className="info-group">
+                                    <label style={{ color: '#999' }}>Email (Identifiant - Non modifiable)</label>
+                                    <input
+                                        type="email"
+                                        className="reglo-input disabled-input"
+                                        value={formData.email}
+                                        disabled // Rend le champ non modifiable
+                                        style={{ backgroundColor: '#f5f5f5', cursor: 'not-allowed' }}
+                                    />
+                                </div>
+
+                                <div className="info-group">
+                                    <label>Rôle actuel</label>
+                                    <div><span className="role-badge">{userRole}</span></div>
+                                </div>
+                            </div>
+
+                            <div className="modal-actions">
+                                <button className="btn-secondary" onClick={() => setIsProfileModalOpen(false)}>
+                                    {isDirty ? 'Annuler' : 'Fermer'}
+                                </button>
+
+                                {isDirty && (
+                                    <button className="btn-primary-reglo" onClick={handleSave}>
+                                        Enregistrer
+                                    </button>
+                                )}
+                            </div>
+
+                            {/* Le Toast de confirmation (à placer juste avant la fin du return global) */}
+                            {showToast && (
+                                <div className="reglo-toast">
+                                    <div className="toast-icon">✓</div>
+                                    <span>Profil mis à jour avec succès</span>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
         </div >
     );
 };

@@ -8,7 +8,8 @@
 /* Sidebar */
 .manager-sidebar {
     width: 260px;
-    background: #001a0d; /* Deep Charcoal */
+    background: #001a0d;
+    /* Deep Charcoal */
     color: white;
     padding: 32px 16px;
     display: flex;
@@ -63,7 +64,8 @@
     font-size: 15px;
 }
 
-.nav-item:hover, .nav-item.active {
+.nav-item:hover,
+.nav-item.active {
     color: white;
     background: rgba(45, 164, 100, 0.15);
 }
@@ -196,7 +198,9 @@
     transition: 0.2s;
 }
 
-.icon-btn:hover { color: #2da464; }
+.icon-btn:hover {
+    color: #2da464;
+}
 
 .avatar {
     width: 40px;
@@ -215,14 +219,16 @@
 }
 
 .icon-btn {
-    position: relative; /* Indispensable pour placer le badge par rapport au bouton */
+    position: relative;
+    /* Indispensable pour placer le badge par rapport au bouton */
 }
 
 .notification-badge {
     position: absolute;
     top: -5px;
     right: -5px;
-    background-color: #ef4444; /* Rouge */
+    background-color: #ef4444;
+    /* Rouge */
     color: white;
     font-size: 10px;
     font-weight: bold;
@@ -232,15 +238,17 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 2px solid white; /* Pour qu'il ressorte bien */
+    border: 2px solid white;
+    /* Pour qu'il ressorte bien */
 }
+
 .notifications-dropdown {
     position: absolute;
     top: 60px;
     right: 80px;
     background: white;
     border: 1px solid #ddd;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
     width: 300px;
     max-height: 400px;
     overflow-y: auto;
@@ -263,7 +271,8 @@
 }
 
 .notif-list li.unread {
-    background-color: #f0f7ff; /* Un bleu très léger pour les non-lues */
+    background-color: #f0f7ff;
+    /* Un bleu très léger pour les non-lues */
     font-weight: 500;
 }
 
@@ -278,16 +287,18 @@
 /* Le menu qui descend */
 .notifications-dropdown {
     position: absolute;
-    top: 100%; /* Juste en dessous du header */
+    top: 100%;
+    /* Juste en dessous du header */
     right: 0;
     width: 320px;
     background-color: white;
     border-radius: 8px;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
     border: 1px solid #e2e8f0;
     margin-top: 10px;
     z-index: 1000;
-    overflow: hidden; /* Pour que les coins soient arrondis */
+    overflow: hidden;
+    /* Pour que les coins soient arrondis */
 }
 
 .notifications-dropdown h4 {
@@ -321,8 +332,10 @@
 }
 
 .notif-item.unread {
-    background-color: #eff6ff; /* Bleu très clair */
-    border-left: 3px solid #3b82f6; /* Barre bleue pour signaler le "nouveau" */
+    background-color: #eff6ff;
+    /* Bleu très clair */
+    border-left: 3px solid #3b82f6;
+    /* Barre bleue pour signaler le "nouveau" */
 }
 
 .notif-empty {
@@ -354,4 +367,345 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+/* Conteneur de profil pour positionner le menu */
+.user-profile {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+/* Bouton Avatar avec micro-interaction */
+.avatar-btn {
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    transition: transform 0.2s ease;
+}
+
+.avatar-btn:hover {
+    transform: scale(1.05);
+}
+
+.avatar-btn:active {
+    transform: scale(0.98);
+}
+
+.avatar {
+    width: 38px;
+    height: 38px;
+    background-color: #d4f5e2;
+    /* Celadon Tint */
+    color: #2da464;
+    /* Primary Green */
+    border: 1.5px solid #eef2f0;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 14px;
+    transition: all 0.3s ease;
+}
+
+/* Le Dropdown "Corporate Tech" */
+.profile-dropdown {
+    position: absolute;
+    top: calc(100% + 12px);
+    right: 0;
+    width: 220px;
+    background-color: #ffffff;
+    border-radius: 16px;
+    /* High border-radius */
+    border: 1.5px solid #eef2f0;
+    box-shadow: 0 10px 25px rgba(0, 26, 13, 0.08);
+    /* Subtle shadow */
+    padding: 8px;
+    z-index: 1000;
+    animation: fadeInSlide 0.2s ease-out;
+}
+
+@keyframes fadeInSlide {
+    from {
+        opacity: 0;
+        transform: translateY(-10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.dropdown-header {
+    padding: 12px 16px;
+    display: flex;
+    flex-direction: column;
+}
+
+.dropdown-header strong {
+    color: #001a0d;
+    /* Deep Charcoal */
+    font-size: 14px;
+    letter-spacing: -0.01em;
+}
+
+.dropdown-header span {
+    color: #2da464;
+    font-size: 12px;
+    font-weight: 500;
+    text-transform: capitalize;
+    margin-top: 2px;
+}
+
+.profile-dropdown hr {
+    border: 0;
+    border-top: 1.5px solid #f5fdf8;
+    margin: 4px 0;
+}
+
+/* Items du menu */
+.dropdown-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    border: none;
+    background: none;
+    border-radius: 10px;
+    color: #4b5563;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.2s ease;
+}
+
+.dropdown-item:hover {
+    background-color: #f5fdf8;
+    color: #2da464;
+}
+
+.dropdown-item.logout {
+    color: #e53935;
+    /* Functional Red */
+    margin-top: 4px;
+}
+
+.dropdown-item.logout:hover {
+    background-color: #fff5f5;
+    color: #d32f2f;
+}
+
+.modal-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 26, 13, 0.4);
+    /* Deep Charcoal avec opacité */
+    backdrop-filter: blur(4px);
+    /* Effet de flou moderne */
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 2000;
+}
+
+.modal-content {
+    background: white;
+    width: 100%;
+    max-width: 500px;
+    border-radius: 24px;
+    /* High border-radius */
+    padding: 32px;
+    box-shadow: 0 20px 40px rgba(0, 26, 13, 0.15);
+    animation: modalFadeUp 0.3s ease-out;
+}
+
+@keyframes modalFadeUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 24px;
+}
+
+.modal-header h3 {
+    color: #001a0d;
+    font-size: 20px;
+    letter-spacing: -0.02em;
+}
+
+.close-modal {
+    background: none;
+    border: none;
+    font-size: 24px;
+    color: #4b5563;
+    cursor: pointer;
+}
+
+.profile-info-grid {
+    display: grid;
+    gap: 20px;
+    margin-bottom: 32px;
+}
+
+.info-group label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: #2da464;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+}
+
+.info-group p {
+    color: #001a0d;
+    font-size: 16px;
+    font-weight: 500;
+}
+
+.role-badge {
+    display: inline-block;
+    padding: 4px 12px;
+    background: #d4f5e2;
+    color: #2da464;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+/* Boutons types Reglo */
+.btn-primary-reglo {
+    background-color: #001a0d;
+    color: white;
+    padding: 10px 20px;
+    border-radius: 12px;
+    border: none;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-primary-reglo:hover {
+    background-color: #2da464;
+    transform: translateY(-2px);
+}
+
+.reglo-input {
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1.5px solid #eef2f0;
+    background-color: #f5fdf8;
+    /* Celadon léger */
+    color: #001a0d;
+    font-size: 14px;
+    font-family: inherit;
+    transition: all 0.2s ease;
+    outline: none;
+}
+
+.reglo-input:focus {
+    border-color: #2da464;
+    background-color: #ffffff;
+    box-shadow: 0 0 0 4px rgba(45, 164, 100, 0.1);
+}
+
+.btn-secondary {
+    background: none;
+    border: 1.5px solid #eef2f0;
+    color: #4b5563;
+    padding: 10px 20px;
+    border-radius: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.btn-secondary:hover {
+    background-color: #f9fafb;
+    border-color: #d1d5db;
+}
+
+/* Animation du Toast */
+.reglo-toast {
+    position: fixed;
+    bottom: 30px;
+    right: 30px;
+    background-color: #001a0d;
+    /* Deep Charcoal */
+    color: white;
+    padding: 12px 24px;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 10px 30px rgba(0, 26, 13, 0.2);
+    z-index: 3000;
+    animation: slideInRight 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+}
+
+@keyframes slideInRight {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+.toast-icon {
+    background-color: #2da464;
+    /* Ton vert Reglo */
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+/* Optionnel : transition fluide pour l'apparition du bouton Enregistrer */
+.btn-primary-reglo {
+    animation: fadeInScale 0.2s ease-out;
+}
+
+@keyframes fadeInScale {
+    from {
+        opacity: 0;
+        transform: scale(0.95);
+    }
+
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
 }

@@ -11,7 +11,7 @@ function Login() {
     const [showPassword, setShowPassword] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
-    
+
     const navigate = useNavigate();
 
     const handleLogin = async (e) => {
@@ -19,17 +19,24 @@ function Login() {
         console.log("Tentative de connexion avec :", email);
         setIsLoading(true);
         setError('');
-        
+
         try {
             console.log("Appel API en cours...");
             const response = await axios.post('http://127.0.0.1:8000/api/core/login/', {
-                email: email, 
+                email: email,
                 password: password
             });
             console.log("Réponse complète de Django :", response.data);
             localStorage.setItem('token', response.data.access);
             localStorage.setItem('refresh_token', response.data.refresh);
             localStorage.setItem('user_role', response.data.role);
+
+            // On crée l'objet 'user' que ManagerLayout attend
+            localStorage.setItem('user', JSON.stringify({
+                first_name: response.data.first_name,
+                last_name: response.data.last_name,
+                email: response.data.email
+            }));
 
             if (response.data.role === 'MANAGER') {
                 navigate('/dashboard');
@@ -49,7 +56,7 @@ function Login() {
                 <ArrowLeft size={18} /> Retour
             </Link>
 
-            <motion.div 
+            <motion.div
                 className="login-card"
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
@@ -63,7 +70,7 @@ function Login() {
 
                 <AnimatePresence>
                     {error && (
-                        <motion.div 
+                        <motion.div
                             className="error-message"
                             initial={{ opacity: 0, y: -10 }}
                             animate={{ opacity: 1, y: 0 }}
@@ -79,12 +86,12 @@ function Login() {
                         <label>Email professionnel</label>
                         <div className="input-wrapper">
                             <Mail className="input-icon" size={18} />
-                            <input 
-                                type="email" 
-                                placeholder="exemple@entreprise.dz" 
-                                value={email} 
-                                onChange={(e) => setEmail(e.target.value)} 
-                                required 
+                            <input
+                                type="email"
+                                placeholder="exemple@entreprise.dz"
+                                value={email}
+                                onChange={(e) => setEmail(e.target.value)}
+                                required
                             />
                         </div>
                     </div>
@@ -93,15 +100,15 @@ function Login() {
                         <label>Mot de passe</label>
                         <div className="input-wrapper">
                             <Lock className="input-icon" size={18} />
-                            <input 
-                                type={showPassword ? "text" : "password"} 
-                                placeholder="••••••••" 
-                                value={password} 
-                                onChange={(e) => setPassword(e.target.value)} 
-                                required 
+                            <input
+                                type={showPassword ? "text" : "password"}
+                                placeholder="••••••••"
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                required
                             />
-                            <button 
-                                type="button" 
+                            <button
+                                type="button"
                                 className="toggle-password"
                                 onClick={() => setShowPassword(!showPassword)}
                             >
@@ -114,7 +121,7 @@ function Login() {
                         <Link to="/forgot-password">Mot de passe oublié ?</Link>
                     </div>
 
-                    <motion.button 
+                    <motion.button
                         className={`submit-btn ${isLoading ? 'loading' : ''}`}
                         type="submit"
                         whileHover={{ translateY: -2 }}

@@ -37,7 +37,9 @@ def company_license_payload(company):
 
 
 def invitation_accept_url(invitation):
-    frontend_url = getattr(settings, "FRONTEND_URL", "http://localhost:5173").rstrip("/")
+    frontend_url = getattr(settings, "FRONTEND_URL", "http://localhost:5173").rstrip(
+        "/"
+    )
     return f"{frontend_url}/accept-invitation/{invitation.token}"
 
 
@@ -58,17 +60,21 @@ def send_invitation_email(invitation):
         fail_silently=False,
     )
 
+
 # --- SERIALIZERS DE BASE ---
+
 
 class DomainSerializer(serializers.ModelSerializer):
     class Meta:
         model = Domain
         fields = ["id", "name", "description"]
 
+
 class CompanyDomainSerializer(serializers.ModelSerializer):
     class Meta:
         model = CompanyDomain
         fields = ["id", "key", "label", "description", "aliases", "is_active"]
+
 
 class SectorSerializer(serializers.ModelSerializer):
     # Version enrichie (Binôme) avec les domaines par défaut
@@ -84,6 +90,7 @@ class SectorSerializer(serializers.ModelSerializer):
             "default_domains",
             "default_company_domains",
         ]
+
 
 class CompanySerializer(serializers.ModelSerializer):
     sectors = SectorSerializer(many=True, read_only=True)
@@ -107,6 +114,7 @@ class CompanySerializer(serializers.ModelSerializer):
             "created_at",
         ]
 
+
 class UserSerializer(serializers.ModelSerializer):
     company = CompanySerializer(read_only=True)
     assigned_domains = DomainSerializer(many=True, read_only=True)
@@ -127,10 +135,12 @@ class UserSerializer(serializers.ModelSerializer):
             "assigned_domains",
             "assigned_company_domains",
             "is_active",
-            "is_pending", # Ton champ pour la validation a posteriori
+            "is_pending",  # Ton champ pour la validation a posteriori
         ]
 
+
 # --- LOGIQUE D'INSCRIPTION ET VALIDATION ---
+
 
 class SignupSerializer(serializers.Serializer):
     full_name = serializers.CharField(max_length=255)
@@ -138,9 +148,18 @@ class SignupSerializer(serializers.Serializer):
     password = serializers.CharField(write_only=True, min_length=8)
     company_name = serializers.CharField(max_length=255)
     registration_number = serializers.CharField(max_length=100, required=False)
-    sector_ids = serializers.ListField(child=serializers.IntegerField(), write_only=True, allow_empty=True, required=False)
-    domain_ids = serializers.ListField(child=serializers.IntegerField(), write_only=True, required=False)
-    company_domain_ids = serializers.ListField(child=serializers.IntegerField(), write_only=True, required=False)
+    sector_ids = serializers.ListField(
+        child=serializers.IntegerField(),
+        write_only=True,
+        allow_empty=True,
+        required=False,
+    )
+    domain_ids = serializers.ListField(
+        child=serializers.IntegerField(), write_only=True, required=False
+    )
+    company_domain_ids = serializers.ListField(
+        child=serializers.IntegerField(), write_only=True, required=False
+    )
 
     def validate_email(self, value):
         if User.objects.filter(email=value).exists():
@@ -169,16 +188,22 @@ class SignupSerializer(serializers.Serializer):
             auto_domains = []
             for sector in chosen_sectors:
                 auto_domains.extend(sector.default_domains.all())
-            selected_domains = list({domain.id: domain for domain in auto_domains}.values())
+            selected_domains = list(
+                {domain.id: domain for domain in auto_domains}.values()
+            )
         if selected_domains:
             company.subscribed_domains.add(*selected_domains)
 
-        selected_company_domains = list(CompanyDomain.objects.filter(id__in=company_domain_ids, is_active=True))
+        selected_company_domains = list(
+            CompanyDomain.objects.filter(id__in=company_domain_ids, is_active=True)
+        )
         if not selected_company_domains:
             auto_company_domains = []
             for sector in chosen_sectors:
                 auto_company_domains.extend(sector.default_company_domains.all())
-            selected_company_domains = list({cd.id: cd for cd in auto_company_domains}.values())
+            selected_company_domains = list(
+                {cd.id: cd for cd in auto_company_domains}.values()
+            )
         if selected_company_domains:
             company.company_domains.add(*selected_company_domains)
 
@@ -189,22 +214,36 @@ class SignupSerializer(serializers.Serializer):
             first_name=full_name,
             company=company,
             role="MANAGER",
-            is_active=False, # En attente de validation admin
+            is_active=False,  # En attente de validation admin
         )
-        if selected_domains: user.assigned_domains.add(*selected_domains)
-        if selected_company_domains: user.assigned_company_domains.add(*selected_company_domains)
+        if selected_domains:
+            user.assigned_domains.add(*selected_domains)
+        if selected_company_domains:
+            user.assigned_company_domains.add(*selected_company_domains)
         return user
+
 
 class CompanyVerificationSerializer(serializers.ModelSerializer):
     manager = serializers.SerializerMethodField()
 
     class Meta:
         model = Company
-        fields = ["id", "name", "registration_number", "verification_status", "verification_notes", "verified_at", "subscription_status", "created_at", "manager"]
+        fields = [
+            "id",
+            "name",
+            "registration_number",
+            "verification_status",
+            "verification_notes",
+            "verified_at",
+            "subscription_status",
+            "created_at",
+            "manager",
+        ]
 
     def get_manager(self, obj):
         manager = obj.users.filter(role="MANAGER").order_by("id").first()
         return UserSerializer(manager).data if manager else None
+
 
 class CompanyVerificationDecisionSerializer(serializers.Serializer):
     decision = serializers.ChoiceField(choices=["APPROVE", "REJECT"])
@@ -227,12 +266,18 @@ class CompanyVerificationDecisionSerializer(serializers.Serializer):
         company.save()
         return company
 
+
 # --- GESTION DES INVITATIONS ET ÉQUIPES ---
 
+
 class CompanyInvitationSerializer(serializers.ModelSerializer):
-    domain_ids = serializers.ListField(child=serializers.IntegerField(), write_only=True, required=False)
+    domain_ids = serializers.ListField(
+        child=serializers.IntegerField(), write_only=True, required=False
+    )
     domains = DomainSerializer(many=True, read_only=True)
-    company_domain_ids = serializers.ListField(child=serializers.IntegerField(), write_only=True, required=False)
+    company_domain_ids = serializers.ListField(
+        child=serializers.IntegerField(), write_only=True, required=False
+    )
     company_domains = CompanyDomainSerializer(many=True, read_only=True)
     accept_url = serializers.SerializerMethodField()
 
@@ -280,11 +325,15 @@ class CompanyInvitationSerializer(serializers.ModelSerializer):
         email = attrs.get("email", "").strip().lower()
         attrs["email"] = email
         if User.objects.filter(email__iexact=email).exists():
-            raise serializers.ValidationError({"email": "A user with this email already exists."})
+            raise serializers.ValidationError(
+                {"email": "A user with this email already exists."}
+            )
         if CompanyInvitation.objects.filter(
             company=company, email__iexact=email, status="PENDING"
         ).exists():
-            raise serializers.ValidationError({"email": "A pending invitation already exists for this email."})
+            raise serializers.ValidationError(
+                {"email": "A pending invitation already exists for this email."}
+            )
 
         if company_license_slot_count(company) >= company_license_limit():
             raise serializers.ValidationError(
@@ -297,17 +346,23 @@ class CompanyInvitationSerializer(serializers.ModelSerializer):
             )
 
         company_domain_ids = set(attrs.get("company_domain_ids", []))
-        allowed_company_domain_ids = set(company.company_domains.values_list("id", flat=True))
+        allowed_company_domain_ids = set(
+            company.company_domains.values_list("id", flat=True)
+        )
         if company_domain_ids - allowed_company_domain_ids:
             raise serializers.ValidationError(
                 {"company_domain_ids": "Assigned domains must belong to the company."}
             )
 
         domain_ids = set(attrs.get("domain_ids", []))
-        allowed_domain_ids = set(company.subscribed_domains.values_list("id", flat=True))
+        allowed_domain_ids = set(
+            company.subscribed_domains.values_list("id", flat=True)
+        )
         if domain_ids - allowed_domain_ids:
             raise serializers.ValidationError(
-                {"domain_ids": "Assigned domains must belong to the company's subscribed domains."}
+                {
+                    "domain_ids": "Assigned domains must belong to the company's subscribed domains."
+                }
             )
         return attrs
 
@@ -320,7 +375,8 @@ class CompanyInvitationSerializer(serializers.ModelSerializer):
             status="PENDING",
             **validated_data,
         )
-        if domain_ids: invitation.domains.set(Domain.objects.filter(id__in=domain_ids))
+        if domain_ids:
+            invitation.domains.set(Domain.objects.filter(id__in=domain_ids))
         if company_domain_ids:
             invitation.company_domains.set(
                 self.context["request"].user.company.company_domains.filter(
@@ -329,6 +385,7 @@ class CompanyInvitationSerializer(serializers.ModelSerializer):
             )
         send_invitation_email(invitation)
         return invitation
+
 
 class SubscriptionActivationSerializer(serializers.Serializer):
     status = serializers.ChoiceField(
@@ -343,10 +400,9 @@ class SubscriptionActivationSerializer(serializers.Serializer):
             company.subscription_activated_at = timezone.now()
         else:
             company.subscription_activated_at = None
-        company.save(
-            update_fields=["subscription_status", "subscription_activated_at"]
-        )
+        company.save(update_fields=["subscription_status", "subscription_activated_at"])
         return company
+
 
 class InvitationAcceptanceSerializer(serializers.Serializer):
     full_name = serializers.CharField(max_length=255)
@@ -358,7 +414,10 @@ class InvitationAcceptanceSerializer(serializers.Serializer):
             raise serializers.ValidationError("Invitation already used or cancelled.")
         if User.objects.filter(email__iexact=invitation.email).exists():
             raise serializers.ValidationError("A user with this email already exists.")
-        if invitation.company.users.filter(is_active=True).count() >= company_license_limit():
+        if (
+            invitation.company.users.filter(is_active=True).count()
+            >= company_license_limit()
+        ):
             raise serializers.ValidationError(
                 f"Licence Gratuite limitee a {company_license_limit()} utilisateurs actifs."
             )
@@ -386,7 +445,8 @@ class InvitationAcceptanceSerializer(serializers.Serializer):
         invitation.accepted_at = timezone.now()
         invitation.save(update_fields=["invited_user", "status", "accepted_at"])
         return user
-    
+
+
 class TeamMemberAssignmentSerializer(serializers.Serializer):
     role = serializers.ChoiceField(choices=["LECTEUR", "ANALYSTE"], required=False)
     domain_ids = serializers.ListField(
@@ -410,7 +470,9 @@ class TeamMemberAssignmentSerializer(serializers.Serializer):
             invalid_domain_ids = sorted(requested_domain_ids - allowed_domain_ids)
             if invalid_domain_ids:
                 raise serializers.ValidationError(
-                    {"domain_ids": "Assigned domains must belong to the company's subscribed domains."}
+                    {
+                        "domain_ids": "Assigned domains must belong to the company's subscribed domains."
+                    }
                 )
             user.assigned_domains.set(
                 Domain.objects.filter(id__in=self.validated_data["domain_ids"])
@@ -419,23 +481,32 @@ class TeamMemberAssignmentSerializer(serializers.Serializer):
             allowed_company_domain_ids = set(
                 manager.company.company_domains.values_list("id", flat=True)
             )
-            requested_company_domain_ids = set(self.validated_data["company_domain_ids"])
+            requested_company_domain_ids = set(
+                self.validated_data["company_domain_ids"]
+            )
             invalid_company_domain_ids = sorted(
                 requested_company_domain_ids - allowed_company_domain_ids
             )
             if invalid_company_domain_ids:
                 raise serializers.ValidationError(
-                    {"company_domain_ids": "Assigned company domains must belong to the company's selected domains."}
+                    {
+                        "company_domain_ids": "Assigned company domains must belong to the company's selected domains."
+                    }
                 )
             user.assigned_company_domains.set(
-                CompanyDomain.objects.filter(id__in=self.validated_data["company_domain_ids"], is_active=True)
+                CompanyDomain.objects.filter(
+                    id__in=self.validated_data["company_domain_ids"], is_active=True
+                )
             )
         return user
 
+
 # --- RÉINITIALISATION DE MOT DE PASSE ---
+
 
 class PasswordResetRequestSerializer(serializers.Serializer):
     email = serializers.EmailField()
+
 
 class PasswordResetConfirmSerializer(serializers.Serializer):
     uidb64 = serializers.CharField()
@@ -444,11 +515,18 @@ class PasswordResetConfirmSerializer(serializers.Serializer):
 
     def validate(self, data):
         try:
-            uid = force_str(urlsafe_base64_decode(data['uidb64']))
+            uid = force_str(urlsafe_base64_decode(data["uidb64"]))
             user = User.objects.get(pk=uid)
         except (TypeError, ValueError, OverflowError, User.DoesNotExist):
             raise serializers.ValidationError("Lien invalide.")
-        if not default_token_generator.check_token(user, data['token']):
+        if not default_token_generator.check_token(user, data["token"]):
             raise serializers.ValidationError("Lien expiré.")
-        data['user'] = user
+        data["user"] = user
         return data
+
+
+class UserProfileUpdateSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        # L'utilisateur ne peut modifier que son nom et son prénom
+        fields = ["first_name", "last_name"]
