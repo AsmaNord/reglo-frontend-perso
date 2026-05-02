@@ -7,6 +7,7 @@ import './RegulationDetail.css';
 
 const RegulationDetail = () => {
     const { id } = useParams();
+    const userRole = localStorage.getItem('user_role');
     const [searchTerm, setSearchTerm] = useState("");
     const [filterCritique, setFilterCritique] = useState(false);
     const [legalText, setLegalText] = useState(null);
@@ -57,8 +58,8 @@ const RegulationDetail = () => {
     };
 
     const filteredSections = sections.filter(s => {
-        const matchSearch = s.content.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                            s.title.toLowerCase().includes(searchTerm.toLowerCase());
+        const matchSearch = s.content.toLowerCase().includes(searchTerm.toLowerCase()) ||
+            s.title.toLowerCase().includes(searchTerm.toLowerCase());
         const matchCritique = filterCritique ? isCritical(s.content) : true;
         return matchSearch && matchCritique;
     });
@@ -109,7 +110,7 @@ const RegulationDetail = () => {
     }
 
     return (
-        <motion.div 
+        <motion.div
             className="detail-container"
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
@@ -149,14 +150,14 @@ const RegulationDetail = () => {
             <div className="analysis-toolbar">
                 <div className="search-box">
                     <Search size={18} />
-                    <input 
-                        type="text" 
-                        placeholder="Rechercher un mot-clé dans les articles..." 
+                    <input
+                        type="text"
+                        placeholder="Rechercher un mot-clé dans les articles..."
                         onChange={(e) => setSearchTerm(e.target.value)}
                     />
                 </div>
-                
-                <button 
+
+                <button
                     className={`filter-crit-btn ${filterCritique ? 'active' : ''}`}
                     onClick={() => setFilterCritique(!filterCritique)}
                 >
@@ -169,7 +170,7 @@ const RegulationDetail = () => {
             <div className="sections-list">
                 <AnimatePresence>
                     {filteredSections.map((section) => (
-                        <motion.div 
+                        <motion.div
                             key={section.id}
                             className={`section-card ${isCritical(section.content) ? 'critical' : ''}`}
                             layout
@@ -185,35 +186,37 @@ const RegulationDetail = () => {
                                 <p>{section.content}</p>
                             </div>
 
-                            <div className="assign-footer">
-                                <div className="assign-field">
-                                    <label><UserPlus size={14} /> Responsable</label>
-                                    <select
-                                        value={(assignments[section.id] || {}).assigned_to || ""}
-                                        onChange={(e) => handleAssignmentChange(section.id, "assigned_to", e.target.value)}
-                                    >
-                                        <option value="">Assigner à...</option>
-                                        {collaborators.map(user => (
-                                            <option key={user.id} value={user.id}>
-                                                {user.full_name || user.email}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
+                            {userRole === 'MANAGER' && (
+                                <div className="assign-footer">
+                                    <div className="assign-field">
+                                        <label><UserPlus size={14} /> Responsable</label>
+                                        <select
+                                            value={(assignments[section.id] || {}).assigned_to || ""}
+                                            onChange={(e) => handleAssignmentChange(section.id, "assigned_to", e.target.value)}
+                                        >
+                                            <option value="">Assigner à...</option>
+                                            {collaborators.map(user => (
+                                                <option key={user.id} value={user.id}>
+                                                    {user.full_name || user.email}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
 
-                                <div className="assign-field">
-                                    <label><Calendar size={14} /> Échéance</label>
-                                    <input
-                                        type="date"
-                                        value={(assignments[section.id] || {}).due_date || ""}
-                                        onChange={(e) => handleAssignmentChange(section.id, "due_date", e.target.value)}
-                                    />
-                                </div>
+                                    <div className="assign-field">
+                                        <label><Calendar size={14} /> Échéance</label>
+                                        <input
+                                            type="date"
+                                            value={(assignments[section.id] || {}).due_date || ""}
+                                            onChange={(e) => handleAssignmentChange(section.id, "due_date", e.target.value)}
+                                        />
+                                    </div>
 
-                                <button className="confirm-btn" onClick={() => handleAssign(section)}>
-                                    <CheckCircle2 size={18} /> {(assignments[section.id] || {}).done ? "Assigné" : "Confirmer"}
-                                </button>
-                            </div>
+                                    <button className="confirm-btn" onClick={() => handleAssign(section)}>
+                                        <CheckCircle2 size={18} /> {(assignments[section.id] || {}).done ? "Assigné" : "Confirmer"}
+                                    </button>
+                                </div>
+                            )}
                         </motion.div>
                     ))}
                 </AnimatePresence>
