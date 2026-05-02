@@ -88,16 +88,16 @@ Manager endpoints are company-scoped under `/api/manager/`.
 - `GET /api/manager/legal-texts/<match_id>/`
 - `POST /api/manager/legal-texts/<match_id>/assign/`
 - `PATCH /api/manager/legal-text-matches/<match_id>/archive/`
-- `GET /api/manager/tasks/`
-- `PATCH /api/manager/tasks/<task_id>/`
-- `GET /api/manager/team/`
-- `GET /api/manager/team/<user_id>/`
-- `POST /api/manager/team/invite/`
-- `PATCH /api/manager/team/<user_id>/role/`
-- `PATCH /api/manager/team/<user_id>/domains/`
-- `PATCH /api/manager/team/<user_id>/revoke/`
-- `DELETE /api/manager/team/<user_id>/revoke/`
-- `PATCH /api/manager/team/invitations/<invitation_id>/revoke/`
+- `GET /api/tasks/`
+- `PATCH /api/tasks/<task_id>/`
+- `GET /api/team/`
+- `GET /api/team/<user_id>/`
+- `POST /api/team/invite/`
+- `PATCH /api/team/<user_id>/role/`
+- `PATCH /apiteam/<user_id>/domains/`
+- `PATCH /api/team/<user_id>/revoke/`
+- `DELETE /api/team/<user_id>/revoke/`
+- `PATCH /api/team/invitations/<invitation_id>/revoke/`
 - `GET /api/manager/performance/`
 - `GET /api/manager/settings/`
 - `PATCH /api/manager/settings/`
@@ -173,7 +173,7 @@ Task assignment uses `/api/manager/legal-texts/<match_id>/assign/`.
 
 ### Tâches d'équipe
 
-Uses `/api/manager/tasks/` and `/api/manager/tasks/<task_id>/`.
+Uses `/api/tasks/` and `/api/tasks/<task_id>/`.
 
 Tasks are linked to:
 
@@ -194,7 +194,7 @@ Managers can validate completed tasks or request correction.
 
 ### Mon Équipe
 
-Uses `/api/manager/team/` and related team endpoints.
+Uses `/api/team/` and related team endpoints.
 
 Managers can:
 
@@ -279,7 +279,7 @@ Search is scoped to `request.user.company` and returns only `CompanyLegalTextMat
 - text reference
 - journal number and year
 
-Global search results navigate to `/manager/regulations/<match_id>`. The Veille Réglementaire page also applies the same search through `GET /api/manager/legal-texts/?search=<query>`.
+Global search results navigate to `/regulations/<match_id>`. The Veille Réglementaire page also applies the same search through `GET /api/manager/legal-texts/?search=<query>`.
 
 ## Legacy Remaining
 

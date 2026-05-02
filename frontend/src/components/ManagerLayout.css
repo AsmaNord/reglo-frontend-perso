@@ -709,3 +709,9 @@
         transform: scale(1);
     }
 }
+
+.copyRights {
+    color: rgb(200, 191, 194);
+    font-size: 14px;
+    text-align: center;
+}

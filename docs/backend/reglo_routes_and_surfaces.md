@@ -24,10 +24,10 @@ All routes below are protected by `ProtectedRoute` and rendered inside `ManagerL
 | Route | Page | Data source |
 |---|---|---|
 | `/dashboard` | Dashboard | `/api/manager/dashboard/` |
-| `/manager/regulations` | Veille Réglementaire | `/api/manager/legal-texts/` |
-| `/manager/regulations/:id` | Legal text detail | `/api/manager/legal-texts/<match_id>/` |
-| `/manager/tasks` | Tâches d'équipe | `/api/manager/tasks/` |
-| `/manager/team` | Mon Équipe | `/api/manager/team/` |
+| `/regulations` | Veille Réglementaire | `/api/manager/legal-texts/` |
+| `/regulations/:id` | Legal text detail | `/api/manager/legal-texts/<match_id>/` |
+| `/tasks` | Tâches d'équipe | `/api/tasks/` |
+| `/team` | Mon Équipe | `/api/team/` |
 | `/manager/performance` | Performances | `/api/manager/performance/` |
 | `/manager/settings` | Paramètres | `/api/manager/settings/` |
 
@@ -124,16 +124,16 @@ These endpoints are company-scoped. A manager/user only sees data for `request.u
 | `GET` | `/api/manager/legal-texts/<match_id>/` | Company legal-text detail |
 | `POST` | `/api/manager/legal-texts/<match_id>/assign/` | Assign a follow-up task to a company user |
 | `PATCH` | `/api/manager/legal-text-matches/<match_id>/archive/` | Archive/hide a company match without deleting the original legal text |
-| `GET` | `/api/manager/tasks/` | List company tasks |
-| `PATCH` | `/api/manager/tasks/<task_id>/` | Update task status/report/review |
-| `GET` | `/api/manager/team/` | List active members, pending invitations, and company domains |
-| `GET` | `/api/manager/team/<user_id>/` | Active member profile/details |
-| `POST` | `/api/manager/team/invite/` | Invite `LECTEUR` or `ANALYSTE` with assigned company domains |
-| `PATCH` | `/api/manager/team/invitations/<invitation_id>/revoke/` | Cancel pending invitation |
-| `PATCH` | `/api/manager/team/<user_id>/role/` | Change user role |
-| `PATCH` | `/api/manager/team/<user_id>/domains/` | Change user assigned company domains |
-| `PATCH` | `/api/manager/team/<user_id>/revoke/` | Disable user access |
-| `DELETE` | `/api/manager/team/<user_id>/revoke/` | Disable user access |
+| `GET` | `/api/tasks/` | List company tasks |
+| `PATCH` | `/api/tasks/<task_id>/` | Update task status/report/review |
+| `GET` | `/api/team/` | List active members, pending invitations, and company domains |
+| `GET` | `/api/team/<user_id>/` | Active member profile/details |
+| `POST` | `/api/team/invite/` | Invite `LECTEUR` or `ANALYSTE` with assigned company domains |
+| `PATCH` | `/api/team/invitations/<invitation_id>/revoke/` | Cancel pending invitation |
+| `PATCH` | `/api/team/<user_id>/role/` | Change user role |
+| `PATCH` | `/api/team/<user_id>/domains/` | Change user assigned company domains |
+| `PATCH` | `/api/team/<user_id>/revoke/` | Disable user access |
+| `DELETE` | `/api/team/<user_id>/revoke/` | Disable user access |
 | `GET` | `/api/manager/performance/?year=YYYY` | Year-scoped company and collaborator performance stats |
 | `GET` | `/api/manager/settings/` | Manager service/company settings |
 | `PATCH` | `/api/manager/settings/` | Update company/user settings; sensitive changes require confirmation |
@@ -176,7 +176,7 @@ They do not expose parser review internals such as review flags, confidence scor
 
 ### Manager Global Search
 
-`GET /api/manager/search/?q=<query>` searches only legal texts matched to `request.user.company`. It searches title, nature, institution, sector, text reference, and journal number/year, and returns links to `/manager/regulations/<match_id>`.
+`GET /api/manager/search/?q=<query>` searches only legal texts matched to `request.user.company`. It searches title, nature, institution, sector, text reference, and journal number/year, and returns links to `/regulations/<match_id>`.
 
 ## Regulatory API Routes
 

@@ -55,7 +55,7 @@ function App() {
           }>
         </Route>
         <Route
-          path="/manager/team"
+          path="/team"
           element={
             <ProtectedRoute>
               <ManagerLayout>
@@ -65,7 +65,7 @@ function App() {
           }
         />
         <Route
-          path="/manager/regulations"
+          path="/regulations"
           element={
             <ProtectedRoute>
               <ManagerLayout>
@@ -75,7 +75,7 @@ function App() {
           }
         />
         <Route
-          path="/manager/regulations/:id"
+          path="/regulations/:id"
           element={
             <ProtectedRoute>
               <ManagerLayout>
@@ -85,7 +85,7 @@ function App() {
           }
         />
         <Route
-          path="/manager/tasks"
+          path="/tasks"
           element={
             <ProtectedRoute>
               <ManagerLayout>

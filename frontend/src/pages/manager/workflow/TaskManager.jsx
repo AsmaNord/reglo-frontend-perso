@@ -53,7 +53,7 @@ const TaskManager = () => {
         const fetchCollaborators = async () => {
             if (userRole === 'MANAGER') {
                 try {
-                    const response = await axiosInstance.get('manager/team/');
+                    const response = await axiosInstance.get('team/');
                     setCollaborators(response.data.members || []);
                 } catch (err) {
                     console.error("Erreur collaborateurs", err);

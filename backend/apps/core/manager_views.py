@@ -77,7 +77,9 @@ def _clean_legal_text_content(raw_text):
 
 
 def _match_domain_payload(match):
-    key_order = {key: index for index, key in enumerate(match.matched_domain_keys or [])}
+    key_order = {
+        key: index for index, key in enumerate(match.matched_domain_keys or [])
+    }
     domains = list(
         CompanyDomain.objects.filter(
             key__in=match.matched_domain_keys or [],
@@ -85,10 +87,7 @@ def _match_domain_payload(match):
         )
     )
     domains.sort(key=lambda domain: key_order.get(domain.key, 999))
-    return [
-        {"key": domain.key, "label": domain.label}
-        for domain in domains
-    ]
+    return [{"key": domain.key, "label": domain.label} for domain in domains]
 
 
 def _task_is_late(task):
@@ -175,7 +174,9 @@ def _team_member_payload(user):
         "task_stats": {
             "total_tasks": total_tasks,
             "completed_tasks": completed_tasks,
-            "in_progress_tasks": tasks.filter(status__in=["pending", "in_progress", "rejected"]).count(),
+            "in_progress_tasks": tasks.filter(
+                status__in=["pending", "in_progress", "rejected"]
+            ).count(),
             "late_tasks": sum(1 for task in tasks if _task_is_late(task)),
             "completion_percentage": completion,
         },
@@ -200,8 +201,12 @@ def _apply_legal_text_search(matches, query):
     for token in numeric_tokens:
         numeric_query = int(token)
         search_filter |= Q(legal_text__issue_year=numeric_query)
-        search_filter |= Q(legal_text__document_version__document__journal_year=numeric_query)
-        search_filter |= Q(legal_text__document_version__document__journal_number=numeric_query)
+        search_filter |= Q(
+            legal_text__document_version__document__journal_year=numeric_query
+        )
+        search_filter |= Q(
+            legal_text__document_version__document__journal_number=numeric_query
+        )
     return matches.filter(search_filter)
 
 
@@ -210,7 +215,9 @@ def _search_result_payload(match):
     return {
         "id": match.id,
         "match_id": match.id,
-        "title": legal_text.title or legal_text.normalized_title or "Texte réglementaire",
+        "title": legal_text.title
+        or legal_text.normalized_title
+        or "Texte réglementaire",
         "nature": legal_text.nature,
         "institution": legal_text.institution,
         "sector": legal_text.sector,
@@ -220,7 +227,7 @@ def _search_result_payload(match):
         "publication_date": legal_text.publication_date,
         "status": match.status,
         "matched_domains": _match_domain_payload(match),
-        "url": f"/manager/regulations/{match.id}",
+        "url": f"/regulations/{match.id}",
     }
 
 
@@ -230,28 +237,30 @@ class ManagerDashboardView(APIView):
     def get(self, request):
         company = _require_company(request.user)
         if not company:
-            return Response({"detail": "Company required."}, status=status.HTTP_403_FORBIDDEN)
+            return Response(
+                {"detail": "Company required."}, status=status.HTTP_403_FORBIDDEN
+            )
 
         matches = _visible_matches(request.user)
         all_matches = _visible_matches(request.user, include_archived=True)
         tasks = Task.objects.filter(company=company)
         total_tasks = tasks.count()
         completed_tasks = tasks.filter(status="validated").count()
-        conformity = round((completed_tasks / total_tasks) * 100) if total_tasks else 100
+        conformity = (
+            round((completed_tasks / total_tasks) * 100) if total_tasks else 100
+        )
         late_task_count = sum(1 for task in tasks if _task_is_late(task))
 
         latest_activity = []
-        for match in (
-            matches.select_related("legal_text")
-            .order_by("-created_at")[:5]
-        ):
+        for match in matches.select_related("legal_text").order_by("-created_at")[:5]:
             latest_activity.append(
                 {
                     "type": "legal_text",
-                    "title": match.legal_text.title or match.legal_text.normalized_title,
+                    "title": match.legal_text.title
+                    or match.legal_text.normalized_title,
                     "date": match.created_at,
                     "status": match.status,
-                    "url": f"/manager/regulations/{match.id}",
+                    "url": f"/regulations/{match.id}",
                 }
             )
 
@@ -262,7 +271,7 @@ class ManagerDashboardView(APIView):
                     "title": task.title,
                     "date": task.created_at,
                     "status": task.status,
-                    "url": "/manager/tasks",
+                    "url": "/tasks",
                 }
             )
 
@@ -277,18 +286,20 @@ class ManagerDashboardView(APIView):
                     "title": task.title,
                     "date": task.reviewed_at or task.created_at,
                     "status": task.status,
-                    "url": "/manager/tasks",
+                    "url": "/tasks",
                 }
             )
 
-        for invitation in company.invitations.filter(status="PENDING").order_by("-invited_at")[:5]:
+        for invitation in company.invitations.filter(status="PENDING").order_by(
+            "-invited_at"
+        )[:5]:
             latest_activity.append(
                 {
                     "type": "invitation",
                     "title": invitation.full_name or invitation.email,
                     "date": invitation.invited_at,
                     "status": invitation.status,
-                    "url": "/manager/team",
+                    "url": "/team",
                 }
             )
 
@@ -300,23 +311,26 @@ class ManagerDashboardView(APIView):
             latest_activity.append(
                 {
                     "type": "archive" if match.status == "ARCHIVED" else "legal_text",
-                    "title": match.legal_text.title or match.legal_text.normalized_title,
+                    "title": match.legal_text.title
+                    or match.legal_text.normalized_title,
                     "date": match.archived_at or match.created_at,
                     "status": match.status,
-                    "url": f"/manager/regulations/{match.id}",
+                    "url": f"/regulations/{match.id}",
                 }
             )
 
         latest_activity = sorted(
             latest_activity,
-            key=lambda item: item["date"] or datetime.min.replace(tzinfo=timezone.get_current_timezone()),
+            key=lambda item: item["date"]
+            or datetime.min.replace(tzinfo=timezone.get_current_timezone()),
             reverse=True,
         )[:10]
 
         return Response(
             {
                 "tracked_legal_texts": matches.count(),
-                "critical_alerts": matches.filter(status="NEW").count() + late_task_count,
+                "critical_alerts": matches.filter(status="NEW").count()
+                + late_task_count,
                 "conformity": conformity,
                 "active_members": company.users.filter(
                     is_active=True, role__in=["ANALYSTE", "LECTEUR", "COLLABORATOR"]
@@ -332,7 +346,9 @@ class ManagerCompanyDomainView(APIView):
     def get(self, request):
         company = _require_company(request.user)
         if not company:
-            return Response({"detail": "Company required."}, status=status.HTTP_403_FORBIDDEN)
+            return Response(
+                {"detail": "Company required."}, status=status.HTTP_403_FORBIDDEN
+            )
         return Response(
             {
                 "selected_company_domains": CompanyDomainSerializer(
@@ -347,7 +363,10 @@ class ManagerCompanyDomainView(APIView):
     def patch(self, request):
         company = _require_company(request.user)
         if not company or not _is_manager(request.user):
-            return Response({"detail": "Manager company access required."}, status=status.HTTP_403_FORBIDDEN)
+            return Response(
+                {"detail": "Manager company access required."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         domain_ids = request.data.get("company_domain_ids", [])
         if not request.data.get("confirm"):
             return Response(
@@ -359,7 +378,9 @@ class ManagerCompanyDomainView(APIView):
         )
         company.company_domains.set(domains)
         return Response(
-            CompanyDomainSerializer(company.company_domains.filter(is_active=True), many=True).data
+            CompanyDomainSerializer(
+                company.company_domains.filter(is_active=True), many=True
+            ).data
         )
 
 
@@ -369,7 +390,9 @@ class ManagerLegalTextListView(APIView):
     def get(self, request):
         company = _require_company(request.user)
         if not company:
-            return Response({"detail": "Company required."}, status=status.HTTP_403_FORBIDDEN)
+            return Response(
+                {"detail": "Company required."}, status=status.HTTP_403_FORBIDDEN
+            )
 
         status_filter = request.query_params.get("status")
         include_archived = status_filter in {"ARCHIVED", "ALL"}
@@ -379,7 +402,9 @@ class ManagerLegalTextListView(APIView):
 
         company_domain = request.query_params.get("company_domain")
         if company_domain:
-            allowed_keys = set(_filter_domains_for_user(request.user).values_list("key", flat=True))
+            allowed_keys = set(
+                _filter_domains_for_user(request.user).values_list("key", flat=True)
+            )
             if company_domain not in allowed_keys:
                 matches = matches.none()
             else:
@@ -388,8 +413,9 @@ class ManagerLegalTextListView(APIView):
         matches = _apply_legal_text_search(matches, request.query_params.get("search"))
 
         matches = (
-            matches
-            .select_related("legal_text", "legal_text__document_version__document")
+            matches.select_related(
+                "legal_text", "legal_text__document_version__document"
+            )
             .prefetch_related("legal_text__domain_matches__company_domain")
             .order_by("-created_at")
         )
@@ -412,7 +438,9 @@ class ManagerGlobalSearchView(APIView):
     def get(self, request):
         company = _require_company(request.user)
         if not company:
-            return Response({"detail": "Company required."}, status=status.HTTP_403_FORBIDDEN)
+            return Response(
+                {"detail": "Company required."}, status=status.HTTP_403_FORBIDDEN
+            )
 
         query = (request.query_params.get("q") or "").strip()
         if len(query) < 2:
@@ -422,11 +450,12 @@ class ManagerGlobalSearchView(APIView):
             _visible_matches(request.user, include_archived=True),
             query,
         )
-        matches = (
-            matches.select_related("legal_text", "legal_text__document_version__document")
-            .order_by("-created_at")[:10]
+        matches = matches.select_related(
+            "legal_text", "legal_text__document_version__document"
+        ).order_by("-created_at")[:10]
+        return Response(
+            {"results": [_search_result_payload(match) for match in matches]}
         )
-        return Response({"results": [_search_result_payload(match) for match in matches]})
 
 
 class ManagerLegalTextDetailView(APIView):
@@ -435,30 +464,32 @@ class ManagerLegalTextDetailView(APIView):
     def get(self, request, match_id):
         company = _require_company(request.user)
         if not company:
-            return Response({"detail": "Company required."}, status=status.HTTP_403_FORBIDDEN)
+            return Response(
+                {"detail": "Company required."}, status=status.HTTP_403_FORBIDDEN
+            )
 
         match = get_object_or_404(
             CompanyLegalTextMatch.objects.select_related(
                 "legal_text", "legal_text__document_version__document"
-            ).prefetch_related(
-                "legal_text__domain_matches__company_domain"
-            ),
+            ).prefetch_related("legal_text__domain_matches__company_domain"),
             id=match_id,
             company=company,
         )
         if not _is_manager(request.user):
             keys = _user_domain_keys(request.user)
             if not keys.intersection(set(match.matched_domain_keys)):
-                return Response({"detail": "Access denied."}, status=status.HTTP_403_FORBIDDEN)
+                return Response(
+                    {"detail": "Access denied."}, status=status.HTTP_403_FORBIDDEN
+                )
         if match.status == "NEW":
             match.status = "READ"
             match.save(update_fields=["status"])
         payload = _legal_text_payload(match)
         payload["tasks"] = [
             _task_payload(task)
-            for task in Task.objects.filter(company=company, company_match=match).select_related(
-                "assigned_to", "legal_text"
-            )
+            for task in Task.objects.filter(
+                company=company, company_match=match
+            ).select_related("assigned_to", "legal_text")
         ]
         payload["collaborators"] = [
             _team_member_payload(user)
@@ -475,7 +506,10 @@ class ManagerLegalTextAssignView(APIView):
     def post(self, request, match_id):
         company = _require_company(request.user)
         if not company or not _is_manager(request.user):
-            return Response({"detail": "Manager company access required."}, status=status.HTTP_403_FORBIDDEN)
+            return Response(
+                {"detail": "Manager company access required."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         match = get_object_or_404(CompanyLegalTextMatch, id=match_id, company=company)
         assigned_to = get_object_or_404(
@@ -490,19 +524,22 @@ class ManagerLegalTextAssignView(APIView):
         if raw_due_date and due_date is None:
             parsed_date = parse_date(raw_due_date)
             if parsed_date:
-                due_date = timezone.make_aware(
-                    datetime.combine(parsed_date, time.min)
-                )
+                due_date = timezone.make_aware(datetime.combine(parsed_date, time.min))
         if raw_due_date and due_date is None:
-            return Response({"due_date": "Invalid due date."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"due_date": "Invalid due date."}, status=status.HTTP_400_BAD_REQUEST
+            )
 
         task = Task.objects.create(
             company=company,
             legal_text=match.legal_text,
             company_match=match,
             assigned_to=assigned_to,
-            title=request.data.get("title") or match.legal_text.title or "Suivi réglementaire",
-            description=request.data.get("description") or match.legal_text.raw_text[:500],
+            title=request.data.get("title")
+            or match.legal_text.title
+            or "Suivi réglementaire",
+            description=request.data.get("description")
+            or match.legal_text.raw_text[:500],
             due_date=due_date,
             status="pending",
         )
@@ -515,7 +552,10 @@ class ManagerLegalTextArchiveView(APIView):
     def patch(self, request, match_id):
         company = _require_company(request.user)
         if not company or not _is_manager(request.user):
-            return Response({"detail": "Manager company access required."}, status=status.HTTP_403_FORBIDDEN)
+            return Response(
+                {"detail": "Manager company access required."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         match = get_object_or_404(CompanyLegalTextMatch, id=match_id, company=company)
         match.status = "ARCHIVED"
         match.archived_at = timezone.now()
@@ -529,11 +569,15 @@ class ManagerTaskListView(APIView):
     def get(self, request):
         company = _require_company(request.user)
         if not company:
-            return Response({"detail": "Company required."}, status=status.HTTP_403_FORBIDDEN)
+            return Response(
+                {"detail": "Company required."}, status=status.HTTP_403_FORBIDDEN
+            )
         tasks = Task.objects.filter(company=company)
         if not _is_manager(request.user):
             tasks = tasks.filter(assigned_to=request.user)
-        tasks = tasks.select_related("assigned_to", "legal_text").order_by("-created_at")
+        tasks = tasks.select_related("assigned_to", "legal_text").order_by(
+            "-created_at"
+        )
         return Response([_task_payload(task) for task in tasks])
 
 
@@ -543,18 +587,29 @@ class ManagerTaskDetailView(APIView):
     def patch(self, request, task_id):
         company = _require_company(request.user)
         if not company:
-            return Response({"detail": "Company required."}, status=status.HTTP_403_FORBIDDEN)
+            return Response(
+                {"detail": "Company required."}, status=status.HTTP_403_FORBIDDEN
+            )
         task = get_object_or_404(Task, id=task_id, company=company)
         if not _is_manager(request.user) and task.assigned_to_id != request.user.id:
-            return Response({"detail": "Access denied."}, status=status.HTTP_403_FORBIDDEN)
+            return Response(
+                {"detail": "Access denied."}, status=status.HTTP_403_FORBIDDEN
+            )
 
         if "status" in request.data:
             next_status = request.data["status"]
             valid_statuses = {choice[0] for choice in Task.STATUS_CHOICES}
             if next_status not in valid_statuses:
-                return Response({"status": "Invalid status."}, status=status.HTTP_400_BAD_REQUEST)
-            if next_status in {"validated", "rejected"} and not _is_manager(request.user):
-                return Response({"detail": "Manager review required."}, status=status.HTTP_403_FORBIDDEN)
+                return Response(
+                    {"status": "Invalid status."}, status=status.HTTP_400_BAD_REQUEST
+                )
+            if next_status in {"validated", "rejected"} and not _is_manager(
+                request.user
+            ):
+                return Response(
+                    {"detail": "Manager review required."},
+                    status=status.HTTP_403_FORBIDDEN,
+                )
             task.status = next_status
             if next_status in {"validated", "rejected"}:
                 task.reviewed_by = request.user
@@ -580,15 +635,21 @@ class ManagerTaskDetailView(APIView):
         """
         company = _require_company(request.user)
         if not company:
-            return Response({"detail": "Company required."}, status=status.HTTP_403_FORBIDDEN)
-            
+            return Response(
+                {"detail": "Company required."}, status=status.HTTP_403_FORBIDDEN
+            )
+
         if not _is_manager(request.user):
-            return Response({"detail": "Seul un manager peut supprimer une tâche."}, status=status.HTTP_403_FORBIDDEN)
+            return Response(
+                {"detail": "Seul un manager peut supprimer une tâche."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         task = get_object_or_404(Task, id=task_id, company=company)
         task.delete()
-        
+
         return Response(status=status.HTTP_204_NO_CONTENT)
+
 
 class ManagerTeamView(APIView):
     permission_classes = [IsAuthenticated]
@@ -596,7 +657,10 @@ class ManagerTeamView(APIView):
     def get(self, request):
         company = _require_company(request.user)
         if not company or not _is_manager(request.user):
-            return Response({"detail": "Manager company access required."}, status=status.HTTP_403_FORBIDDEN)
+            return Response(
+                {"detail": "Manager company access required."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         members = [
             _team_member_payload(user)
             for user in company.users.filter(
@@ -606,7 +670,8 @@ class ManagerTeamView(APIView):
             .prefetch_related("assigned_company_domains")
         ]
         invitations = CompanyInvitationSerializer(
-            company.invitations.filter(status="PENDING").order_by("-invited_at"), many=True
+            company.invitations.filter(status="PENDING").order_by("-invited_at"),
+            many=True,
         ).data
         return Response(
             {
@@ -626,7 +691,10 @@ class ManagerTeamMemberDetailView(APIView):
     def get(self, request, user_id):
         company = _require_company(request.user)
         if not company or not _is_manager(request.user):
-            return Response({"detail": "Manager company access required."}, status=status.HTTP_403_FORBIDDEN)
+            return Response(
+                {"detail": "Manager company access required."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         user = get_object_or_404(
             User.objects.prefetch_related("assigned_company_domains"),
             id=user_id,
@@ -643,7 +711,10 @@ class ManagerTeamInviteView(APIView):
     def post(self, request):
         company = _require_company(request.user)
         if not company or not _is_manager(request.user):
-            return Response({"detail": "Manager company access required."}, status=status.HTTP_403_FORBIDDEN)
+            return Response(
+                {"detail": "Manager company access required."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         data = request.data.copy()
         if data.get("role") not in {"LECTEUR", "ANALYSTE"}:
@@ -651,10 +722,14 @@ class ManagerTeamInviteView(APIView):
                 {"role": "Only LECTEUR and ANALYSTE can be invited from manager UI."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        serializer = CompanyInvitationSerializer(data=data, context={"request": request})
+        serializer = CompanyInvitationSerializer(
+            data=data, context={"request": request}
+        )
         serializer.is_valid(raise_exception=True)
         invitation = serializer.save()
-        return Response(CompanyInvitationSerializer(invitation).data, status=status.HTTP_201_CREATED)
+        return Response(
+            CompanyInvitationSerializer(invitation).data, status=status.HTTP_201_CREATED
+        )
 
 
 class ManagerTeamRoleView(APIView):
@@ -663,7 +738,10 @@ class ManagerTeamRoleView(APIView):
     def patch(self, request, user_id):
         company = _require_company(request.user)
         if not company or not _is_manager(request.user):
-            return Response({"detail": "Manager company access required."}, status=status.HTTP_403_FORBIDDEN)
+            return Response(
+                {"detail": "Manager company access required."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         user = get_object_or_404(
             User,
             id=user_id,
@@ -688,7 +766,10 @@ class ManagerTeamDomainsView(APIView):
     def patch(self, request, user_id):
         company = _require_company(request.user)
         if not company or not _is_manager(request.user):
-            return Response({"detail": "Manager company access required."}, status=status.HTTP_403_FORBIDDEN)
+            return Response(
+                {"detail": "Manager company access required."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         user = get_object_or_404(
             User,
             id=user_id,
@@ -704,7 +785,9 @@ class ManagerTeamDomainsView(APIView):
                 {"company_domain_ids": "Assigned domains must belong to the company."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        user.assigned_company_domains.set(CompanyDomain.objects.filter(id__in=domain_ids, is_active=True))
+        user.assigned_company_domains.set(
+            CompanyDomain.objects.filter(id__in=domain_ids, is_active=True)
+        )
         return Response(_team_member_payload(user))
 
 
@@ -717,7 +800,10 @@ class ManagerTeamRevokeView(APIView):
     def patch(self, request, user_id):
         company = _require_company(request.user)
         if not company or not _is_manager(request.user):
-            return Response({"detail": "Manager company access required."}, status=status.HTTP_403_FORBIDDEN)
+            return Response(
+                {"detail": "Manager company access required."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         user = get_object_or_404(
             User,
             id=user_id,
@@ -725,7 +811,9 @@ class ManagerTeamRevokeView(APIView):
             role__in=["ANALYSTE", "LECTEUR", "COLLABORATOR"],
         )
         if not request.data.get("confirm") and request.method != "DELETE":
-            return Response({"detail": "Confirmation required."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"detail": "Confirmation required."}, status=status.HTTP_400_BAD_REQUEST
+            )
         user.is_active = False
         user.save(update_fields=["is_active"])
         return Response({"id": user.id, "is_active": user.is_active})
@@ -737,12 +825,17 @@ class ManagerInvitationRevokeView(APIView):
     def patch(self, request, invitation_id):
         company = _require_company(request.user)
         if not company or not _is_manager(request.user):
-            return Response({"detail": "Manager company access required."}, status=status.HTTP_403_FORBIDDEN)
+            return Response(
+                {"detail": "Manager company access required."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         invitation = get_object_or_404(
             CompanyInvitation, id=invitation_id, company=company, status="PENDING"
         )
         if not request.data.get("confirm"):
-            return Response({"detail": "Confirmation required."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"detail": "Confirmation required."}, status=status.HTTP_400_BAD_REQUEST
+            )
         invitation.status = "CANCELLED"
         invitation.save(update_fields=["status"])
         return Response({"id": invitation.id, "status": invitation.status})
@@ -754,12 +847,17 @@ class ManagerPerformanceView(APIView):
     def get(self, request):
         company = _require_company(request.user)
         if not company or not _is_manager(request.user):
-            return Response({"detail": "Manager company access required."}, status=status.HTTP_403_FORBIDDEN)
+            return Response(
+                {"detail": "Manager company access required."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         try:
             year = int(request.query_params.get("year") or timezone.now().year)
         except (TypeError, ValueError):
-            return Response({"year": "Invalid year."}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"year": "Invalid year."}, status=status.HTTP_400_BAD_REQUEST
+            )
 
         payload = []
         users = company.users.filter(
@@ -771,7 +869,9 @@ class ManagerPerformanceView(APIView):
             total = tasks.count()
             completed = tasks.filter(status__in=["completed", "validated"]).count()
             validated = tasks.filter(status="validated").count()
-            in_progress = tasks.filter(status__in=["pending", "in_progress", "rejected"]).count()
+            in_progress = tasks.filter(
+                status__in=["pending", "in_progress", "rejected"]
+            ).count()
             late = sum(1 for task in tasks if _task_is_late(task))
             completion = round((completed / total) * 100) if total else 0
             payload.append(
@@ -792,14 +892,20 @@ class ManagerPerformanceView(APIView):
                 }
             )
         total_tasks = company_tasks.count()
-        completed_tasks = company_tasks.filter(status__in=["completed", "validated"]).count()
+        completed_tasks = company_tasks.filter(
+            status__in=["completed", "validated"]
+        ).count()
         summary = {
             "total_tasks": total_tasks,
             "completed_tasks": completed_tasks,
             "validated_tasks": company_tasks.filter(status="validated").count(),
-            "in_progress_tasks": company_tasks.filter(status__in=["pending", "in_progress", "rejected"]).count(),
+            "in_progress_tasks": company_tasks.filter(
+                status__in=["pending", "in_progress", "rejected"]
+            ).count(),
             "late_tasks": sum(1 for task in company_tasks if _task_is_late(task)),
-            "completion_percentage": round((completed_tasks / total_tasks) * 100) if total_tasks else 0,
+            "completion_percentage": (
+                round((completed_tasks / total_tasks) * 100) if total_tasks else 0
+            ),
         }
         return Response({"year": year, "summary": summary, "collaborators": payload})
 
@@ -829,7 +935,10 @@ class ManagerSettingsView(APIView):
     def get(self, request):
         company = _require_company(request.user)
         if not company or not _is_manager(request.user):
-            return Response({"detail": "Manager company access required."}, status=status.HTTP_403_FORBIDDEN)
+            return Response(
+                {"detail": "Manager company access required."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         return Response(
             {
                 "company": {
@@ -851,9 +960,13 @@ class ManagerSettingsView(APIView):
                     "email": request.user.email,
                 },
                 "options": {
-                    "sectors": SectorSerializer(Sector.objects.all().order_by("name"), many=True).data,
+                    "sectors": SectorSerializer(
+                        Sector.objects.all().order_by("name"), many=True
+                    ).data,
                     "company_domains": CompanyDomainSerializer(
-                        _available_company_domains_for_company(company).order_by("label"),
+                        _available_company_domains_for_company(company).order_by(
+                            "label"
+                        ),
                         many=True,
                     ).data,
                     "subscribed_domains": DomainSerializer(
@@ -866,7 +979,10 @@ class ManagerSettingsView(APIView):
     def patch(self, request):
         company = _require_company(request.user)
         if not company or not _is_manager(request.user):
-            return Response({"detail": "Manager company access required."}, status=status.HTTP_403_FORBIDDEN)
+            return Response(
+                {"detail": "Manager company access required."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
 
         sensitive_fields = {
             "company_name",
@@ -876,8 +992,12 @@ class ManagerSettingsView(APIView):
             "manager_email",
             "registration_number",
         }
-        if sensitive_fields.intersection(request.data.keys()) and not request.data.get("confirm"):
-            return Response({"detail": "Confirmation required."}, status=status.HTTP_400_BAD_REQUEST)
+        if sensitive_fields.intersection(request.data.keys()) and not request.data.get(
+            "confirm"
+        ):
+            return Response(
+                {"detail": "Confirmation required."}, status=status.HTTP_400_BAD_REQUEST
+            )
 
         if "manager_email" in request.data:
             email = request.data["manager_email"].strip().lower()
@@ -893,8 +1013,15 @@ class ManagerSettingsView(APIView):
                         {"current_password": "Password confirmation required."},
                         status=status.HTTP_400_BAD_REQUEST,
                     )
-                if User.objects.exclude(id=request.user.id).filter(email__iexact=email).exists():
-                    return Response({"manager_email": "Email already used."}, status=status.HTTP_400_BAD_REQUEST)
+                if (
+                    User.objects.exclude(id=request.user.id)
+                    .filter(email__iexact=email)
+                    .exists()
+                ):
+                    return Response(
+                        {"manager_email": "Email already used."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
                 request.user.email = email
                 request.user.username = email
 
@@ -911,11 +1038,17 @@ class ManagerSettingsView(APIView):
         company.save()
 
         if "sector_ids" in request.data:
-            company.sectors.set(Sector.objects.filter(id__in=request.data["sector_ids"]))
+            company.sectors.set(
+                Sector.objects.filter(id__in=request.data["sector_ids"])
+            )
         if "company_domain_ids" in request.data:
             allowed = _available_company_domains_for_company(company)
-            company.company_domains.set(allowed.filter(id__in=request.data["company_domain_ids"]))
+            company.company_domains.set(
+                allowed.filter(id__in=request.data["company_domain_ids"])
+            )
         if "subscribed_domain_ids" in request.data:
-            company.subscribed_domains.set(Domain.objects.filter(id__in=request.data["subscribed_domain_ids"]))
+            company.subscribed_domains.set(
+                Domain.objects.filter(id__in=request.data["subscribed_domain_ids"])
+            )
 
         return self.get(request)

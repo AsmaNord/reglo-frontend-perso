@@ -77,20 +77,20 @@ const ManagerLayout = ({ children }) => {
         const query = searchQuery.trim();
         if (!query) return;
         setSearchOpen(false);
-        navigate(`/manager/regulations?q=${encodeURIComponent(query)}`);
+        navigate(`/regulations?q=${encodeURIComponent(query)}`);
     };
 
     // --- MODIFICATION : Menu dynamique ---
     const allMenuItems = [
         { path: '/dashboard', icon: <LayoutDashboard size={20} />, label: 'Dashboard', roles: ['MANAGER', 'ANALYSTE', 'LECTEUR'] },
-        { path: '/manager/regulations', icon: <FileText size={20} />, label: 'Veille Réglementaire', roles: ['MANAGER', 'ANALYSTE', 'LECTEUR'] },
+        { path: '/regulations', icon: <FileText size={20} />, label: 'Veille Réglementaire', roles: ['MANAGER', 'ANALYSTE', 'LECTEUR'] },
         {
-            path: '/manager/tasks',
+            path: '/tasks',
             icon: <CheckSquare size={20} />,
             label: userRole === 'MANAGER' ? "Tâches d'équipe" : "Mes Missions",
             roles: ['MANAGER', 'ANALYSTE']
         },
-        { path: '/manager/team', icon: <Users size={20} />, label: 'Mon Équipe', roles: ['MANAGER'] },
+        { path: '/team', icon: <Users size={20} />, label: 'Mon Équipe', roles: ['MANAGER'] },
         { path: '/manager/performance', icon: <LineChart size={20} />, label: 'Performances', roles: ['MANAGER'] },
         { path: '/manager/settings', icon: <Settings size={20} />, label: 'Paramètres', roles: ['MANAGER'] },
     ];
@@ -161,7 +161,7 @@ const ManagerLayout = ({ children }) => {
         // 2. Dans tous les cas (lue ou non), on redirige l'utilisateur
         if (notif.task) {
             setIsNotifOpen(false); // On ferme le menu après le clic
-            navigate(`/manager/tasks?highlight=${notif.task}`);
+            navigate(`/tasks?highlight=${notif.task}`);
         }
     };
 
@@ -250,10 +250,8 @@ const ManagerLayout = ({ children }) => {
                     ))}
                 </nav>
 
-                <button className="logout-btn" onClick={handleLogout}>
-                    <LogOut size={20} />
-                    <span>Se déconnecter</span>
-                </button>
+                <p className='copyRights'>REGLO v1.0.0</p>
+                <p className='copyRights'> © 2026 Univ. Oran 1</p>
             </aside >
 
             < div className="main-wrapper" >

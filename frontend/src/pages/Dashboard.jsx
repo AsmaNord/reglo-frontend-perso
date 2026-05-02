@@ -68,14 +68,14 @@ function Dashboard() {
             <div className="activity-section">
                 <div className="section-header">
                     <h3>Dernières actions</h3>
-                    <Link to="/manager/regulations" className="text-btn">Voir tout</Link>
+                    <Link to="/regulations" className="text-btn">Voir tout</Link>
                 </div>
                 {summary.latest_activity?.length ? (
                     <div className="empty-activity">
                         {summary.latest_activity.map((item) => (
                             <Link
                                 key={`${item.type}-${item.url}-${item.date}`}
-                                to={item.url || "/manager/regulations"}
+                                to={item.url || "/regulations"}
                                 className="activity-link"
                             >
                                 <strong>{item.title || "Action REGLO"}</strong>

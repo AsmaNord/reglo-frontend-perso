@@ -10,7 +10,14 @@ from rest_framework.test import APITestCase
 
 from apps.alerts.models import Task
 from apps.core.business_sectors import seed_business_sectors
-from apps.core.models import Company, CompanyDomain, CompanyInvitation, Domain, Sector, User
+from apps.core.models import (
+    Company,
+    CompanyDomain,
+    CompanyInvitation,
+    Domain,
+    Sector,
+    User,
+)
 from apps.core.admin import CompanyAdmin
 from apps.regulatory.models import (
     CompanyLegalTextMatch,
@@ -154,7 +161,9 @@ class CoreFlowTests(APITestCase):
         )
         self.assertEqual(
             Sector.objects.get(name="Finance, fiscalité et audit")
-            .default_company_domains.filter(key__in=["finance_tax_audit", "banking", "insurance", "taxation"])
+            .default_company_domains.filter(
+                key__in=["finance_tax_audit", "banking", "insurance", "taxation"]
+            )
             .count(),
             4,
         )
@@ -168,16 +177,12 @@ class CoreFlowTests(APITestCase):
 
         seed_business_sectors()
 
-        self.assertFalse(
-            CompanyDomain.objects.filter(key="legacy_energy_key").exists()
-        )
+        self.assertFalse(CompanyDomain.objects.filter(key="legacy_energy_key").exists())
         self.assertEqual(
             CompanyDomain.objects.filter(label="Energie et utilités").count(),
             1,
         )
-        self.assertTrue(
-            CompanyDomain.objects.filter(key="energy_utilities").exists()
-        )
+        self.assertTrue(CompanyDomain.objects.filter(key="energy_utilities").exists())
 
     def test_admin_can_review_company_verification(self):
         company = Company.objects.create(name="Acme", verification_status="PENDING")
@@ -228,7 +233,9 @@ class CoreFlowTests(APITestCase):
         self.assertIsNotNone(company.subscription_activated_at)
 
     def test_login_reports_pending_account_when_user_inactive(self):
-        company = Company.objects.create(name="Pending Login", verification_status="PENDING")
+        company = Company.objects.create(
+            name="Pending Login", verification_status="PENDING"
+        )
         User.objects.create_user(
             username="pending@example.com",
             email="pending@example.com",
@@ -248,7 +255,9 @@ class CoreFlowTests(APITestCase):
         self.assertIn("attente de validation", response.data["detail"])
 
     def test_company_admin_verification_activates_manager(self):
-        company = Company.objects.create(name="Admin Verified", verification_status="PENDING")
+        company = Company.objects.create(
+            name="Admin Verified", verification_status="PENDING"
+        )
         manager = User.objects.create_user(
             username="admin-verified@example.com",
             email="admin-verified@example.com",
@@ -480,7 +489,9 @@ class ManagerEndpointTests(APITestCase):
         self.authenticate(self.other_manager)
         other_response = self.client.get(reverse("manager-legal-texts"))
         self.assertEqual(len(other_response.data["results"]), 1)
-        self.assertEqual(other_response.data["results"][0]["match_id"], self.other_match.id)
+        self.assertEqual(
+            other_response.data["results"][0]["match_id"], self.other_match.id
+        )
 
     def test_manager_legal_text_filters_and_archived_status(self):
         self.match.status = "ARCHIVED"
@@ -498,7 +509,9 @@ class ManagerEndpointTests(APITestCase):
 
     def test_detail_marks_new_match_as_read(self):
         self.authenticate()
-        response = self.client.get(reverse("manager-legal-text-detail", args=[self.match.id]))
+        response = self.client.get(
+            reverse("manager-legal-text-detail", args=[self.match.id])
+        )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.match.refresh_from_db()
@@ -603,9 +616,13 @@ class ManagerEndpointTests(APITestCase):
         invitation_id = response.data["id"]
 
         revoke_without_confirm = self.client.patch(
-            reverse("manager-invitation-revoke", args=[invitation_id]), {}, format="json"
+            reverse("manager-invitation-revoke", args=[invitation_id]),
+            {},
+            format="json",
         )
-        self.assertEqual(revoke_without_confirm.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            revoke_without_confirm.status_code, status.HTTP_400_BAD_REQUEST
+        )
 
         revoke_response = self.client.patch(
             reverse("manager-invitation-revoke", args=[invitation_id]),
@@ -832,10 +849,14 @@ class ManagerEndpointTests(APITestCase):
         self.legal_text.review_required = True
         self.legal_text.review_flags = ["needs_review"]
         self.legal_text.metadata_confidence = 0.1
-        self.legal_text.save(update_fields=["review_required", "review_flags", "metadata_confidence"])
+        self.legal_text.save(
+            update_fields=["review_required", "review_flags", "metadata_confidence"]
+        )
 
         self.authenticate()
-        response = self.client.get(reverse("manager-legal-text-detail", args=[self.match.id]))
+        response = self.client.get(
+            reverse("manager-legal-text-detail", args=[self.match.id])
+        )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         for hidden_key in [
@@ -928,7 +949,9 @@ class ManagerEndpointTests(APITestCase):
         self.assertIn("task", activity_types)
         self.assertIn("invitation", activity_types)
         self.assertIn("archive", activity_types)
-        self.assertIn("/manager/team", [item["url"] for item in response.data["latest_activity"]])
+        self.assertIn(
+            "/team", [item["url"] for item in response.data["latest_activity"]]
+        )
         invitation.delete()
 
     def test_global_search_is_scoped_to_current_company_matches(self):
@@ -1026,7 +1049,9 @@ class ManagerEndpointTests(APITestCase):
         )
 
         self.authenticate()
-        response = self.client.get(reverse("manager-performance"), {"year": current_year})
+        response = self.client.get(
+            reverse("manager-performance"), {"year": current_year}
+        )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["year"], current_year)
@@ -1036,7 +1061,9 @@ class ManagerEndpointTests(APITestCase):
             [item["email"] for item in response.data["collaborators"]],
         )
         collaborator_stats = next(
-            item for item in response.data["collaborators"] if item["email"] == self.collaborator.email
+            item
+            for item in response.data["collaborators"]
+            if item["email"] == self.collaborator.email
         )
         self.assertEqual(collaborator_stats["total_tasks"], 2)
         self.assertEqual(collaborator_stats["completed_tasks"], 1)
@@ -1047,7 +1074,8 @@ class ManagerEndpointTests(APITestCase):
             reverse("manager-performance"), {"year": current_year - 1}
         )
         previous_stats = next(
-            item for item in previous_response.data["collaborators"]
+            item
+            for item in previous_response.data["collaborators"]
             if item["email"] == self.collaborator.email
         )
         self.assertEqual(previous_stats["total_tasks"], 1)

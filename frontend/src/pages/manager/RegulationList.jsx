@@ -182,7 +182,7 @@ const RegulationList = () => {
                                             <button
                                                 className="btn-icon view"
                                                 title="Ouvrir"
-                                                onClick={() => navigate(`/manager/regulations/${reg.id}`)}
+                                                onClick={() => navigate(`/regulations/${reg.id}`)}
                                             >
                                                 <Eye size={18} />
                                             </button>
