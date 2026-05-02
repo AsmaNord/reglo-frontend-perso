@@ -9,7 +9,8 @@ import {
     Send,
     X,
     Trash2,
-    User
+    User,
+    Search
 } from 'lucide-react';
 import axiosInstance from '../../../api/axiosConfig';
 import './TaskManager.css';
@@ -28,6 +29,12 @@ const TaskManager = () => {
     // 1. Récupération des infos utilisateur (Email + Rôle)
     const userRole = localStorage.getItem('user_role');
     const userData = localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user')) : null;
+
+    const [filterStatus, setFilterStatus] = useState('ALL');
+    const [filterMember, setFilterMember] = useState('ALL');
+    const [searchQuery, setSearchQuery] = useState("");
+
+    const [filterUrgency, setFilterUrgency] = useState('ALL');
 
     // 2. Fonction pour charger les tâches
     const fetchTasks = useCallback(async () => {
@@ -109,10 +116,34 @@ const TaskManager = () => {
         setFeedbackText("");
     };
 
-    // 5. FILTRAGE des tâches
-    // CORRECTION : On fait confiance au Backend (get_queryset) qui filtre déjà par utilisateur.
-    // On s'assure simplement que tasks est bien un tableau.
-    const filteredTasks = Array.isArray(tasks) ? tasks : [];
+    // 5. LOGIQUE DE FILTRAGE DYNAMIQUE
+    const filteredTasks = (Array.isArray(tasks) ? tasks : []).filter(task => {
+        // Filtre par Statut
+        const matchStatus = filterStatus === 'ALL' || task.status === filterStatus;
+
+        // Filtre par Collaborateur (si Manager)
+        const matchMember = filterMember === 'ALL' || String(task.assigned_to) === String(filterMember);
+
+        // Filtre par Recherche (Titre de la tâche ou titre du texte juridique)
+        const searchLower = searchQuery.toLowerCase();
+        const matchSearch = searchQuery === "" ||
+            task.title.toLowerCase().includes(searchLower) ||
+            (task.legal_text_title && task.legal_text_title.toLowerCase().includes(searchLower));
+
+
+        const taskDate = task.due_date ? new Date(task.due_date) : null;
+        const now = new Date();
+        const fortyEightHoursFromNow = new Date(now.getTime() + (48 * 60 * 60 * 1000));
+
+        let matchUrgency = true;
+        if (filterUrgency === 'OVERDUE') {
+            matchUrgency = taskDate && taskDate < now && task.status !== 'validated';
+        } else if (filterUrgency === 'URGENT') {
+            matchUrgency = taskDate && taskDate <= fortyEightHoursFromNow && taskDate >= now && task.status !== 'validated';
+        }
+
+        return matchStatus && matchMember && matchSearch && matchUrgency;
+    });
 
     const handleUpdateTask = async (newStatus) => {
         try {
@@ -176,6 +207,56 @@ const TaskManager = () => {
             </div>
 
             {error && <p className="task-error">{error}</p>}
+
+            {/* BARRE DE FILTRES */}
+            <div className="task-filters-bar">
+                <div className="filters-left-side">
+                    <div className="filter-item">
+                        <span>Échéance</span>
+                        <select value={filterUrgency} onChange={(e) => setFilterUrgency(e.target.value)}>
+                            <option value="ALL">Toutes</option>
+                            <option value="URGENT">Moins de 48h</option>
+                            <option value="OVERDUE">En retard</option>
+                        </select>
+                    </div>
+
+                    <div className="filter-item">
+                        <span>Statut</span>
+                        <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
+                            <option value="ALL">Tous</option>
+                            <option value="pending">En attente</option>
+                            <option value="in_progress">En cours</option>
+                            <option value="completed">À valider</option>
+                            <option value="validated">Terminé</option>
+                            <option value="rejected">À corriger</option>
+                        </select>
+                    </div>
+
+                    {userRole === 'MANAGER' && (
+                        <div className="filter-item">
+                            <span>Collaborateur</span>
+                            <select value={filterMember} onChange={(e) => setFilterMember(e.target.value)}>
+                                <option value="ALL">Tout l'équipe</option>
+                                {collaborators.map(collab => (
+                                    <option key={collab.id} value={collab.id}>
+                                        {collab.full_name || collab.email}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
+                </div>
+
+                <div className="filter-search-wrapper">
+                    <Search size={16} className="search-icon" />
+                    <input
+                        type="text"
+                        placeholder="Rechercher une mission..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                    />
+                </div>
+            </div>
 
             <div className="task-content">
                 <div className="team-table-wrapper">
