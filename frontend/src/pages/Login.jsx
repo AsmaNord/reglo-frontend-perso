@@ -38,9 +38,15 @@ function Login() {
                 email: response.data.email
             }));
 
-            if (response.data.role === 'MANAGER') {
+            const role = response.data.role;
+
+            if (role === 'ADMIN') {
+                navigate('/admin/dashboard');
+            } else if (['MANAGER', 'ANALYSTE', 'LECTEUR'].includes(role)) {
+                // Si le rôle est dans la liste, on va au dashboard
                 navigate('/dashboard');
             } else {
+                // Cas de secours (ex: utilisateur sans rôle ou rôle inconnu)
                 navigate('/');
             }
         } catch (err) {
