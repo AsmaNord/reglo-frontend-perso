@@ -188,33 +188,49 @@ const RegulationDetail = () => {
 
                             {userRole === 'MANAGER' && (
                                 <div className="assign-footer">
-                                    <div className="assign-field">
-                                        <label><UserPlus size={14} /> Responsable</label>
-                                        <select
-                                            value={(assignments[section.id] || {}).assigned_to || ""}
-                                            onChange={(e) => handleAssignmentChange(section.id, "assigned_to", e.target.value)}
-                                        >
-                                            <option value="">Assigner à...</option>
-                                            {collaborators.map(user => (
-                                                <option key={user.id} value={user.id}>
-                                                    {user.full_name || user.email}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </div>
+                                    {/* 1. On filtre pour n'avoir que les analystes */}
+                                    {collaborators.filter(c => c.role === 'ANALYSTE').length > 0 ? (
+                                        <>
+                                            <div className="assign-field">
+                                                <label><UserPlus size={14} /> Responsable</label>
+                                                <select
+                                                    value={(assignments[section.id] || {}).assigned_to || ""}
+                                                    onChange={(e) => handleAssignmentChange(section.id, "assigned_to", e.target.value)}
+                                                >
+                                                    <option value="">Assigner à...</option>
+                                                    {collaborators
+                                                        .filter(user => user.role === 'ANALYSTE') // Filtrage ici
+                                                        .map(user => (
+                                                            <option key={user.id} value={user.id}>
+                                                                {user.full_name || user.email}
+                                                            </option>
+                                                        ))
+                                                    }
+                                                </select>
+                                            </div>
 
-                                    <div className="assign-field">
-                                        <label><Calendar size={14} /> Échéance</label>
-                                        <input
-                                            type="date"
-                                            value={(assignments[section.id] || {}).due_date || ""}
-                                            onChange={(e) => handleAssignmentChange(section.id, "due_date", e.target.value)}
-                                        />
-                                    </div>
+                                            <div className="assign-field">
+                                                <label><Calendar size={14} /> Échéance</label>
+                                                <input
+                                                    type="date"
+                                                    value={(assignments[section.id] || {}).due_date || ""}
+                                                    onChange={(e) => handleAssignmentChange(section.id, "due_date", e.target.value)}
+                                                />
+                                            </div>
 
-                                    <button className="confirm-btn" onClick={() => handleAssign(section)}>
-                                        <CheckCircle2 size={18} /> {(assignments[section.id] || {}).done ? "Assigné" : "Confirmer"}
-                                    </button>
+                                            <button className="confirm-btn" onClick={() => handleAssign(section)}>
+                                                <CheckCircle2 size={18} /> {(assignments[section.id] || {}).done ? "Assigné" : "Confirmer"}
+                                            </button>
+                                        </>
+                                    ) : (
+                                        /* 2. Message si aucun analyste n'est trouvé */
+                                        <div className="no-analyst-warning">
+                                            <AlertTriangle size={18} />
+                                            <span>
+                                                <strong>Attention :</strong> Aucun analyste n'est disponible dans votre équipe pour cette mission.
+                                            </span>
+                                        </div>
+                                    )}
                                 </div>
                             )}
                         </motion.div>

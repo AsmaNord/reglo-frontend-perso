@@ -226,3 +226,21 @@
     background: #fff0f0;
     color: #e53935;
 }
+
+.no-analyst-warning {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background-color: #fff4e5; /* Orange très clair */
+    color: #663c00;            /* Texte marron foncé pour le contraste */
+    padding: 12px 16px;
+    border-radius: 8px;
+    border: 1px solid #ffe2b9;
+    font-size: 0.9rem;
+    width: 100%;
+}
+
+.no-analyst-warning svg {
+    color: #ff9800; /* L'icône en orange vif */
+    flex-shrink: 0;
+}
