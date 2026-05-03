@@ -44,7 +44,10 @@ def _visible_matches(user, include_archived=False):
     queryset = CompanyLegalTextMatch.objects.filter(company=company)
     if not include_archived:
         queryset = queryset.exclude(status="ARCHIVED")
-    if not _is_manager(user):
+
+    # MODIFICATION : Le LECTEUR voit tout comme le MANAGER
+    # L'ANALYSTE, lui, reste restreint à ses domaines assignés
+    if not (_is_manager(user) or user.role == "LECTEUR"):
         keys = _user_domain_keys(user)
         if not keys:
             return queryset.none()
@@ -52,6 +55,7 @@ def _visible_matches(user, include_archived=False):
         for key in keys:
             domain_query |= Q(matched_domain_keys__contains=[key])
         queryset = queryset.filter(domain_query)
+
     return queryset
 
 
@@ -929,7 +933,8 @@ def _available_company_domains_for_company(company):
 
 
 def _filter_domains_for_user(user):
-    if _is_manager(user):
+    # MODIFICATION : Le LECTEUR a accès à tous les filtres de domaine de l'entreprise
+    if _is_manager(user) or user.role == "LECTEUR":
         return user.company.company_domains.filter(is_active=True).order_by("label")
     return user.assigned_company_domains.filter(is_active=True).order_by("label")
 
