@@ -53,7 +53,7 @@ const TaskManager = () => {
         const fetchCollaborators = async () => {
             if (userRole === 'MANAGER') {
                 try {
-                    const response = await axiosInstance.get('team/');
+                    const response = await axiosInstance.get('manager/team/');
                     setCollaborators(response.data.members || []);
                 } catch (err) {
                     console.error("Erreur collaborateurs", err);
@@ -91,12 +91,28 @@ const TaskManager = () => {
         }
     };
 
-    const handleReassign = async (taskId, newMemberId) => {
+    /*const handleReassign = async (taskId, newMemberId) => {
         try {
             await axiosInstance.patch(`alerts/tasks/${taskId}/`, { assigned_to: newMemberId });
             fetchTasks();
         } catch (error) {
             setError("Erreur lors de la réassignation.");
+        }
+    };*/
+
+    const handleReassign = async (taskId, newMemberId) => {
+        try {
+            // On convertit newMemberId en nombre pour éviter l'erreur de type
+            const payload = {
+                assigned_to: parseInt(newMemberId, 10)
+            };
+
+            await axiosInstance.patch(`alerts/tasks/${taskId}/`, payload);
+            fetchTasks();
+            // Optionnel : ajouter une petite notification de succès
+        } catch (error) {
+            console.error("Erreur réassignation:", error.response?.data); // Regarde ceci dans la console
+            setError("Erreur lors de la réassignation : " + JSON.stringify(error.response?.data));
         }
     };
 

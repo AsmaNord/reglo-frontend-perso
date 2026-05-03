@@ -32,7 +32,7 @@ const ManagerTeam = () => {
 
     const fetchTeam = async () => {
         try {
-            const response = await axiosInstance.get('team/');
+            const response = await axiosInstance.get('manager/team/');
             setCompanyDomains(response.data.company_domains || []);
             setMembers(response.data.members || []);
             setInvitations(response.data.invitations || []);
@@ -47,7 +47,7 @@ const ManagerTeam = () => {
     const handleRoleChange = async (userId, newRole) => {
         try {
             if (`${userId}`.startsWith('inv-')) return;
-            await axiosInstance.patch(`team/${userId}/role/`, { role: newRole });
+            await axiosInstance.patch(`manager/team/${userId}/role/`, { role: newRole });
 
             setMembers(prev => prev.map(c =>
                 c.id === userId ? { ...c, role: newRole } : c
@@ -66,7 +66,7 @@ const ManagerTeam = () => {
         e.preventDefault();
         if (isQuotaReached) return;
         try {
-            await axiosInstance.post('team/invite/', {
+            await axiosInstance.post('manager/team/invite/', {
                 email,
                 role,
                 company_domain_ids: selectedDomainIds,
@@ -86,14 +86,14 @@ const ManagerTeam = () => {
             if (`${userId}`.startsWith('inv-')) {
                 if (!window.confirm("Révoquer cette invitation ?")) return;
                 const invitationId = `${userId}`.replace('inv-', '');
-                await axiosInstance.patch(`team/invitations/${invitationId}/revoke/`, { confirm: true });
+                await axiosInstance.patch(`manager/team/invitations/${invitationId}/revoke/`, { confirm: true });
                 setDeleteConfirm(null);
                 showNotice("Invitation révoquée", "success");
                 fetchTeam();
                 return;
             }
             if (!window.confirm("Révoquer l'accès de ce collaborateur ?")) return;
-            await axiosInstance.patch(`team/${userId}/revoke/`, { confirm: true });
+            await axiosInstance.patch(`manager/team/${userId}/revoke/`, { confirm: true });
             setDeleteConfirm(null);
             showNotice("Collaborateur retiré", "success");
             fetchTeam();
@@ -105,7 +105,7 @@ const ManagerTeam = () => {
     const openProfile = async (userId) => {
         setProfileLoading(true);
         try {
-            const response = await axiosInstance.get(`team/${userId}/`);
+            const response = await axiosInstance.get(`manager/team/${userId}/`);
             setSelectedMember(response.data);
         } catch (err) {
             showNotice(err.response?.data?.detail || "Profil indisponible", "error");
@@ -121,7 +121,7 @@ const ManagerTeam = () => {
     const handleMemberDomains = async (userId, selectedOptions) => {
         const company_domain_ids = Array.from(selectedOptions).map(option => Number(option.value));
         try {
-            await axiosInstance.patch(`team/${userId}/domains/`, { company_domain_ids });
+            await axiosInstance.patch(`manager/team/${userId}/domains/`, { company_domain_ids });
             showNotice("Domaines mis à jour");
             fetchTeam();
         } catch (err) {

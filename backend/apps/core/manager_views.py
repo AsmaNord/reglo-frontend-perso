@@ -93,6 +93,11 @@ def _match_domain_payload(match):
 def _task_is_late(task):
     if not task.due_date or task.status in {"completed", "validated"}:
         return False
+
+    # Si la date est naïve, on la rend "aware" pour la comparaison
+    if timezone.is_naive(task.due_date):
+        return timezone.make_aware(task.due_date) < timezone.now()
+
     return task.due_date < timezone.now()
 
 
