@@ -1,167 +1,140 @@
 import React, { useEffect, useState } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
 import axiosInstance from '../../api/axiosConfig';
 import './ManagerSettings.css';
 
 const ManagerSettings = () => {
     const [settings, setSettings] = useState(null);
+    const [initialForm, setInitialForm] = useState({}); // Pour comparer les changements
     const [form, setForm] = useState({});
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
+    const [isSaving, setIsSaving] = useState(false);
 
     const hydrateForm = (data) => {
         setSettings(data);
-        setForm({
+        const initialData = {
             company_name: data.company?.name || '',
-            manager_first_name: data.manager?.first_name || '',
-            manager_last_name: data.manager?.last_name || '',
-            manager_email: data.manager?.email || '',
             sector_ids: (data.company?.sectors || []).map(item => item.id),
             company_domain_ids: (data.company?.company_domains || []).map(item => item.id),
-            current_password: '',
-        });
+        };
+        setForm(initialData);
+        setInitialForm(JSON.stringify(initialData)); // On stocke une empreinte pour comparer
     };
+
+    // Vérifier si le formulaire a été modifié
+    const isDirty = initialForm !== JSON.stringify(form);
 
     const fetchSettings = async () => {
         try {
-            setError('');
             const response = await axiosInstance.get('manager/settings/');
             hydrateForm(response.data);
         } catch (err) {
-            setError(err.response?.data?.detail || 'Chargement des paramètres impossible.');
+            setError('Chargement des paramètres impossible.');
         }
     };
 
-    useEffect(() => {
-        fetchSettings();
-    }, []);
+    useEffect(() => { fetchSettings(); }, []);
 
-    const updateMulti = (key, selectedOptions) => {
-        setForm(prev => ({
-            ...prev,
-            [key]: Array.from(selectedOptions).map(option => Number(option.value)),
-        }));
+    const toggleSelection = (key, id) => {
+        setForm(prev => {
+            const currentIds = prev[key] || [];
+            const newIds = currentIds.includes(id)
+                ? currentIds.filter(itemId => itemId !== id)
+                : [...currentIds, id];
+            return { ...prev, [key]: newIds };
+        });
     };
 
     const handleSave = async (e) => {
-        e.preventDefault();
-        if (!window.confirm('Confirmer la mise à jour des paramètres du service ?')) return;
+        if (e) e.preventDefault();
+        setIsSaving(true);
         try {
             setMessage('');
             setError('');
-            const response = await axiosInstance.patch('manager/settings/', {
-                ...form,
-                confirm: true,
-            });
+            const response = await axiosInstance.patch('manager/settings/', { ...form, confirm: true });
             hydrateForm(response.data);
-            setMessage('Paramètres mis à jour.');
+            setMessage('Modifications enregistrées !');
+            setTimeout(() => setMessage(''), 3000);
         } catch (err) {
-            const data = err.response?.data || {};
-            setError(data.detail || data.current_password || data.manager_email || 'Mise à jour impossible.');
+            setError('Erreur lors de la mise à jour.');
+        } finally {
+            setIsSaving(false);
         }
     };
 
-    if (!settings) {
-        return (
-            <div className="settings-container">
-                <p>Chargement des paramètres...</p>
-                {error && <p className="settings-error">{error}</p>}
-            </div>
-        );
-    }
+    if (!settings) return <div className="settings-loader">Chargement...</div>;
 
     return (
-        <motion.div className="settings-container" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-            <div className="settings-header">
-                <h1>Paramètres du service</h1>
-                <p>Gérez les informations de l'entreprise et les domaines utilisés par la veille.</p>
+        <div className="settings-container">
+            {/* Header Sticky pour l'action rapide */}
+            <div className="settings-sticky-header">
+                <div className="header-content">
+                    <div>
+                        <h1>Paramètres du service</h1>
+                        <p>Gérez la configuration de Reglo</p>
+                    </div>
+                    <button 
+                        className={`settings-save-btn ${isDirty ? 'dirty' : ''}`} 
+                        disabled={!isDirty || isSaving}
+                        onClick={handleSave}
+                    >
+                        {isSaving ? 'Enregistrement...' : 'Enregistrer les modifications'}
+                    </button>
+                </div>
             </div>
 
-            {message && <p className="settings-success">{message}</p>}
-            {error && <p className="settings-error">{error}</p>}
+            <AnimatePresence>
+                {message && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="settings-success">{message}</motion.div>}
+                {error && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="settings-error">{error}</motion.div>}
+            </AnimatePresence>
 
-            <form className="settings-card" onSubmit={handleSave}>
-                <div className="settings-grid">
-                    <label>
-                        Nom de l'entreprise
+            <form className="settings-form">
+                <section className="settings-section">
+                    <h2 className="section-title">Identité de l'entreprise</h2>
+                    <div className="input-group">
+                        <label>Nom de l'entreprise</label>
                         <input
+                            type="text"
                             value={form.company_name}
                             onChange={(e) => setForm(prev => ({ ...prev, company_name: e.target.value }))}
                         />
-                    </label>
+                    </div>
+                </section>
 
-                    <label>
-                        Immatriculation
-                        <input value={settings.company.registration_number || ''} disabled />
-                    </label>
+                <section className="settings-section">
+                    <h2 className="section-title">Secteurs d'activité</h2>
+                    <div className="tags-container">
+                        {(settings.options?.sectors || []).map(item => (
+                            <button
+                                type="button"
+                                key={item.id}
+                                className={`tag-button ${form.sector_ids?.includes(item.id) ? 'active' : ''}`}
+                                onClick={() => toggleSelection('sector_ids', item.id)}
+                            >
+                                {item.name}
+                            </button>
+                        ))}
+                    </div>
+                </section>
 
-                    <label>
-                        Prénom manager
-                        <input
-                            value={form.manager_first_name}
-                            onChange={(e) => setForm(prev => ({ ...prev, manager_first_name: e.target.value }))}
-                        />
-                    </label>
-
-                    <label>
-                        Nom manager
-                        <input
-                            value={form.manager_last_name}
-                            onChange={(e) => setForm(prev => ({ ...prev, manager_last_name: e.target.value }))}
-                        />
-                    </label>
-
-                    <label>
-                        Email manager
-                        <input
-                            type="email"
-                            value={form.manager_email}
-                            onChange={(e) => setForm(prev => ({ ...prev, manager_email: e.target.value }))}
-                        />
-                    </label>
-
-                    <label>
-                        Mot de passe actuel pour changer l'email
-                        <input
-                            type="password"
-                            value={form.current_password}
-                            onChange={(e) => setForm(prev => ({ ...prev, current_password: e.target.value }))}
-                        />
-                    </label>
-
-                    <label>
-                        Secteurs
-                        <select
-                            multiple
-                            value={(form.sector_ids || []).map(String)}
-                            onChange={(e) => updateMulti('sector_ids', e.target.selectedOptions)}
-                        >
-                            {(settings.options?.sectors || []).map(item => (
-                                <option key={item.id} value={item.id}>{item.name}</option>
-                            ))}
-                        </select>
-                    </label>
-
-                    <label>
-                        Domaines métier
-                        <select
-                            multiple
-                            value={(form.company_domain_ids || []).map(String)}
-                            onChange={(e) => updateMulti('company_domain_ids', e.target.selectedOptions)}
-                        >
-                            {(settings.options?.company_domains || []).map(item => (
-                                <option key={item.id} value={item.id}>{item.label}</option>
-                            ))}
-                        </select>
-                    </label>
-                </div>
-
-                <p className="settings-note">
-                    Les secteurs et domaines métier pilotent les textes affichés dans la veille réglementaire.
-                </p>
-                <button className="settings-save" type="submit">Enregistrer</button>
+                <section className="settings-section">
+                    <h2 className="section-title">Domaines métier</h2>
+                    <div className="tags-container">
+                        {(settings.options?.company_domains || []).map(item => (
+                            <button
+                                type="button"
+                                key={item.id}
+                                className={`tag-button ${form.company_domain_ids?.includes(item.id) ? 'active' : ''}`}
+                                onClick={() => toggleSelection('company_domain_ids', item.id)}
+                            >
+                                {item.label}
+                            </button>
+                        ))}
+                    </div>
+                </section>
             </form>
-        </motion.div>
+        </div>
     );
 };
 

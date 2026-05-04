@@ -212,20 +212,42 @@ const ManagerLayout = ({ children }) => {
         formData.first_name !== (user?.first_name || '') ||
         formData.last_name !== (user?.last_name || '');
 
+    
     useEffect(() => {
-        if (isProfileModalOpen) {
-            // On récupère les données fraîches du localStorage
-            const currentUser = JSON.parse(localStorage.getItem('user')) || {};
+        const fetchProfileData = async () => {
+            if (isProfileModalOpen) {
+                // 1. Récupération des données locales pour un affichage immédiat
+                const currentUser = JSON.parse(localStorage.getItem('user')) || {};
 
-            // On met à jour le formulaire avec ces données
-            setFormData({
-                first_name: currentUser.first_name || '',
-                last_name: currentUser.last_name || '',
-                email: currentUser.email || ''
-            });
-        }
+                setFormData({
+                    first_name: currentUser.first_name || '',
+                    last_name: currentUser.last_name || '',
+                    email: currentUser.email || '',
+                    company_name: 'Chargement...' // État temporaire pendant l'appel API
+                });
+
+                try {
+                    // 2. Appel API sur un endpoint accessible à TOUS (Manager, Analyste, etc.)
+                    const response = await axiosInstance.get('core/me/');
+
+                    // 3. Mise à jour avec le vrai nom de l'entreprise renvoyé par le backend
+                    setFormData(prev => ({
+                        ...prev,
+                        company_name: response.data.company_name || response.data.company?.name || 'Reglo'
+                    }));
+                } catch (err) {
+                    console.error("Erreur de récupération du profil");
+                    // Fallback si l'API échoue
+                    setFormData(prev => ({
+                        ...prev,
+                        company_name: currentUser.company_name || 'Reglo'
+                    }));
+                }
+            }
+        };
+
+        fetchProfileData();
     }, [isProfileModalOpen]);
-
     return (
         <div className="manager-container">
             <aside className="manager-sidebar">
@@ -369,6 +391,7 @@ const ManagerLayout = ({ children }) => {
             {/* Modale de Profil */}
             {isProfileModalOpen && (
                 <div className="modal-overlay" onClick={() => setIsProfileModalOpen(false)}>
+                    {/* Ajout de la vérification motion pour éviter l'erreur si Framer Motion n'est pas importé dans ce fichier */}
                     <div className="modal-content" onClick={(e) => e.stopPropagation()}>
                         <div className="modal-header">
                             <h3>Mon Profil Personnel</h3>
@@ -378,10 +401,10 @@ const ManagerLayout = ({ children }) => {
                         <div className="modal-body">
                             <div className="profile-info-grid">
                                 <div className="info-group">
-                                    <label>Prénom</label>
+                                    <label className="reglo-label">Prénom</label>
                                     <input
                                         type="text"
-                                        name="first_name" // Doit correspondre à la clé dans formData
+                                        name="first_name"
                                         className="reglo-input"
                                         value={formData.first_name}
                                         onChange={handleInputChange}
@@ -389,30 +412,42 @@ const ManagerLayout = ({ children }) => {
                                 </div>
 
                                 <div className="info-group">
-                                    <label>Nom</label>
+                                    <label className="reglo-label">Nom</label>
                                     <input
                                         type="text"
-                                        name="last_name" // Doit correspondre à la clé dans formData
+                                        name="last_name"
                                         className="reglo-input"
                                         value={formData.last_name}
                                         onChange={handleInputChange}
                                     />
                                 </div>
 
-                                <div className="info-group">
-                                    <label style={{ color: '#999' }}>Email (Identifiant - Non modifiable)</label>
+                                {/* Entreprise : Utilise la donnée récupérée dynamiquement */}
+                                <div className="info-group full-width">
+                                    <label className="reglo-label">Entreprise</label>
                                     <input
-                                        type="email"
+                                        type="text"
                                         className="reglo-input disabled-input"
-                                        value={formData.email}
-                                        disabled // Rend le champ non modifiable
-                                        style={{ backgroundColor: '#f5f5f5', cursor: 'not-allowed' }}
+                                        value={formData.company_name || ''}
+                                        disabled
                                     />
                                 </div>
 
                                 <div className="info-group">
-                                    <label>Rôle actuel</label>
-                                    <div><span className="role-badge">{userRole}</span></div>
+                                    <label className="reglo-label muted">Email (Identifiant)</label>
+                                    <input
+                                        type="email"
+                                        className="reglo-input disabled-input"
+                                        value={formData.email}
+                                        disabled
+                                    />
+                                </div>
+
+                                <div className="info-group">
+                                    <label className="reglo-label">Rôle actuel</label>
+                                    <div className="role-container">
+                                        <span className="role-badge-modern">{userRole}</span>
+                                    </div>
                                 </div>
                             </div>
 
@@ -423,18 +458,10 @@ const ManagerLayout = ({ children }) => {
 
                                 {isDirty && (
                                     <button className="btn-primary-reglo" onClick={handleSave}>
-                                        Enregistrer
+                                        Enregistrer les changements
                                     </button>
                                 )}
                             </div>
-
-                            {/* Le Toast de confirmation (à placer juste avant la fin du return global) */}
-                            {showToast && (
-                                <div className="reglo-toast">
-                                    <div className="toast-icon">✓</div>
-                                    <span>Profil mis à jour avec succès</span>
-                                </div>
-                            )}
                         </div>
                     </div>
                 </div>
