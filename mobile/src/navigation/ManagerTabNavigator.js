@@ -1,41 +1,217 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { View, Text, TouchableOpacity, Modal, FlatList, StyleSheet, Alert, TextInput } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { LayoutDashboard, FileText, CheckSquare, Users, LineChart } from 'lucide-react-native';
-
-// Import de tes écrans
+import { LayoutDashboard, FileText, CheckSquare, Users, LineChart, Bell, User, LogOut, X, Settings } from 'lucide-react-native';
+import { useNavigation } from '@react-navigation/native';
 import HomeScreen from '../screens/HomeScreen';
 import RegulationsScreen from '../screens/RegulationsScreen';
 import TasksScreen from '../screens/TasksScreen';
 import TeamScreen from '../screens/TeamScreen';
 import PerformanceScreen from '../screens/PerformanceScreen';
+import { useAuth } from '../context/AuthContext';
+import api from '../api/client';
 
 const Tab = createBottomTabNavigator();
 
+function NotificationBell({ onNotifPress }) {
+  const [unread, setUnread] = useState(0);
+  const [visible, setVisible] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+
+  useEffect(() => {
+    fetchUnread();
+    const interval = setInterval(fetchUnread, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const fetchUnread = async () => {
+    try {
+      const data = await api.get('/alerts/notifications/unread_count/');
+      setUnread(data.count || data.unread_count || 0);
+    } catch {}
+  };
+
+  const openNotifs = async () => {
+    try {
+      const data = await api.get('/alerts/notifications/');
+      setNotifications(Array.isArray(data) ? data : data?.results || []);
+    } catch {}
+    setVisible(true);
+  };
+
+  const markRead = async (id) => {
+    try {
+      await api.post(`/alerts/notifications/${id}/mark_as_read/`);
+      fetchUnread();
+      setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: true } : n));
+    } catch {}
+  };
+
+  return (
+    <>
+      <TouchableOpacity onPress={openNotifs} style={{ position: 'relative', marginRight: 8, padding: 5 }}>
+        <Bell size={22} color="#001a0d" />
+        {unread > 0 && (
+          <View style={stylesNotif.badge}>
+            <Text style={stylesNotif.badgeText}>{unread > 9 ? '9+' : unread}</Text>
+          </View>
+        )}
+      </TouchableOpacity>
+      <Modal visible={visible} transparent animationType="slide">
+        <View style={stylesNotif.overlay}>
+          <View style={stylesNotif.container}>
+            <View style={stylesNotif.header}>
+              <Text style={stylesNotif.title}>Notifications</Text>
+              <TouchableOpacity onPress={() => setVisible(false)}><X size={22} color="#001a0d" /></TouchableOpacity>
+            </View>
+            <FlatList
+              data={notifications}
+              keyExtractor={(item) => item.id.toString()}
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  style={[stylesNotif.item, !item.is_read && stylesNotif.unread]}
+                  onPress={() => markRead(item.id)}
+                >
+                  <Text style={stylesNotif.notifText}>{item.message}</Text>
+                  <Text style={stylesNotif.notifTime}>{item.created_at ? item.created_at.split('T')[0] : ''}</Text>
+                </TouchableOpacity>
+              )}
+              ListEmptyComponent={<Text style={{ color: '#94a39b', textAlign: 'center', padding: 20 }}>Aucune notification</Text>}
+            />
+          </View>
+        </View>
+      </Modal>
+    </>
+  );
+}
+
+const stylesNotif = StyleSheet.create({
+  badge: { position: 'absolute', top: 0, right: 0, backgroundColor: '#e53935', borderRadius: 10, width: 18, height: 18, justifyContent: 'center', alignItems: 'center' },
+  badgeText: { color: '#fff', fontSize: 10, fontWeight: 'bold' },
+  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.3)', justifyContent: 'flex-end' },
+  container: { backgroundColor: '#fff', borderTopLeftRadius: 28, borderTopRightRadius: 28, maxHeight: '70%', paddingBottom: 30 },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: 20, borderBottomWidth: 1, borderBottomColor: '#eef2f0' },
+  title: { fontSize: 18, fontWeight: '800', color: '#001a0d' },
+  item: { padding: 16, borderBottomWidth: 1, borderBottomColor: '#f8faf9', marginHorizontal: 20 },
+  unread: { backgroundColor: '#f5fdf8', borderRadius: 12, marginHorizontal: 16, paddingHorizontal: 20 },
+  notifText: { fontSize: 14, color: '#001a0d', lineHeight: 20 },
+  notifTime: { fontSize: 11, color: '#94a39b', marginTop: 4 },
+});
+
+function ProfileButton() {
+  const navigation = useNavigation();
+  const { user, signOut } = useAuth();
+  const [visible, setVisible] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [firstName, setFirstName] = useState(user?.first_name || '');
+  const [lastName, setLastName] = useState(user?.last_name || '');
+
+  const handleUpdate = async () => {
+    try {
+      await api.put('/core/me/update/', { first_name: firstName, last_name: lastName });
+      Alert.alert('Succès', 'Profil mis à jour');
+      setEditing(false);
+    } catch { Alert.alert('Erreur', 'Mise à jour impossible'); }
+  };
+
+  return (
+    <>
+      <TouchableOpacity onPress={() => setVisible(true)} style={{ marginLeft: 8, padding: 5 }}>
+        <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#d4f5e2', justifyContent: 'center', alignItems: 'center' }}>
+          <Text style={{ color: '#2da464', fontWeight: 'bold', fontSize: 14 }}>
+            {(user?.first_name?.[0] || user?.email?.[0] || '?').toUpperCase()}
+          </Text>
+        </View>
+      </TouchableOpacity>
+      <Modal visible={visible} transparent animationType="slide">
+        <View style={stylesNotif.overlay}>
+          <View style={[stylesNotif.container, { paddingBottom: 40 }]}>
+            <View style={stylesNotif.header}>
+              <Text style={stylesNotif.title}>Profil</Text>
+              <TouchableOpacity onPress={() => setVisible(false)}><X size={22} color="#001a0d" /></TouchableOpacity>
+            </View>
+            <View style={{ padding: 20 }}>
+              {editing ? (
+                <View style={{ gap: 12 }}>
+                  <TextInput style={{ backgroundColor: '#f8faf9', borderRadius: 12, padding: 14, fontSize: 15, color: '#001a0d', borderWidth: 1, borderColor: '#eef2f0' }} placeholder="Prénom" placeholderTextColor="#94a39b" value={firstName} onChangeText={setFirstName} />
+                  <TextInput style={{ backgroundColor: '#f8faf9', borderRadius: 12, padding: 14, fontSize: 15, color: '#001a0d', borderWidth: 1, borderColor: '#eef2f0' }} placeholder="Nom" placeholderTextColor="#94a39b" value={lastName} onChangeText={setLastName} />
+                  <TouchableOpacity style={{ backgroundColor: '#001a0d', padding: 14, borderRadius: 12, alignItems: 'center' }} onPress={handleUpdate}>
+                    <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 16 }}>Enregistrer</Text>
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <View style={{ gap: 12 }}>
+                  <View style={{ gap: 4 }}>
+                    <Text style={{ fontSize: 12, color: '#94a39b', fontWeight: '600' }}>Nom</Text>
+                    <Text style={{ fontSize: 16, color: '#001a0d', fontWeight: '600' }}>{user?.first_name} {user?.last_name}</Text>
+                  </View>
+                  <View style={{ gap: 4 }}>
+                    <Text style={{ fontSize: 12, color: '#94a39b', fontWeight: '600' }}>Email</Text>
+                    <Text style={{ fontSize: 16, color: '#001a0d' }}>{user?.email}</Text>
+                  </View>
+                  <View style={{ gap: 4 }}>
+                    <Text style={{ fontSize: 12, color: '#94a39b', fontWeight: '600' }}>Rôle</Text>
+                    <Text style={{ fontSize: 16, color: '#2da464', fontWeight: '700' }}>{user?.role}</Text>
+                  </View>
+                  {user?.company_name && (
+                    <View style={{ gap: 4 }}>
+                      <Text style={{ fontSize: 12, color: '#94a39b', fontWeight: '600' }}>Entreprise</Text>
+                      <Text style={{ fontSize: 16, color: '#001a0d' }}>{user.company_name}</Text>
+                    </View>
+                  )}
+                  <TouchableOpacity style={{ backgroundColor: '#f8faf9', padding: 14, borderRadius: 12, alignItems: 'center', marginTop: 10 }} onPress={() => { setEditing(true); setFirstName(user?.first_name || ''); setLastName(user?.last_name || ''); }}>
+                    <Text style={{ color: '#001a0d', fontWeight: '600' }}>Modifier le profil</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 14, borderRadius: 12, backgroundColor: '#f8faf9', marginTop: 10 }} onPress={() => { setVisible(false); navigation.navigate('Settings'); }}>
+                    <Settings size={18} color="#001a0d" />
+                    <Text style={{ color: '#001a0d', fontWeight: '700' }}>Paramètres</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 14, borderRadius: 12, borderWidth: 1, borderColor: '#fde8e8', marginTop: 10 }} onPress={() => { setVisible(false); signOut(); }}>
+                    <LogOut size={18} color="#e53935" />
+                    <Text style={{ color: '#e53935', fontWeight: '700' }}>Se déconnecter</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </>
+  );
+}
+
 export default function ManagerTabNavigator() {
+  const { userRole } = useAuth();
+  const isManager = userRole === 'MANAGER';
+
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         tabBarIcon: ({ color, size }) => {
-          let iconName;
           if (route.name === 'Dashboard') return <LayoutDashboard size={size} color={color} />;
           if (route.name === 'Veille') return <FileText size={size} color={color} />;
           if (route.name === 'Tâches') return <CheckSquare size={size} color={color} />;
           if (route.name === 'Équipe') return <Users size={size} color={color} />;
           if (route.name === 'Stats') return <LineChart size={size} color={color} />;
         },
-        tabBarActiveTintColor: '#2da464', // Le vert REGLO
+        tabBarActiveTintColor: '#2da464',
         tabBarInactiveTintColor: '#94a39b',
-        tabBarStyle: { height: 70, paddingBottom: 10, paddingTop: 10 },
-        headerShown: true, // On garde le header pour le titre de la page
+        tabBarStyle: { height: 70, paddingBottom: 10, paddingTop: 10, backgroundColor: '#fff', borderTopColor: '#eef2f0' },
         headerStyle: { backgroundColor: '#fcfdfc', elevation: 0, shadowOpacity: 0 },
-        headerTitleStyle: { fontWeight: '900', color: '#001a0d' }
+        headerTitleStyle: { fontWeight: '900', color: '#001a0d' },
+        headerRight: () => (
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 15 }}>
+            <NotificationBell />
+            <ProfileButton />
+          </View>
+        ),
       })}
     >
-      <Tab.Screen name="Dashboard" component={HomeScreen} />
-      <Tab.Screen name="Veille" component={RegulationsScreen} />
-      <Tab.Screen name="Tâches" component={TasksScreen} />
-      <Tab.Screen name="Équipe" component={TeamScreen} />
-      <Tab.Screen name="Stats" component={PerformanceScreen} />
+      <Tab.Screen name="Dashboard" component={HomeScreen} options={{ headerTitle: 'Tableau de Bord' }} />
+      <Tab.Screen name="Veille" component={RegulationsScreen} options={{ headerTitle: 'Veille Réglementaire' }} />
+      <Tab.Screen name="Tâches" component={TasksScreen} options={{ headerTitle: 'Gestion des Tâches' }} />
+      {isManager && <Tab.Screen name="Équipe" component={TeamScreen} options={{ headerTitle: 'Mon Équipe' }} />}
+      {isManager && <Tab.Screen name="Stats" component={PerformanceScreen} options={{ headerTitle: 'Performances' }} />}
     </Tab.Navigator>
   );
 }
