@@ -257,13 +257,16 @@ class CompanyLegalTextMatchSerializer(serializers.ModelSerializer):
 
 
 class LegalTextRecordSerializer(serializers.ModelSerializer):
-    institution_or_ministry = serializers.CharField(source="institution", read_only=True)
+    institution_or_ministry = serializers.CharField(
+        source="institution", read_only=True
+    )
     institution_or_ministry_key = serializers.CharField(
         source="institution_key", read_only=True
     )
     domain_matches = LegalTextDomainMatchSerializer(many=True, read_only=True)
     company_matches = CompanyLegalTextMatchSerializer(many=True, read_only=True)
     sections = serializers.SerializerMethodField()
+    assigned_section_ids = serializers.SerializerMethodField()
 
     class Meta:
         model = LegalTextRecord
@@ -297,12 +300,13 @@ class LegalTextRecordSerializer(serializers.ModelSerializer):
             "domain_matches",
             "company_matches",
             "sections",
+            "assigned_section_ids",
             "created_at",
         ]
-        # AJOUT ICI : On rend ces champs optionnels pour le scraper
+        # On rend ces champs optionnels pour le scraper
         extra_kwargs = {
-            'document_version': {'required': False, 'allow_null': True},
-            'raw_text': {'required': False, 'allow_blank': True}
+            "document_version": {"required": False, "allow_null": True},
+            "raw_text": {"required": False, "allow_blank": True},
         }
 
     def get_sections(self, obj):
@@ -310,6 +314,16 @@ class LegalTextRecordSerializer(serializers.ModelSerializer):
         version = obj.document_version
         if version:
             # On récupère les sections de cette version triées par ordre
-            sections = Section.objects.filter(version=version).order_by('order')
+            sections = Section.objects.filter(version=version).order_by("order")
             return SectionSerializer(sections, many=True).data
         return []
+
+    def get_assigned_section_ids(self, obj):
+        # Import local pour éviter les imports circulaires
+        from apps.alerts.models import Task
+
+        # On cherche toutes les tâches liées à ce texte juridique
+        # et on récupère uniquement les IDs des sections concernées
+        return Task.objects.filter(legal_text=obj, section__isnull=False).values_list(
+            "section_id", flat=True
+        )

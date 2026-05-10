@@ -32,8 +32,21 @@ const RegulationDetail = () => {
         fetchDetail();
     }, [id]);
 
+    // Cette fonction reste en secours si legalText.sections est vide
     const buildSections = () => {
         if (!legalText) return [];
+        
+        // PRIORITÉ : Si le backend renvoie des sections DB, on les utilise
+        if (legalText.sections && legalText.sections.length > 0) {
+            return legalText.sections.map(s => ({
+                id: s.id, // Vrai ID de la base de données
+                title: s.title,
+                content: s.content,
+                isDbSection: true // Flag pour savoir que c'est une vraie section
+            }));
+        }
+
+        // SECOURS : Découpage manuel si la base est vide (ancien comportement)
         const raw = legalText.content || legalText.raw_text || "";
         const chunks = raw
             .split(/\n(?=Art\.|Article|ARTICLE|Art )/g)
@@ -41,18 +54,22 @@ const RegulationDetail = () => {
             .filter(Boolean);
         const source = chunks.length ? chunks : [raw || legalText.title || ""];
         return source.map((content, index) => ({
-            id: index + 1,
+            id: `temp-${index + 1}`, // ID temporaire
             title: content.match(/^(.*?)(?:\n|$)/)?.[1]?.slice(0, 90) || `Section ${index + 1}`,
             content,
+            isDbSection: false
         }));
     };
 
     const sections = buildSections();
+
+    // Gestion des labels des domaines
     const matchedDomainLabels = (legalText?.matched_domains || []).map(domain =>
         typeof domain === 'string' ? domain : domain.label
     ).filter(Boolean);
 
     const isCritical = (text) => {
+        if (!text) return false;
         const keywords = ['amende', 'sanction', 'délai', 'prison', 'interdiction', 'obligatoire'];
         return keywords.some(word => text.toLowerCase().includes(word));
     };
@@ -87,12 +104,22 @@ const RegulationDetail = () => {
         try {
             setError('');
             setMessage('');
-            await axiosInstance.post(`manager/legal-texts/${id}/assign/`, {
+            
+            // On prépare les données pour le backend
+            const payload = {
                 assigned_to: assignment.assigned_to,
                 due_date: assignment.due_date,
                 title: section.title,
                 description: section.content,
-            });
+            };
+
+            // Si c'est une vraie section de la DB, on envoie son ID
+            if (section.isDbSection) {
+                payload.section = section.id;
+            }
+
+            await axiosInstance.post(`manager/legal-texts/${id}/assign/`, payload);
+            
             handleAssignmentChange(section.id, "done", true);
             setMessage("Tâche assignée avec succès.");
         } catch (error) {
@@ -115,7 +142,6 @@ const RegulationDetail = () => {
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
         >
-            {/* Top Navigation */}
             <div className="detail-nav">
                 <button className="back-btn" onClick={() => window.history.back()}>
                     <ArrowLeft size={18} /> Retour au flux
@@ -146,7 +172,6 @@ const RegulationDetail = () => {
             {message && <p className="success-message">{message}</p>}
             {error && <p className="error-message">{error}</p>}
 
-            {/* Toolbar */}
             <div className="analysis-toolbar">
                 <div className="search-box">
                     <Search size={18} />
@@ -166,75 +191,81 @@ const RegulationDetail = () => {
                 </button>
             </div>
 
-            {/* Sections Grid */}
             <div className="sections-list">
                 <AnimatePresence>
-                    {filteredSections.map((section) => (
-                        <motion.div
-                            key={section.id}
-                            className={`section-card ${isCritical(section.content) ? 'critical' : ''}`}
-                            layout
-                        >
-                            <div className="section-card-header">
-                                <h3>{section.title}</h3>
-                                {isCritical(section.content) && (
-                                    <span className="crit-label"><AlertTriangle size={14} /> CRITIQUE</span>
-                                )}
-                            </div>
+                    {filteredSections.map((section) => {
+                        // LOGIQUE DE BLOCAGE : 
+                        // On vérifie si l'ID de la section est dans la liste 'assigned_section_ids' envoyée par le backend
+                        const isAlreadyAssigned = legalText.assigned_section_ids?.includes(section.id) || (assignments[section.id] || {}).done;
 
-                            <div className="section-body">
-                                <p>{section.content}</p>
-                            </div>
-
-                            {userRole === 'MANAGER' && (
-                                <div className="assign-footer">
-                                    {/* 1. On filtre pour n'avoir que les analystes */}
-                                    {collaborators.filter(c => c.role === 'ANALYSTE').length > 0 ? (
-                                        <>
-                                            <div className="assign-field">
-                                                <label><UserPlus size={14} /> Responsable</label>
-                                                <select
-                                                    value={(assignments[section.id] || {}).assigned_to || ""}
-                                                    onChange={(e) => handleAssignmentChange(section.id, "assigned_to", e.target.value)}
-                                                >
-                                                    <option value="">Assigner à...</option>
-                                                    {collaborators
-                                                        .filter(user => user.role === 'ANALYSTE') // Filtrage ici
-                                                        .map(user => (
-                                                            <option key={user.id} value={user.id}>
-                                                                {user.full_name || user.email}
-                                                            </option>
-                                                        ))
-                                                    }
-                                                </select>
-                                            </div>
-
-                                            <div className="assign-field">
-                                                <label><Calendar size={14} /> Échéance</label>
-                                                <input
-                                                    type="date"
-                                                    value={(assignments[section.id] || {}).due_date || ""}
-                                                    onChange={(e) => handleAssignmentChange(section.id, "due_date", e.target.value)}
-                                                />
-                                            </div>
-
-                                            <button className="confirm-btn" onClick={() => handleAssign(section)}>
-                                                <CheckCircle2 size={18} /> {(assignments[section.id] || {}).done ? "Assigné" : "Confirmer"}
-                                            </button>
-                                        </>
-                                    ) : (
-                                        /* 2. Message si aucun analyste n'est trouvé */
-                                        <div className="no-analyst-warning">
-                                            <AlertTriangle size={18} />
-                                            <span>
-                                                <strong>Attention :</strong> Aucun analyste n'est disponible dans votre équipe pour cette mission.
-                                            </span>
-                                        </div>
+                        return (
+                            <motion.div
+                                key={section.id}
+                                className={`section-card ${isCritical(section.content) ? 'critical' : ''}`}
+                                layout
+                            >
+                                <div className="section-card-header">
+                                    <h3>{section.title}</h3>
+                                    {isCritical(section.content) && (
+                                        <span className="crit-label"><AlertTriangle size={14} /> CRITIQUE</span>
                                     )}
                                 </div>
-                            )}
-                        </motion.div>
-                    ))}
+
+                                <div className="section-body">
+                                    <p>{section.content}</p>
+                                </div>
+
+                                {userRole === 'MANAGER' && (
+                                    <div className="assign-footer">
+                                        {isAlreadyAssigned ? (
+                                            <div className="assigned-badge" style={{ color: '#27ae60', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 'bold' }}>
+                                                <CheckCircle2 size={20} />
+                                                Section déjà assignée à un analyste
+                                            </div>
+                                        ) : collaborators.filter(c => c.role === 'ANALYSTE').length > 0 ? (
+                                            <>
+                                                <div className="assign-field">
+                                                    <label><UserPlus size={14} /> Responsable</label>
+                                                    <select
+                                                        value={(assignments[section.id] || {}).assigned_to || ""}
+                                                        onChange={(e) => handleAssignmentChange(section.id, "assigned_to", e.target.value)}
+                                                    >
+                                                        <option value="">Assigner à...</option>
+                                                        {collaborators
+                                                            .filter(user => user.role === 'ANALYSTE')
+                                                            .map(user => (
+                                                                <option key={user.id} value={user.id}>
+                                                                    {user.full_name || user.email}
+                                                                </option>
+                                                            ))
+                                                        }
+                                                    </select>
+                                                </div>
+
+                                                <div className="assign-field">
+                                                    <label><Calendar size={14} /> Échéance</label>
+                                                    <input
+                                                        type="date"
+                                                        value={(assignments[section.id] || {}).due_date || ""}
+                                                        onChange={(e) => handleAssignmentChange(section.id, "due_date", e.target.value)}
+                                                    />
+                                                </div>
+
+                                                <button className="confirm-btn" onClick={() => handleAssign(section)}>
+                                                    <CheckCircle2 size={18} /> Confirmer
+                                                </button>
+                                            </>
+                                        ) : (
+                                            <div className="no-analyst-warning">
+                                                <AlertTriangle size={18} />
+                                                <span>Aucun analyste disponible.</span>
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+                            </motion.div>
+                        );
+                    })}
                 </AnimatePresence>
             </div>
         </motion.div>
