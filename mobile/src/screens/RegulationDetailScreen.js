@@ -31,7 +31,7 @@ export default function RegulationDetailScreen({ route, navigation }) {
     try {
       const t = await api.get('/manager/team/');
       setTeam(t?.members || []);
-    } catch {}
+    } catch { }
   };
 
   const handleAssign = async () => {
@@ -54,7 +54,7 @@ export default function RegulationDetailScreen({ route, navigation }) {
     return <View style={styles.centered}><ActivityIndicator size="large" color="#2da464" /></View>;
   }
 
-  const lt = data?.legal_text || {};
+  const lt = data || {};
   const tasks = data?.tasks || [];
 
   return (

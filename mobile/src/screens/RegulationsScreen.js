@@ -55,7 +55,7 @@ export default function RegulationsScreen({ navigation }) {
     >
       <View style={styles.cardHeader}>
         <View style={[styles.statusDot, { backgroundColor: item.status === 'NEW' ? '#2da464' : item.status === 'ARCHIVED' ? '#94a39b' : '#d4f5e2' }]} />
-        <Text style={styles.cardTitle} numberOfLines={2}>{item.legal_text_title || item.legal_text?.title || 'Sans titre'}</Text>
+        <Text style={styles.cardTitle} numberOfLines={2}>{item.title || item.normalized_title || 'Sans titre'}</Text>
       </View>
       <Text style={styles.cardMeta} numberOfLines={2}>
         {item.legal_text?.institution || ''} {item.legal_text?.nature || ''}
