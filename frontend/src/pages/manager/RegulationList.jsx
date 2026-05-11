@@ -1,12 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FileText, Eye, Archive, Filter, Calendar, Tag } from 'lucide-react';
-import axiosInstance from '../../api/axiosConfig'; // On utilise ton axiosConfig
+import { FileText, Eye, Archive, Calendar, Tag, Search } from 'lucide-react';
+import axiosInstance from '../../api/axiosConfig'; 
 import './RegulationList.css';
 
 const RegulationList = () => {
-    // 1. On commence avec une liste vide et un état de chargement
     const [regulations, setRegulations] = useState([]);
     const [domainFilters, setDomainFilters] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -17,6 +16,7 @@ const RegulationList = () => {
     const [error, setError] = useState('');
     
     const navigate = useNavigate();
+
     const statusFilters = [
         { key: 'ALL', label: 'Tous' },
         { key: 'NEW', label: 'Nouveau' },
@@ -24,15 +24,18 @@ const RegulationList = () => {
         { key: 'ARCHIVED', label: 'Archivé' },
     ];
 
-    // 2. Appeler Django au chargement du composant
+    // L'appel API écoute maintenant searchParams (mis à jour au 'Entrée') au lieu de searchTerm
     useEffect(() => {
         const fetchRegs = async () => {
             try {
                 setLoading(true);
                 setError('');
+                const queryFromUrl = searchParams.get('q') || '';
                 const params = { status: statusFilter };
+                
                 if (domainFilter !== 'ALL') params.company_domain = domainFilter;
-                if (searchTerm.trim()) params.search = searchTerm.trim();
+                if (queryFromUrl.trim()) params.search = queryFromUrl.trim();
+                
                 const response = await axiosInstance.get('manager/legal-texts/', { params });
                 setRegulations(response.data.results || []);
                 setDomainFilters(response.data.filters || []);
@@ -44,7 +47,7 @@ const RegulationList = () => {
             }
         };
         fetchRegs();
-    }, [statusFilter, domainFilter, searchTerm]);
+    }, [statusFilter, domainFilter, searchParams]); // Changement ici : searchParams au lieu de searchTerm
 
     useEffect(() => {
         setSearchTerm(searchParams.get('q') || '');
@@ -73,7 +76,16 @@ const RegulationList = () => {
         }
     };
 
-    if (loading) {
+    const handleSearchSubmit = (e) => {
+        e.preventDefault();
+        if (searchTerm.trim()) {
+            setSearchParams({ q: searchTerm.trim() });
+        } else {
+            setSearchParams({});
+        }
+    };
+
+    if (loading && regulations.length === 0) {
         return (
             <div className="loading-container" style={{ padding: '2rem', textAlign: 'center' }}>
                 <p>Chargement du flux réglementaire REGLO...</p>
@@ -94,47 +106,46 @@ const RegulationList = () => {
                 </div>
 
                 <div className="filter-group">
-                    <Filter size={16} className="filter-icon" />
-                    {statusFilters.map(s => (
-                        <button
-                            key={s.key}
-                            className={`filter-tab ${statusFilter === s.key ? 'active' : ''}`}
-                            onClick={() => setStatusFilter(s.key)}
-                        >
-                            {s.label}
-                        </button>
-                    ))}
-                    <select
-                        className="filter-tab"
-                        value={domainFilter}
-                        onChange={(e) => setDomainFilter(e.target.value)}
-                    >
-                        <option value="ALL">Tous domaines</option>
-                        {domainFilters.map(domain => (
-                            <option key={domain.key} value={domain.key}>{domain.label}</option>
+                    <div className="status-tabs">
+                        {statusFilters.map(s => (
+                            <button 
+                                key={s.key} 
+                                className={`tab ${statusFilter === s.key ? 'active' : ''}`}
+                                onClick={() => setStatusFilter(s.key)}
+                            >
+                                {s.label}
+                            </button>
                         ))}
-                    </select>
-                    <input
-                        className="filter-search"
-                        type="search"
-                        value={searchTerm}
-                        placeholder="Rechercher dans la veille"
-                        onChange={(e) => {
-                            const value = e.target.value;
-                            setSearchTerm(value);
-                            if (value.trim()) {
-                                setSearchParams({ q: value.trim() });
-                            } else {
-                                setSearchParams({});
-                            }
-                        }}
-                    />
+                    </div>
+
+                    <div className="search-and-select">
+                        <select 
+                            className="domain-select"
+                            value={domainFilter}
+                            onChange={(e) => setDomainFilter(e.target.value)}
+                        >
+                            <option value="ALL">Tous domaines</option>
+                            {domainFilters.map(domain => (
+                                <option key={domain.key} value={domain.key}>{domain.label}</option>
+                            ))}
+                        </select>
+
+                        <form className="search-wrapper" onSubmit={handleSearchSubmit}>
+                            <Search size={16} className="search-icon" />
+                            <input 
+                                type="search" 
+                                placeholder="Chercher dans cette liste..." 
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                            />
+                        </form>
+                    </div>
                 </div>
             </div>
 
             {error && <p className="error-message">{error}</p>}
 
-            <div className="reg-table-wrapper">
+            <div className={`reg-table-wrapper ${loading ? 'is-loading' : ''}`}>
                 <table className="reg-table">
                     <thead>
                         <tr>
@@ -156,15 +167,19 @@ const RegulationList = () => {
                                     layout
                                 >
                                     <td>
-                                        <span className={`status-badge ${reg.status === 'NEW' ? 'nouveau' : 'lu'}`}>
+                                        <span className={`status-badge ${reg.status.toLowerCase()}`}>
                                             {reg.status === 'NEW' ? 'Nouveau' : reg.status === 'READ' ? 'Lu' : 'Archivé'}
                                         </span>
                                     </td>
                                     <td className="title-cell">
                                         <div className="doc-info">
                                             <FileText size={18} className="doc-icon" />
-                                            {/* On affiche le titre brut ou normalisé venant du backend */}
-                                            <span>{reg.title || reg.normalized_title}</span>
+                                            <div className="text-wrapper">
+                                                <h3 className="doc-type">Décret exécutif</h3>
+                                                <p className="doc-content">
+                                                    {(reg.title || reg.normalized_title || "").replace(/^Décret exécutif /i, '')}
+                                                </p>
+                                            </div>
                                         </div>
                                     </td>
                                     <td>
