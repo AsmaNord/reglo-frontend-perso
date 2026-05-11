@@ -173,7 +173,7 @@ const RegulationList = () => {
                                     </td>
                                     <td className="title-cell">
                                         <div className="doc-info">
-                                            <FileText size={18} className="doc-icon" />
+                                            <FileText className="doc-icon" />
                                             <div className="text-wrapper">
                                                 <h3 className="doc-type">Décret exécutif</h3>
                                                 <p className="doc-content">

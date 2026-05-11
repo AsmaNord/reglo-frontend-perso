@@ -149,6 +149,10 @@
 .doc-icon {
     color: #2da464;
     margin-top: 2px;
+    /* Empêche l'icône de s'écraser si le texte est long */
+    flex-shrink: 0; 
+    /* Force une largeur fixe pour que l'icône ne varie jamais */
+    width: 20px;
 }
 
 .doc-type {

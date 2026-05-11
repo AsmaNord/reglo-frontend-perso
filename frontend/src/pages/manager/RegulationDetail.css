@@ -244,3 +244,89 @@
     color: #ff9800; /* L'icône en orange vif */
     flex-shrink: 0;
 }
+
+.detail-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+}
+
+.header-info {
+    flex: 1; /* Prend l'espace disponible */
+}
+
+.header-quick-actions {
+    display: flex;
+    gap: 12px;
+}
+
+.header-quick-actions button {
+    background: white;
+    border: 1.5px solid #eef2f0;
+    padding: 8px;
+    border-radius: 8px;
+    color: #66706b;
+    cursor: pointer;
+    transition: 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.header-quick-actions button:hover {
+    color: #2da464;
+    border-color: #2da464;
+    background: #f0fdf4;
+}
+
+.analysis-section-container {
+    margin-bottom: 32px;
+}
+
+.analysis-title {
+    font-size: 11px;
+    font-weight: 800;
+    color: #94a39b;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+}
+
+
+.analysis-toolbar.unified {
+    margin-bottom: 0;
+}
+
+.assign-footer {
+    justify-content: flex-start; /* Aligne tout à gauche */
+}
+
+/* Style pour le lien de téléchargement PDF pour qu'il ressemble à un bouton */
+.pdf-download-btn {
+    text-decoration: none; 
+    background: white;
+    border: 1.5px solid #eef2f0;
+    padding: 8px 12px; 
+    border-radius: 8px;
+    color: #66706b;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px; 
+}
+
+.pdf-download-btn:hover {
+    color: #2da464;
+    border-color: #2da464;
+    background: #f0fdf4;
+    transform: translateY(-1px);
+}
+
+.header-quick-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}

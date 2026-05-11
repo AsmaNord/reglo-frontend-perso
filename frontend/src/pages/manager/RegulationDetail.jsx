@@ -1,9 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Search, AlertTriangle, UserPlus, Calendar, CheckCircle2, ShieldCheck } from 'lucide-react';
+// J'ai ajouté Share2, Printer, et FileDown
+import { ArrowLeft, Search, AlertTriangle, UserPlus, Calendar, CheckCircle2, ShieldCheck, Share2, Printer, FileDown } from 'lucide-react';
 import axiosInstance from '../../api/axiosConfig';
 import './RegulationDetail.css';
+
+import { PDFDownloadLink } from '@react-pdf/renderer';
+import RegulationsPDF from '../../components/RegulationsPDF';
 
 const RegulationDetail = () => {
     const { id } = useParams();
@@ -32,21 +36,18 @@ const RegulationDetail = () => {
         fetchDetail();
     }, [id]);
 
-    // Cette fonction reste en secours si legalText.sections est vide
     const buildSections = () => {
         if (!legalText) return [];
-        
-        // PRIORITÉ : Si le backend renvoie des sections DB, on les utilise
+
         if (legalText.sections && legalText.sections.length > 0) {
             return legalText.sections.map(s => ({
-                id: s.id, // Vrai ID de la base de données
+                id: s.id,
                 title: s.title,
                 content: s.content,
-                isDbSection: true // Flag pour savoir que c'est une vraie section
+                isDbSection: true
             }));
         }
 
-        // SECOURS : Découpage manuel si la base est vide (ancien comportement)
         const raw = legalText.content || legalText.raw_text || "";
         const chunks = raw
             .split(/\n(?=Art\.|Article|ARTICLE|Art )/g)
@@ -54,7 +55,7 @@ const RegulationDetail = () => {
             .filter(Boolean);
         const source = chunks.length ? chunks : [raw || legalText.title || ""];
         return source.map((content, index) => ({
-            id: `temp-${index + 1}`, // ID temporaire
+            id: `temp-${index + 1}`,
             title: content.match(/^(.*?)(?:\n|$)/)?.[1]?.slice(0, 90) || `Section ${index + 1}`,
             content,
             isDbSection: false
@@ -63,7 +64,6 @@ const RegulationDetail = () => {
 
     const sections = buildSections();
 
-    // Gestion des labels des domaines
     const matchedDomainLabels = (legalText?.matched_domains || []).map(domain =>
         typeof domain === 'string' ? domain : domain.label
     ).filter(Boolean);
@@ -104,8 +104,7 @@ const RegulationDetail = () => {
         try {
             setError('');
             setMessage('');
-            
-            // On prépare les données pour le backend
+
             const payload = {
                 assigned_to: assignment.assigned_to,
                 due_date: assignment.due_date,
@@ -113,13 +112,12 @@ const RegulationDetail = () => {
                 description: section.content,
             };
 
-            // Si c'est une vraie section de la DB, on envoie son ID
             if (section.isDbSection) {
                 payload.section = section.id;
             }
 
             await axiosInstance.post(`manager/legal-texts/${id}/assign/`, payload);
-            
+
             handleAssignmentChange(section.id, "done", true);
             setMessage("Tâche assignée avec succès.");
         } catch (error) {
@@ -158,44 +156,65 @@ const RegulationDetail = () => {
                     <h1>{legalText.title || legalText.normalized_title}</h1>
                     <p>
                         Journal Officiel n° {legalText.journal_number || "-"} / {legalText.journal_year || "-"} • Publié le {legalText.publication_date || legalText.text_date || "-"}
-                    </p>
-                    <p>
-                        {legalText.nature || "Nature non renseignée"} • {legalText.institution || "Institution non renseignée"} • {legalText.sector || matchedDomainLabels.join(", ") || "Secteur non renseigné"}
-                    </p>
-                    <p>
-                        Réf. {legalText.text_reference || "-"} • Pages {legalText.page_start || "-"}{legalText.page_end ? `-${legalText.page_end}` : ""}
+                        <br />
+                        {legalText.nature || "Nature non renseignée"} • {legalText.institution || "Institution non renseignée"} • Réf. {legalText.text_reference || "-"}
+                        <br />
+                        Pages {legalText.page_start || "-"}{legalText.page_end ? `-${legalText.page_end}` : ""}
                     </p>
                     <p><strong>Domaines associés :</strong> {matchedDomainLabels.join(", ") || "-"}</p>
+                </div>
+
+                {/* Actions Rapides */}
+                <div className="header-quick-actions">
+                    <button onClick={() => window.print()} title="Imprimer">
+                        <Printer size={18} />
+                    </button>
+                    <PDFDownloadLink
+                        document={<RegulationsPDF data={legalText} sections={sections} />}
+                        fileName={`Reglo_${legalText.id || 'document'}.pdf`}
+                        className="pdf-download-btn"
+                        title="Télécharger en PDF"
+                    >
+                        {({ loading }) => (
+                            <>
+                                <FileDown size={18} />
+                                <span>{loading ? "..." : "PDF"}</span>
+                            </>
+                        )}
+                    </PDFDownloadLink>
                 </div>
             </header>
 
             {message && <p className="success-message">{message}</p>}
             {error && <p className="error-message">{error}</p>}
 
-            <div className="analysis-toolbar">
-                <div className="search-box">
-                    <Search size={18} />
-                    <input
-                        type="text"
-                        placeholder="Rechercher un mot-clé dans les articles..."
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                    />
-                </div>
+            {/* --- AMÉLIORATION 2 : Barre d'analyse unifiée --- */}
+            <div className="analysis-section-container">
+                <h3 className="analysis-title">Analyser les sections</h3>
+                <div className="analysis-toolbar unified"> {/* Ajout de la classe unified */}
+                    <div className="search-box">
+                        <Search size={18} />
+                        <input
+                            type="text"
+                            placeholder="Rechercher un mot-clé dans les articles..."
+                            onChange={(e) => setSearchTerm(e.target.value)}
+                        />
+                    </div>
 
-                <button
-                    className={`filter-crit-btn ${filterCritique ? 'active' : ''}`}
-                    onClick={() => setFilterCritique(!filterCritique)}
-                >
-                    <AlertTriangle size={18} />
-                    {filterCritique ? "Alertes Critiques Uniquement" : "Toutes les sections"}
-                </button>
+                    <button
+                        className={`filter-crit-btn ${filterCritique ? 'active' : ''}`}
+                        onClick={() => setFilterCritique(!filterCritique)}
+                    >
+                        <AlertTriangle size={18} />
+                        {filterCritique ? "Alertes Critiques Uniquement" : "Toutes les sections"}
+                    </button>
+                </div>
             </div>
+            {/* ----------------------------------------------- */}
 
             <div className="sections-list">
                 <AnimatePresence>
                     {filteredSections.map((section) => {
-                        // LOGIQUE DE BLOCAGE : 
-                        // On vérifie si l'ID de la section est dans la liste 'assigned_section_ids' envoyée par le backend
                         const isAlreadyAssigned = legalText.assigned_section_ids?.includes(section.id) || (assignments[section.id] || {}).done;
 
                         return (
@@ -223,9 +242,10 @@ const RegulationDetail = () => {
                                                 Section déjà assignée à un analyste
                                             </div>
                                         ) : collaborators.filter(c => c.role === 'ANALYSTE').length > 0 ? (
+                                            // --- AMÉLIORATION 3 : Champs d'assignation épurés ---
                                             <>
                                                 <div className="assign-field">
-                                                    <label><UserPlus size={14} /> Responsable</label>
+                                                    <label>Responsable</label> {/* Icône retirée */}
                                                     <select
                                                         value={(assignments[section.id] || {}).assigned_to || ""}
                                                         onChange={(e) => handleAssignmentChange(section.id, "assigned_to", e.target.value)}
@@ -243,7 +263,7 @@ const RegulationDetail = () => {
                                                 </div>
 
                                                 <div className="assign-field">
-                                                    <label><Calendar size={14} /> Échéance</label>
+                                                    <label>Échéance</label> {/* Icône retirée */}
                                                     <input
                                                         type="date"
                                                         value={(assignments[section.id] || {}).due_date || ""}
@@ -255,6 +275,7 @@ const RegulationDetail = () => {
                                                     <CheckCircle2 size={18} /> Confirmer
                                                 </button>
                                             </>
+                                            // ----------------------------------------------------
                                         ) : (
                                             <div className="no-analyst-warning">
                                                 <AlertTriangle size={18} />
