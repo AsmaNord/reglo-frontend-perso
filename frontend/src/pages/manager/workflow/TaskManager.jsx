@@ -16,6 +16,7 @@ import axiosInstance from '../../../api/axiosConfig';
 import './TaskManager.css';
 
 const TaskManager = () => {
+    const [deleteConfirm, setDeleteConfirm] = useState(null); // Stockera l'ID de la tâche
     const queryParams = new URLSearchParams(window.location.search);
     const highlightId = queryParams.get('highlight');
     const highlightedRef = React.useRef(null);
@@ -80,14 +81,15 @@ const TaskManager = () => {
     }, [highlightId, tasks]); // Se déclenche quand l'ID change ou quand les tâches sont chargées
 
     // 4. Fonctions d'actions
-    const deleteTask = async (taskId) => {
-        if (window.confirm("Êtes-vous sûr de vouloir supprimer cette tâche ?")) {
-            try {
-                await axiosInstance.delete(`alerts/tasks/${taskId}/`);
-                fetchTasks();
-            } catch (error) {
-                setError("Impossible de supprimer la tâche.");
-            }
+    const confirmDelete = async () => {
+        if (!deleteConfirm) return;
+        try {
+            await axiosInstance.delete(`alerts/tasks/${deleteConfirm}/`);
+            fetchTasks();
+            setDeleteConfirm(null); // Fermer la modale
+        } catch (error) {
+            setError("Impossible de supprimer la tâche.");
+            setDeleteConfirm(null);
         }
     };
 
@@ -354,7 +356,11 @@ const TaskManager = () => {
                                                         </button>
                                                     )}
                                                     {userRole === 'MANAGER' && (
-                                                        <button onClick={() => deleteTask(task.id)} className="text-red" title="Supprimer">
+                                                        <button
+                                                            onClick={() => setDeleteConfirm(task.id)} 
+                                                            className="text-red"
+                                                            title="Supprimer"
+                                                        >
                                                             <Trash2 size={18} />
                                                         </button>
                                                     )}
@@ -368,6 +374,35 @@ const TaskManager = () => {
                     </table>
                 </div>
             </div>
+
+            {/* Modale de Confirmation de Suppression */}
+            <AnimatePresence>
+                {deleteConfirm && (
+                    <div className="modal-overlay">
+                        <motion.div
+                            className="modal-confirm-content" 
+                            initial={{ scale: 0.9, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            exit={{ scale: 0.9, opacity: 0 }}
+                        >
+                            <div className="confirm-icon-wrapper">
+                                <AlertCircle size={40} color="#ef4444" />
+                            </div>
+                            <h3>Supprimer la tâche ?</h3>
+                            <p>Cette action est irréversible. Voulez-vous vraiment continuer ?</p>
+
+                            <div className="confirm-actions">
+                                <button className="btn-secondary" onClick={() => setDeleteConfirm(null)}>
+                                    Annuler
+                                </button>
+                                <button className="btn-danger" onClick={confirmDelete}>
+                                    Supprimer
+                                </button>
+                            </div>
+                        </motion.div>
+                    </div>
+                )}
+            </AnimatePresence>
 
             {/* Modal de validation / rapport */}
             <AnimatePresence>
