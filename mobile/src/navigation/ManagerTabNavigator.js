@@ -10,6 +10,7 @@ import TeamScreen from '../screens/TeamScreen';
 import PerformanceScreen from '../screens/PerformanceScreen';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/client';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const Tab = createBottomTabNavigator();
 
@@ -28,14 +29,14 @@ function NotificationBell({ onNotifPress }) {
     try {
       const data = await api.get('/alerts/notifications/unread_count/');
       setUnread(data.count || data.unread_count || 0);
-    } catch {}
+    } catch { }
   };
 
   const openNotifs = async () => {
     try {
       const data = await api.get('/alerts/notifications/');
       setNotifications(Array.isArray(data) ? data : data?.results || []);
-    } catch {}
+    } catch { }
     setVisible(true);
   };
 
@@ -44,7 +45,7 @@ function NotificationBell({ onNotifPress }) {
       await api.post(`/alerts/notifications/${id}/mark_as_read/`);
       fetchUnread();
       setNotifications(prev => prev.map(n => n.id === id ? { ...n, is_read: true } : n));
-    } catch {}
+    } catch { }
   };
 
   return (
@@ -183,6 +184,7 @@ function ProfileButton() {
 export default function ManagerTabNavigator() {
   const { userRole } = useAuth();
   const isManager = userRole === 'MANAGER';
+  const insets = useSafeAreaInsets();
 
   return (
     <Tab.Navigator
@@ -196,7 +198,15 @@ export default function ManagerTabNavigator() {
         },
         tabBarActiveTintColor: '#2da464',
         tabBarInactiveTintColor: '#94a39b',
-        tabBarStyle: { height: 70, paddingBottom: 10, paddingTop: 10, backgroundColor: '#fff', borderTopColor: '#eef2f0' },
+        tabBarStyle: {
+          // On additionne 60 (hauteur de base) + l'espace du système en bas
+          height: 60 + insets.bottom,
+          // On utilise l'espace système pour le padding, ou 10 par défaut
+          paddingBottom: insets.bottom > 0 ? insets.bottom : 10,
+          paddingTop: 10,
+          backgroundColor: '#fff',
+          borderTopColor: '#eef2f0'
+        },
         headerStyle: { backgroundColor: '#fcfdfc', elevation: 0, shadowOpacity: 0 },
         headerTitleStyle: { fontWeight: '900', color: '#001a0d' },
         headerRight: () => (
