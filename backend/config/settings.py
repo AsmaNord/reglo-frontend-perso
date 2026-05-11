@@ -10,9 +10,11 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
-import os  # Add this
+import os
 from pathlib import Path
-from dotenv import load_dotenv  # Add this
+from dotenv import load_dotenv
+
+from datetime import timedelta
 
 # Load the .env file from the root directory
 load_dotenv()
@@ -30,7 +32,7 @@ SECRET_KEY = "django-insecure-dc&dk-@#s_hgs5xn^8&(32b(=82ql(@glpc(!frbzoc#qjsbxi
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '192.168.68.66']
+ALLOWED_HOSTS = ["127.0.0.1", "localhost", "192.168.68.66"]
 
 
 # Application definition
@@ -45,6 +47,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "rest_framework",
     "rest_framework_simplejwt",
+    "rest_framework_simplejwt.token_blacklist",
     "apps.core",
     "apps.regulatory",
     "apps.alerts.apps.AlertsConfig",
@@ -187,3 +190,11 @@ EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "true").lower() in {"1", "true", "yes
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@reglo.local")
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
 FREE_LICENSE_MAX_COMPANY_USERS = int(os.getenv("FREE_LICENSE_MAX_COMPANY_USERS", "3"))
+
+SIMPLE_JWT = {
+    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
+    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
+    "ROTATE_REFRESH_TOKENS": True,  # Très important pour la sécurité
+    "BLACKLIST_AFTER_ROTATION": True,  # Invalide l'ancien token dès qu'on en génère un nouveau
+    "AUTH_HEADER_TYPES": ("Bearer",),
+}

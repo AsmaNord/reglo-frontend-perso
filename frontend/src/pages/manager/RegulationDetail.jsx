@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 // J'ai ajouté Share2, Printer, et FileDown
-import { ArrowLeft, Search, AlertTriangle, UserPlus, Calendar, CheckCircle2, ShieldCheck, Share2, Printer, FileDown } from 'lucide-react';
+import { ArrowLeft, Search, AlertTriangle, UserPlus, Calendar, CheckCircle2, ShieldCheck, Share2, Printer, FileDown, X } from 'lucide-react';
 import axiosInstance from '../../api/axiosConfig';
 import './RegulationDetail.css';
 
@@ -20,6 +20,17 @@ const RegulationDetail = () => {
     const [loading, setLoading] = useState(true);
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
+
+    // Timer pour effacer le toast message automatiquement
+    useEffect(() => {
+        if (message || error) {
+            const timer = setTimeout(() => {
+                setMessage('');
+                setError('');
+            }, 3000);
+            return () => clearTimeout(timer);
+        }
+    }, [message, error]);
 
     useEffect(() => {
         const fetchDetail = async () => {
@@ -140,6 +151,34 @@ const RegulationDetail = () => {
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
         >
+            {/* --- TOAST NOTIFICATIONS --- */}
+            <AnimatePresence>
+                {message && (
+                    <motion.div 
+                        className="toast-message success"
+                        initial={{ opacity: 0, y: 50, x: '-50%' }}
+                        animate={{ opacity: 1, y: 0, x: '-50%' }}
+                        exit={{ opacity: 0, scale: 0.95, x: '-50%' }}
+                    >
+                        <CheckCircle2 size={18} />
+                        <span>{message}</span>
+                        <button onClick={() => setMessage('')}><X size={14} /></button>
+                    </motion.div>
+                )}
+                {error && (
+                    <motion.div 
+                        className="toast-message error"
+                        initial={{ opacity: 0, y: 50, x: '-50%' }}
+                        animate={{ opacity: 1, y: 0, x: '-50%' }}
+                        exit={{ opacity: 0, scale: 0.95, x: '-50%' }}
+                    >
+                        <AlertTriangle size={18} />
+                        <span>{error}</span>
+                        <button onClick={() => setError('')}><X size={14} /></button>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
             <div className="detail-nav">
                 <button className="back-btn" onClick={() => window.history.back()}>
                     <ArrowLeft size={18} /> Retour au flux
@@ -185,13 +224,10 @@ const RegulationDetail = () => {
                 </div>
             </header>
 
-            {message && <p className="success-message">{message}</p>}
-            {error && <p className="error-message">{error}</p>}
-
             {/* --- AMÉLIORATION 2 : Barre d'analyse unifiée --- */}
             <div className="analysis-section-container">
                 <h3 className="analysis-title">Analyser les sections</h3>
-                <div className="analysis-toolbar unified"> {/* Ajout de la classe unified */}
+                <div className="analysis-toolbar unified">
                     <div className="search-box">
                         <Search size={18} />
                         <input
@@ -201,13 +237,21 @@ const RegulationDetail = () => {
                         />
                     </div>
 
-                    <button
-                        className={`filter-crit-btn ${filterCritique ? 'active' : ''}`}
-                        onClick={() => setFilterCritique(!filterCritique)}
-                    >
-                        <AlertTriangle size={18} />
-                        {filterCritique ? "Alertes Critiques Uniquement" : "Toutes les sections"}
-                    </button>
+                    {/* Segmented Control pour le filtrage */}
+                    <div className="segmented-control">
+                        <button 
+                            className={`segment-btn ${!filterCritique ? 'active all' : ''}`}
+                            onClick={() => setFilterCritique(false)}
+                        >
+                            Toutes
+                        </button>
+                        <button 
+                            className={`segment-btn ${filterCritique ? 'active critical' : ''}`}
+                            onClick={() => setFilterCritique(true)}
+                        >
+                            <AlertTriangle size={14} /> Critiques
+                        </button>
+                    </div>
                 </div>
             </div>
             {/* ----------------------------------------------- */}
@@ -245,7 +289,7 @@ const RegulationDetail = () => {
                                             // --- AMÉLIORATION 3 : Champs d'assignation épurés ---
                                             <>
                                                 <div className="assign-field">
-                                                    <label>Responsable</label> {/* Icône retirée */}
+                                                    <label>Responsable</label>
                                                     <select
                                                         value={(assignments[section.id] || {}).assigned_to || ""}
                                                         onChange={(e) => handleAssignmentChange(section.id, "assigned_to", e.target.value)}
@@ -263,7 +307,7 @@ const RegulationDetail = () => {
                                                 </div>
 
                                                 <div className="assign-field">
-                                                    <label>Échéance</label> {/* Icône retirée */}
+                                                    <label>Échéance</label>
                                                     <input
                                                         type="date"
                                                         value={(assignments[section.id] || {}).due_date || ""}
@@ -275,7 +319,6 @@ const RegulationDetail = () => {
                                                     <CheckCircle2 size={18} /> Confirmer
                                                 </button>
                                             </>
-                                            // ----------------------------------------------------
                                         ) : (
                                             <div className="no-analyst-warning">
                                                 <AlertTriangle size={18} />
