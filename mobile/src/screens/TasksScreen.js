@@ -82,6 +82,11 @@ export default function TasksScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
+      {/* Nouveau Header Interne avec Titre de page */}
+      <View style={styles.header}>
+        <Text style={styles.pageTitle}>Mes Missions</Text>
+      </View>
+
       <View style={styles.filterRow}>
         {STATUS_OPTIONS.map((f) => (
           <TouchableOpacity
@@ -117,7 +122,11 @@ export default function TasksScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fcfdfc' },
-  filterRow: { flexDirection: 'row', flexWrap: 'wrap', padding: 20, paddingBottom: 5, gap: 8 },
+  // Nouveaux styles pour le titre interne
+  header: { paddingHorizontal: 20, marginTop: 20 },
+  pageTitle: { fontSize: 28, fontWeight: '900', color: '#001a0d', letterSpacing: -1 },
+  
+  filterRow: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 20, paddingTop: 20, paddingBottom: 5, gap: 8 },
   filterChip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 20, backgroundColor: '#f8faf9', borderWidth: 1, borderColor: '#eef2f0' },
   filterChipActive: { backgroundColor: '#001a0d', borderColor: '#001a0d' },
   filterText: { fontSize: 12, fontWeight: '600', color: '#66706b' },

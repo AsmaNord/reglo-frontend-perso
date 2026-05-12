@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, Modal, FlatList, StyleSheet, Alert, TextInput } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { LayoutDashboard, FileText, CheckSquare, Users, LineChart, Bell, User, LogOut, X, Settings } from 'lucide-react-native';
+// Ajout de Search dans les imports Lucide
+import { LayoutDashboard, FileText, CheckSquare, Users, LineChart, Bell, User, LogOut, X, Settings, Search } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import HomeScreen from '../screens/HomeScreen';
 import RegulationsScreen from '../screens/RegulationsScreen';
@@ -199,29 +200,57 @@ export default function ManagerTabNavigator() {
         tabBarActiveTintColor: '#2da464',
         tabBarInactiveTintColor: '#94a39b',
         tabBarStyle: {
-          // On additionne 60 (hauteur de base) + l'espace du système en bas
           height: 60 + insets.bottom,
-          // On utilise l'espace système pour le padding, ou 10 par défaut
           paddingBottom: insets.bottom > 0 ? insets.bottom : 10,
           paddingTop: 10,
           backgroundColor: '#fff',
           borderTopColor: '#eef2f0'
         },
-        headerStyle: { backgroundColor: '#fcfdfc', elevation: 0, shadowOpacity: 0 },
-        headerTitleStyle: { fontWeight: '900', color: '#001a0d' },
-        headerRight: () => (
-          <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 15 }}>
-            <NotificationBell />
+        headerStyle: {
+          backgroundColor: '#fff',
+          elevation: 0,
+          shadowOpacity: 0,
+          height: 80 + insets.top, // Ajusté pour le safe area
+        },
+        // Mimique LinkedIn : La barre remplace totalement le titre
+        headerTitle: () => (
+          <TouchableOpacity
+            activeOpacity={0.8}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: '#f3f4f6',
+              borderRadius: 8, // Un peu plus "carré" pour le style pro RegTech
+              paddingHorizontal: 12,
+              height: 40,
+              width: '100%',
+            }}
+          >
+            <Search size={18} color="#94a39b" />
+            <Text style={{ color: '#94a39b', marginLeft: 10, fontSize: 14 }}>
+              Rechercher un décret...
+            </Text>
+          </TouchableOpacity>
+        ),
+        headerTitleAlign: 'center',
+        headerLeft: () => (
+          <View style={{ marginLeft: 15 }}>
             <ProfileButton />
+          </View>
+        ),
+        headerRight: () => (
+          <View style={{ marginRight: 15 }}>
+            <NotificationBell />
           </View>
         ),
       })}
     >
-      <Tab.Screen name="Dashboard" component={HomeScreen} options={{ headerTitle: 'Tableau de Bord' }} />
-      <Tab.Screen name="Veille" component={RegulationsScreen} options={{ headerTitle: 'Veille Réglementaire' }} />
-      <Tab.Screen name="Tâches" component={TasksScreen} options={{ headerTitle: 'Gestion des Tâches' }} />
-      {isManager && <Tab.Screen name="Équipe" component={TeamScreen} options={{ headerTitle: 'Mon Équipe' }} />}
-      {isManager && <Tab.Screen name="Stats" component={PerformanceScreen} options={{ headerTitle: 'Performances' }} />}
+      {/* Suppression des headerTitle individuels pour garder la barre de recherche partout */}
+      <Tab.Screen name="Dashboard" component={HomeScreen} />
+      <Tab.Screen name="Veille" component={RegulationsScreen} />
+      <Tab.Screen name="Tâches" component={TasksScreen} />
+      {isManager && <Tab.Screen name="Équipe" component={TeamScreen} />}
+      {isManager && <Tab.Screen name="Stats" component={PerformanceScreen} />}
     </Tab.Navigator>
   );
 }

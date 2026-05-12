@@ -83,6 +83,11 @@ export default function RegulationsScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
+      {/* Nouveau Header Interne avec Titre de page */}
+      <View style={styles.header}>
+        <Text style={styles.pageTitle}>Veille Réglementaire</Text>
+      </View>
+
       <View style={styles.searchContainer}>
         <Search size={18} color="#94a39b" />
         <TextInput
@@ -129,6 +134,10 @@ export default function RegulationsScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fcfdfc' },
+  // Nouveaux styles pour le titre interne
+  header: { paddingHorizontal: 20, marginTop: 20 },
+  pageTitle: { fontSize: 28, fontWeight: '900', color: '#001a0d', letterSpacing: -1 },
+  
   searchContainer: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff',
     margin: 20, marginBottom: 10, paddingHorizontal: 15,

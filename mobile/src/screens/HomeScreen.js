@@ -55,9 +55,11 @@ export default function HomeScreen({ navigation }) {
       contentContainerStyle={styles.content}
       refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={['#2da464']} />}
     >
+      {/* Nouveau Header Interne */}
       <View style={styles.header}>
+        <Text style={styles.pageTitle}>Tableau de Bord</Text>
         <Text style={styles.greeting}>Bonjour, {user?.first_name || 'Utilisateur'}</Text>
-        <Text style={styles.subtitle}>Tableau de bord</Text>
+        <Text style={styles.subtitle}>Résumé de votre activité réglementaire</Text>
       </View>
 
       <View style={styles.grid}>
@@ -92,9 +94,11 @@ export default function HomeScreen({ navigation }) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fcfdfc' },
   content: { padding: 20, paddingBottom: 40 },
-  header: { marginBottom: 25 },
-  greeting: { fontSize: 22, fontWeight: '900', color: '#001a0d', letterSpacing: -0.5 },
-  subtitle: { fontSize: 14, color: '#66706b', marginTop: 4 },
+  header: { marginBottom: 25, marginTop: 10 },
+  // Style pour le nouveau titre de page
+  pageTitle: { fontSize: 28, fontWeight: '900', color: '#001a0d', letterSpacing: -1, marginBottom: 15 },
+  greeting: { fontSize: 18, fontWeight: '700', color: '#2da464', marginBottom: 2 },
+  subtitle: { fontSize: 14, color: '#66706b' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 25 },
   card: { width: '47%', borderRadius: 20, padding: 20, gap: 8 },
   cardValue: { fontSize: 28, fontWeight: '900', letterSpacing: -1 },
@@ -104,6 +108,4 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: 16, fontWeight: '700', color: '#001a0d' },
   activityItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#f8faf9' },
   activityText: { flex: 1, fontSize: 14, color: '#66706b' },
-  logoutBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, padding: 15, borderRadius: 14, borderWidth: 1, borderColor: '#fde8e8', marginTop: 10 },
-  logoutText: { color: '#e53935', fontWeight: '700', fontSize: 15 },
 });
