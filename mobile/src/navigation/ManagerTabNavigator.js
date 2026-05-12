@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, Modal, FlatList, StyleSheet, Alert, TextInput } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-// Ajout de Search dans les imports Lucide
+
 import { LayoutDashboard, FileText, CheckSquare, Users, LineChart, Bell, User, LogOut, X, Settings, Search } from 'lucide-react-native';
 import { useNavigation } from '@react-navigation/native';
 import HomeScreen from '../screens/HomeScreen';
@@ -12,6 +12,8 @@ import PerformanceScreen from '../screens/PerformanceScreen';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/client';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { searchService } from '../api/searchService';
 
 const Tab = createBottomTabNavigator();
 
@@ -182,12 +184,79 @@ function ProfileButton() {
   );
 }
 
+function GlobalSearch({ visible, onClose }) {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const navigation = useNavigation();
+
+  useEffect(() => {
+    const delayDebounceFn = setTimeout(async () => {
+      if (query.length >= 2) {
+        setLoading(true);
+        const data = await searchService.globalSearch(query);
+        setResults(data);
+        setLoading(false);
+      } else {
+        setResults([]);
+      }
+    }, 300); // Le fameux délai "debounce" pour ne pas saturer ton API Django
+
+    return () => clearTimeout(delayDebounceFn);
+  }, [query]);
+
+  return (
+    <Modal visible={visible} animationType="fade" transparent>
+      <View style={{ flex: 1, backgroundColor: '#fff', paddingTop: 50 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', padding: 15, borderBottomWidth: 1, borderBottomColor: '#eef2f0' }}>
+          <TouchableOpacity onPress={onClose} style={{ marginRight: 15 }}>
+            <X size={24} color="#001a0d" />
+          </TouchableOpacity>
+          <TextInput
+            autoFocus
+            placeholder="Rechercher (lois, décrets...)"
+            style={{ flex: 1, fontSize: 16, color: '#001a0d' }}
+            value={query}
+            onChangeText={setQuery}
+          />
+        </View>
+
+        {loading ? (
+          <Text style={{ textAlign: 'center', marginTop: 20, color: '#94a39b' }}>Recherche en cours...</Text>
+        ) : (
+          <FlatList
+            data={results}
+            keyExtractor={(item) => item.match_id?.toString()}
+            renderItem={({ item }) => (
+              <TouchableOpacity 
+                style={{ padding: 15, borderBottomWidth: 1, borderBottomColor: '#f8faf9' }}
+                onPress={() => {
+                  onClose();
+                  // Ici on naviguera vers le détail, mais testons d'abord l'affichage
+                  console.log("Navigation vers :", item.title);
+                }}
+              >
+                <Text style={{ fontWeight: 'bold', color: '#001a0d' }}>{item.title}</Text>
+                <Text style={{ fontSize: 12, color: '#94a39b' }}>{item.nature} • {item.text_reference}</Text>
+              </TouchableOpacity>
+            )}
+          />
+        )}
+      </View>
+    </Modal>
+  );
+}
+
 export default function ManagerTabNavigator() {
   const { userRole } = useAuth();
   const isManager = userRole === 'MANAGER';
   const insets = useSafeAreaInsets();
+  
+  // CORRECTION : L'état doit être ICI, à l'intérieur du composant
+  const [isSearchVisible, setIsSearchVisible] = useState(false);
 
   return (
+    <>
     <Tab.Navigator
       screenOptions={({ route }) => ({
         tabBarIcon: ({ color, size }) => {
@@ -212,18 +281,19 @@ export default function ManagerTabNavigator() {
           shadowOpacity: 0,
           height: 80 + insets.top, // Ajusté pour le safe area
         },
-        // Mimique LinkedIn : La barre remplace totalement le titre
+        
         headerTitle: () => (
           <TouchableOpacity
             activeOpacity={0.8}
+            onPress={() => setIsSearchVisible(true)}
             style={{
               flexDirection: 'row',
               alignItems: 'center',
               backgroundColor: '#f3f4f6',
-              borderRadius: 8, // Un peu plus "carré" pour le style pro RegTech
+              borderRadius: 8, 
               paddingHorizontal: 12,
               height: 40,
-              width: '100%',
+              width: '110%',
             }}
           >
             <Search size={18} color="#94a39b" />
@@ -252,5 +322,10 @@ export default function ManagerTabNavigator() {
       {isManager && <Tab.Screen name="Équipe" component={TeamScreen} />}
       {isManager && <Tab.Screen name="Stats" component={PerformanceScreen} />}
     </Tab.Navigator>
+    <GlobalSearch 
+      visible={isSearchVisible} 
+      onClose={() => setIsSearchVisible(false)} 
+    />
+    </>
   );
 }
