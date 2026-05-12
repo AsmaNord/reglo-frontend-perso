@@ -85,10 +85,6 @@ export default function HomeScreen({ navigation }) {
         </View>
       )}
 
-      <TouchableOpacity style={styles.logoutBtn} onPress={signOut}>
-        <LogOut size={18} color="#e53935" />
-        <Text style={styles.logoutText}>Se déconnecter</Text>
-      </TouchableOpacity>
     </ScrollView>
   );
 }
