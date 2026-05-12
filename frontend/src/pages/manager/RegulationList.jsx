@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FileText, Eye, Archive, Filter, Calendar, Tag } from 'lucide-react';
@@ -15,6 +15,12 @@ const RegulationList = () => {
     const [searchParams, setSearchParams] = useSearchParams();
     const [searchTerm, setSearchTerm] = useState(searchParams.get('q') || '');
     const [error, setError] = useState('');
+    const highlightedIds = useMemo(() => new Set(
+        (searchParams.get('highlight') || '')
+            .split(',')
+            .map((value) => Number(value))
+            .filter(Boolean)
+    ), [searchParams]);
     
     const navigate = useNavigate();
     const statusFilters = [
@@ -150,6 +156,7 @@ const RegulationList = () => {
                             {regulations.map((reg) => (
                                 <motion.tr
                                     key={reg.id}
+                                    className={highlightedIds.has(reg.legal_text_id) || highlightedIds.has(reg.match_id) ? 'reg-row-highlight' : ''}
                                     initial={{ opacity: 0, y: 10 }}
                                     animate={{ opacity: 1, y: 0 }}
                                     exit={{ opacity: 0, scale: 0.95 }}

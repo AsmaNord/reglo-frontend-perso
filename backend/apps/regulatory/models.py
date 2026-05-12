@@ -46,6 +46,119 @@ class DocumentVersion(models.Model):
         return f"Version of {self.document.id} - {self.created_at}"
 
 
+class JoradpIssueLatest(models.Model):
+    year = models.IntegerField()
+    language = models.CharField(max_length=10, default="all")
+    latest_issue_number = models.IntegerField(null=True, blank=True)
+    is_complete_year = models.BooleanField(default=False)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [("year", "language")]
+        indexes = [
+            models.Index(fields=["year", "language"]),
+            models.Index(fields=["is_complete_year"]),
+        ]
+
+    def __str__(self):
+        latest = self.latest_issue_number if self.latest_issue_number is not None else "?"
+        return f"JORADP {self.year}: {latest}"
+
+
+class ScraperRun(models.Model):
+    STATUS_CHOICES = [
+        ("success", "Success"),
+        ("failed", "Failed"),
+        ("partial", "Partial"),
+        ("unknown", "Unknown"),
+    ]
+    RESULT_CHOICES = [
+        ("downloaded", "Downloaded"),
+        ("already_exists", "Already exists"),
+        ("missing", "Missing"),
+        ("unknown", "Unknown"),
+        ("failed", "Failed"),
+        ("ssl_error", "SSL error"),
+        ("timeout", "Timeout"),
+        ("network_error", "Network error"),
+        ("server_error", "Server error"),
+    ]
+
+    year = models.IntegerField()
+    language = models.CharField(max_length=10)
+    issue_number = models.IntegerField(null=True, blank=True)
+    ocr_mode = models.CharField(max_length=20, default="auto")
+    mode = models.CharField(max_length=20, default="manual")
+    started_at = models.DateTimeField(auto_now_add=True)
+    finished_at = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="unknown")
+    result = models.CharField(max_length=20, choices=RESULT_CHOICES, default="unknown")
+    document = models.ForeignKey(
+        Document,
+        on_delete=models.SET_NULL,
+        related_name="scraper_runs",
+        null=True,
+        blank=True,
+    )
+    document_version = models.ForeignKey(
+        DocumentVersion,
+        on_delete=models.SET_NULL,
+        related_name="scraper_runs",
+        null=True,
+        blank=True,
+    )
+    parsed_record_count = models.IntegerField(null=True, blank=True)
+    discovered_latest_issue_number = models.IntegerField(null=True, blank=True)
+    error_message = models.TextField(blank=True)
+    metadata = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ["-started_at"]
+        indexes = [
+            models.Index(fields=["year", "language", "issue_number"]),
+            models.Index(fields=["status"]),
+            models.Index(fields=["started_at"]),
+        ]
+
+    @property
+    def issue_code(self) -> str:
+        prefix = "F" if self.language == "fr" else "A"
+        if self.issue_number is None:
+            return f"{prefix}{self.year}latest"
+        return f"{prefix}{self.year}{self.issue_number:03d}"
+
+    @property
+    def display_state(self) -> str:
+        if self.result == "downloaded" and self.status == "success":
+            return "imported"
+        if self.result == "downloaded" and (
+            self.status == "partial" or self.error_message
+        ):
+            if "parse" in (self.error_message or "").lower():
+                return "downloaded but parse_error"
+            return "downloaded but warning"
+        if self.result == "already_exists":
+            return self.result.replace("_", " ")
+        if self.result in {"missing", "unknown", "ssl_error"}:
+            return self.result
+        if self.result in {"timeout", "network_error", "server_error"}:
+            return self.result
+        if self.status == "partial":
+            return "parse_error"
+        return self.status or "unknown"
+
+    @property
+    def display_title(self) -> str:
+        if self.display_state == "imported":
+            count = self.parsed_record_count or 0
+            return f"{self.issue_code} — imported — {count} records"
+        return f"{self.issue_code} — {self.display_state}"
+
+    def __str__(self):
+        return self.display_title
+
+
 class Section(models.Model):
     version = models.ForeignKey(
         DocumentVersion, on_delete=models.CASCADE, related_name="sections"

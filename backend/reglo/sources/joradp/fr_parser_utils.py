@@ -48,9 +48,11 @@ def join_wrapped_lines(lines: list[str]) -> str:
         else:
             parts.append(line)
     joined = " ".join(parts)
+    joined = re.sub(r"\.{4,}", "", joined)
     joined = re.sub(r"\s+([,.;:])", r"\1", joined)
     joined = re.sub(r"\(\s+", "(", joined)
     joined = re.sub(r"\s+\)", ")", joined)
+    joined = re.sub(r"\s{2,}", " ", joined)
     return joined.strip()
 
 

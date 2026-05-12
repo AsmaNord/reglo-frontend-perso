@@ -97,6 +97,11 @@
     font-size: 14px;
 }
 
+.reg-row-highlight td {
+    background: #fff8c5;
+    transition: background 0.3s ease;
+}
+
 .title-cell {
     max-width: 400px;
 }

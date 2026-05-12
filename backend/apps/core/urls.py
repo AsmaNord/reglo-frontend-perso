@@ -1,5 +1,11 @@
 from django.urls import path
 from .views import (
+    AdminCompanyDetailView,
+    AdminCompanyListCreateView,
+    AdminDashboardView,
+    AdminProfileView,
+    AdminUserDetailView,
+    AdminUserListView,
     CompanyDomainListView,
     CompanyVerificationReviewView,
     CurrentUserView,
@@ -47,6 +53,24 @@ urlpatterns = [
         "company-domains/", CompanyDomainListView.as_view(), name="company-domain-list"
     ),
     # --- ADMINISTRATION (BACK-OFFICE) ---
+    path("admin/profile/", AdminProfileView.as_view(), name="admin-profile"),
+    path("admin/dashboard/", AdminDashboardView.as_view(), name="admin-dashboard"),
+    path("admin/users/", AdminUserListView.as_view(), name="admin-user-list"),
+    path(
+        "admin/users/<int:user_id>/",
+        AdminUserDetailView.as_view(),
+        name="admin-user-detail",
+    ),
+    path(
+        "admin/companies/",
+        AdminCompanyListCreateView.as_view(),
+        name="admin-company-list",
+    ),
+    path(
+        "admin/companies/<int:company_id>/",
+        AdminCompanyDetailView.as_view(),
+        name="admin-company-detail",
+    ),
     path("pending-users/", PendingUsersListView.as_view(), name="pending-users"),
     path("approve-user/<int:user_id>/", ApproveUserView.as_view(), name="approve-user"),
     path(

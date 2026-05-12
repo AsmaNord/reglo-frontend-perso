@@ -186,3 +186,37 @@ class CompanyDomain(models.Model):
 
     def __str__(self):
         return self.label
+
+
+class AdminActivityLog(models.Model):
+    ACTIVITY_TYPES = [
+        ("USER_VALIDATED", "Utilisateur valide"),
+        ("COMPANY_ADDED", "Entreprise ajoutee"),
+        ("SCRAPER_LAUNCHED", "Scraper lance"),
+        ("IMPORT_COMPLETED", "Import termine"),
+        ("IMPORT_FAILED", "Import echoue"),
+        ("COMPANY_MODIFIED", "Entreprise modifiee"),
+        ("USER_MODIFIED", "Utilisateur modifie"),
+    ]
+
+    actor = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="admin_activity_logs",
+    )
+    activity_type = models.CharField(max_length=40, choices=ACTIVITY_TYPES)
+    title = models.CharField(max_length=255)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["activity_type"], name="core_admin_activity_type_idx"),
+            models.Index(fields=["created_at"], name="core_admin_created_idx"),
+        ]
+
+    def __str__(self):
+        return self.title

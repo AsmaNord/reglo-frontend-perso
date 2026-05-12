@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
+import axiosInstance from '../api/axiosConfig';
 
 const AdminValidation = () => {
     const [pendingUsers, setPendingUsers] = useState([]);
@@ -8,41 +8,20 @@ const AdminValidation = () => {
     const navigate = useNavigate(); // Initialise le hook de navigation
 
     useEffect(() => {
-        // 1. On vérifie le rôle immédiatement
         const userRole = localStorage.getItem('user_role');
-
         if (userRole !== 'ADMIN') {
-            // Si ce n'est pas un admin, on le dégage gentiment
             navigate('/');
-            return; // On arrête l'exécution ici
+            return;
         }
-
-        // 2. Si c'est bien un admin, on charge les données
-        fetchUsers();
+        axiosInstance.get('core/pending-users/')
+            .then((response) => setPendingUsers(response.data))
+            .catch((err) => console.error("Erreur:", err))
+            .finally(() => setLoading(false));
     }, [navigate]);
-
-    const fetchUsers = async () => {
-        try {
-            const token = localStorage.getItem('token'); // Vérifie si c'est 'access' ou 'token' dans ton localStorage
-            const response = await axios.get('http://127.0.0.1:8000/api/core/pending-users/', {
-                headers: { Authorization: `Bearer ${token}` }
-            });
-            setPendingUsers(response.data);
-            setLoading(false);
-        } catch (err) {
-            console.error("Erreur:", err);
-            setLoading(false);
-        }
-    };
 
     const handleApprove = async (userId) => {
         try {
-            const token = localStorage.getItem('token');
-
-            // On appelle l'API de validation (ou qu'il y a dans ton backend)
-            await axios.post(`http://127.0.0.1:8000/api/core/approve-user/${userId}/`, {}, {
-                headers: { Authorization: `Bearer ${token}` }
-            });
+            await axiosInstance.post(`core/approve-user/${userId}/`, {});
 
             // On retire l'utilisateur de la liste visuelle sans recharger la page
             setPendingUsers(pendingUsers.filter(user => user.id !== userId));
@@ -58,7 +37,7 @@ const AdminValidation = () => {
 
     return (
         <div>
-            <h2 style={{ color: '#2c3e50', marginBottom: '10px' }}>Validations en attente</h2>
+            <h2 style={{ color: '#243447', marginBottom: '10px' }}>Validations en attente</h2>
             <p style={{ color: '#7f8c8d', marginBottom: '30px' }}>Approuvez les nouveaux comptes pour leur donner accès à Reglo.</p>
 
             <div style={containerStyle}>
@@ -68,21 +47,21 @@ const AdminValidation = () => {
                             <th style={thStyle}>UTILISATEUR</th>
                             <th style={thStyle}>EMAIL</th>
                             <th style={thStyle}>ENTREPRISE</th>
-                            <th style={thStyle} style={{ textAlign: 'right', paddingRight: '30px' }}>ACTION</th>
+                            <th style={{ ...thStyle, textAlign: 'right', paddingRight: '30px' }}>ACTION</th>
                         </tr>
                     </thead>
                     <tbody>
                         {pendingUsers.length === 0 ? (
                             <tr>
                                 <td colSpan="4" style={{ padding: '40px', textAlign: 'center', color: '#bdc3c7' }}>
-                                    ✨ Tous les comptes sont à jour. Aucune demande en attente.
+                                    Tous les comptes sont à jour. Aucune demande en attente.
                                 </td>
                             </tr>
                         ) : (
                             pendingUsers.map(user => (
                                 <tr key={user.id} style={rowStyle}>
                                     <td style={tdStyle}>
-                                        <div style={{ fontWeight: '600', color: '#2c3e50' }}>{user.first_name} {user.last_name}</div>
+                                        <div style={{ fontWeight: '600', color: '#243447' }}>{user.first_name} {user.last_name}</div>
                                     </td>
                                     <td style={{ ...tdStyle, color: '#7f8c8d' }}>{user.email}</td>
                                     <td style={tdStyle}>

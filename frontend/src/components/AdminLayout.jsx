@@ -1,80 +1,204 @@
-import React from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import {
+    Building2,
+    CheckSquare,
+    Gauge,
+    LogOut,
+    Newspaper,
+    User,
+    Users,
+    X,
+} from 'lucide-react';
+import axiosInstance from '../api/axiosConfig';
+import regloLogo from '../assets/regloLogo.png';
 
 const AdminLayout = ({ children }) => {
     const navigate = useNavigate();
-    const userRole = localStorage.getItem('user_role');
+    const location = useLocation();
+    const menuRef = useRef(null);
+    const [profile, setProfile] = useState(null);
+    const [isMenuOpen, setIsMenuOpen] = useState(false);
+    const [isProfileOpen, setIsProfileOpen] = useState(false);
+
+    useEffect(() => {
+        axiosInstance.get('core/admin/profile/')
+            .then((response) => setProfile(response.data))
+            .catch(() => setProfile(null));
+    }, []);
+
+    useEffect(() => {
+        const closeMenu = (event) => {
+            if (menuRef.current && !menuRef.current.contains(event.target)) {
+                setIsMenuOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', closeMenu);
+        return () => document.removeEventListener('mousedown', closeMenu);
+    }, []);
 
     const handleLogout = () => {
         localStorage.clear();
         navigate('/login');
     };
 
+    const openProfile = () => {
+        setIsMenuOpen(false);
+        setIsProfileOpen(true);
+    };
+
+    const initials = (profile?.first_name?.[0] || profile?.email?.[0] || 'A').toUpperCase();
+
     return (
-        <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: '#f8f9fa' }}>
-            {/* Sidebar */}
-            <div style={{ width: '260px', backgroundColor: '#2c3e50', color: 'white', display: 'flex', flexDirection: 'column' }}>
-                <div style={{ padding: '30px 20px', fontSize: '24px', fontWeight: 'bold', borderBottom: '1px solid #34495e' }}>
-                    Reglo <span style={{ color: '#3498db', fontSize: '14px' }}>Admin</span>
+        <div style={shellStyle}>
+            <style>
+                {`
+                    .admin-nav-item:hover { background: #34495e; color: #ffffff; }
+                    .admin-dropdown-item:hover { background: #eef5fc; color: #246fb2; }
+                    .admin-dropdown-logout:hover { background: #fff1f0; color: #e74c3c; }
+                    .admin-sidebar-logout:hover { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.28); }
+                `}
+            </style>
+
+            <aside style={sidebarStyle}>
+                <div style={brandStyle}>
+                    <div style={brandCardStyle}>
+                        <span style={brandLogoFrameStyle}>
+                            <img src={regloLogo} alt="REGLO" style={brandLogoStyle} />
+                        </span>
+                        <span style={brandNameStyle}>REGLO</span>
+                    </div>
+                    <span style={brandAccentStyle}>Administration</span>
                 </div>
-                
-                <nav style={{ flex: 1, padding: '20px 0' }}>
-                    <SidebarItem to="/admin/dashboard" label="Tableau de bord" icon="📊" />
-                    <SidebarItem to="/admin/validation" label="Validations" icon="✔️" />
-                    <SidebarItem to="/admin/scraper" label="Veille & Scraping" icon="🕵️" />
-                    <SidebarItem to="/admin/companies" label="Entreprises" icon="🏢" />
-                    <SidebarItem to="/admin/users" label="Utilisateurs" icon="👥" />
+
+                <nav style={navStyle}>
+                    <SidebarItem to="/admin/dashboard" label="Tableau de bord" icon={Gauge} active={location.pathname === '/admin/dashboard'} />
+                    <SidebarItem to="/admin/validation" label="Validations" icon={CheckSquare} active={location.pathname === '/admin/validation'} />
+                    <SidebarItem to="/admin/scraper" label="Veille & Scraping" icon={Newspaper} active={location.pathname === '/admin/scraper'} />
+                    <SidebarItem to="/admin/companies" label="Entreprises" icon={Building2} active={location.pathname === '/admin/companies'} />
+                    <SidebarItem to="/admin/users" label="Utilisateurs" icon={Users} active={location.pathname === '/admin/users'} />
                 </nav>
 
-                <div style={{ padding: '20px', borderTop: '1px solid #34495e' }}>
-                    <button onClick={handleLogout} style={logoutStyle}>Déconnexion</button>
+                <div style={sidebarFooterStyle}>
+                    <button type="button" className="admin-sidebar-logout" style={sidebarLogoutStyle} onClick={handleLogout}>
+                        <LogOut size={17} />
+                        Déconnexion
+                    </button>
                 </div>
-            </div>
+            </aside>
 
-            {/* Main Content Area */}
-            <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
-                {/* Topbar */}
-                <header style={{ height: '70px', backgroundColor: 'white', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', padding: '0 40px', boxShadow: '0 2px 5px rgba(0,0,0,0.05)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-                        <span style={{ fontWeight: '500' }}>Admin Reglo</span>
-                        <div style={{ width: '40px', height: '40px', borderRadius: '50%', backgroundColor: '#3498db', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white' }}>A</div>
+            <div style={contentShellStyle}>
+                <header style={topbarStyle}>
+                    <div ref={menuRef} style={profileWrapStyle}>
+                        <button type="button" style={avatarButtonStyle} onClick={() => setIsMenuOpen((value) => !value)}>
+                            <span style={adminNameStyle}>{profile?.full_name || 'Admin Reglo'}</span>
+                            <span style={avatarStyle}>{initials}</span>
+                        </button>
+
+                        {isMenuOpen && (
+                            <div style={dropdownStyle}>
+                                <div style={dropdownHeaderStyle}>
+                                    <strong>Utilisateur</strong>
+                                    <span>{displayRole(profile?.role || 'ADMIN')}</span>
+                                </div>
+                                <button type="button" className="admin-dropdown-item" style={dropdownItemStyle} onClick={openProfile}>
+                                    <User size={16} />
+                                    Mon Profil
+                                </button>
+                                <button type="button" className="admin-dropdown-item admin-dropdown-logout" style={dropdownItemStyle} onClick={handleLogout}>
+                                    <LogOut size={16} />
+                                    Se déconnecter
+                                </button>
+                            </div>
+                        )}
                     </div>
                 </header>
 
-                {/* Page Content */}
-                <main style={{ padding: '40px', overflowY: 'auto' }}>
-                    {children}
-                </main>
+                <main style={mainStyle}>{children}</main>
             </div>
+
+            {isProfileOpen && (
+                <div style={modalBackdropStyle}>
+                    <div style={profileModalStyle}>
+                        <div style={profileModalHeaderStyle}>
+                            <h3 style={{ margin: 0 }}>Mon profil admin</h3>
+                            <button type="button" style={modalCloseStyle} onClick={() => setIsProfileOpen(false)}>
+                                <X size={18} />
+                            </button>
+                        </div>
+                        <div style={profileGridStyle}>
+                            <ReadOnlyField label="Prénom" value={profile?.first_name || '-'} />
+                            <ReadOnlyField label="Nom" value={profile?.last_name || '-'} />
+                            <ReadOnlyField label="Email" value={profile?.email || '-'} />
+                            <ReadOnlyField label="Rôle actuel" value={displayRole(profile?.role || 'ADMIN')} />
+                            <ReadOnlyField label="Équipe" value={profile?.company_name || 'Reglo Team'} />
+                        </div>
+                        <div style={profileModalActionsStyle}>
+                            <button type="button" style={modalDoneStyle} onClick={() => setIsProfileOpen(false)}>Fermer</button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };
 
-const SidebarItem = ({ to, label, icon }) => (
-    <Link to={to} style={{ 
-        display: 'flex', 
-        alignItems: 'center', 
-        padding: '12px 25px', 
-        color: '#ecf0f1', 
-        textDecoration: 'none',
-        transition: 'background 0.3s'
-    }} 
-    onMouseEnter={(e) => e.target.style.backgroundColor = '#34495e'}
-    onMouseLeave={(e) => e.target.style.backgroundColor = 'transparent'}>
-        <span style={{ marginRight: '15px' }}>{icon}</span>
+const SidebarItem = ({ to, label, icon, active }) => (
+    <Link
+        to={to}
+        className="admin-nav-item"
+        style={{ ...navItemStyle, ...(active ? navItemActiveStyle : {}) }}
+    >
+        {React.createElement(icon, { size: 18 })}
         {label}
     </Link>
 );
 
-const logoutStyle = {
-    width: '100%',
-    padding: '10px',
-    backgroundColor: '#e74c3c',
-    color: 'white',
-    border: 'none',
-    borderRadius: '4px',
-    cursor: 'pointer',
-    fontWeight: 'bold'
+const ReadOnlyField = ({ label, value }) => (
+    <label style={readFieldStyle}>
+        <span>{label}</span>
+        <input value={value} readOnly style={readInputStyle} />
+    </label>
+);
+
+const displayRole = (role) => {
+    if (role === 'ADMIN') return 'Admin';
+    if (role === 'MANAGER') return 'Manager';
+    if (['ANALYSTE', 'LECTEUR', 'COLLABORATOR'].includes(role)) return 'Collaborateur';
+    return role || '-';
 };
+
+const shellStyle = { display: 'flex', minHeight: '100vh', backgroundColor: '#f5f7f9' };
+const sidebarStyle = { width: '260px', height: '100vh', position: 'sticky', top: 0, backgroundColor: '#263544', color: 'white', display: 'flex', flexDirection: 'column', flexShrink: 0 };
+const brandStyle = { padding: '28px 14px 18px', borderBottom: '1px solid rgba(255,255,255,0.08)' };
+const brandCardStyle = { height: '58px', backgroundColor: '#f5fbf8', borderRadius: '10px', display: 'grid', gridTemplateColumns: '48px 1fr 24px', alignItems: 'center', color: '#0b1f18', overflow: 'hidden' };
+const brandLogoFrameStyle = { width: '38px', height: '38px', marginLeft: '18px', display: 'grid', placeItems: 'center', overflow: 'hidden' };
+const brandLogoStyle = { width: '78px', height: '78px', objectFit: 'contain', display: 'block' };
+const brandNameStyle = { justifySelf: 'center', fontSize: '25px', fontWeight: 800, letterSpacing: '0' };
+const brandAccentStyle = { display: 'block', color: '#7bb9f1', fontSize: '12px', marginTop: '9px', textAlign: 'center', fontWeight: 700 };
+const navStyle = { flex: 1, padding: '18px 12px' };
+const navItemStyle = { display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 14px', color: '#e7edf3', textDecoration: 'none', borderRadius: '6px', fontSize: '14px', fontWeight: 650, marginBottom: '4px' };
+const navItemActiveStyle = { backgroundColor: '#31475c', color: '#ffffff' };
+const sidebarFooterStyle = { padding: '18px 14px', borderTop: '1px solid rgba(255,255,255,0.08)', marginTop: 'auto' };
+const sidebarLogoutStyle = { width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', border: '1px solid rgba(255,255,255,0.16)', backgroundColor: 'rgba(255,255,255,0.06)', color: '#fff', borderRadius: '6px', padding: '10px 12px', cursor: 'pointer', fontWeight: 750 };
+const contentShellStyle = { flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 };
+const topbarStyle = { height: '68px', backgroundColor: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', padding: '0 34px', borderBottom: '1px solid #e5e9ef' };
+const profileWrapStyle = { position: 'relative' };
+const avatarButtonStyle = { border: 'none', backgroundColor: 'transparent', display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', padding: '4px' };
+const adminNameStyle = { color: '#243447', fontWeight: 700, fontSize: '14px' };
+const avatarStyle = { width: '38px', height: '38px', borderRadius: '50%', backgroundColor: '#246fb2', color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 800 };
+const dropdownStyle = { position: 'absolute', right: 0, top: '48px', width: '220px', backgroundColor: '#fff', border: '1px solid #dfe5ec', borderRadius: '14px', boxShadow: '0 18px 45px rgba(31, 42, 55, 0.18)', zIndex: 20, overflow: 'hidden', padding: '14px 8px' };
+const dropdownHeaderStyle = { padding: '6px 16px 12px', display: 'grid', gap: '3px', color: '#243447', fontSize: '13px' };
+const dropdownItemStyle = { width: '100%', border: 'none', backgroundColor: '#fff', display: 'flex', alignItems: 'center', gap: '10px', padding: '11px 16px', cursor: 'pointer', color: '#243447', fontWeight: 650, textAlign: 'left', borderRadius: '10px' };
+const mainStyle = { padding: '32px 36px', overflowY: 'auto' };
+const modalBackdropStyle = { position: 'fixed', inset: 0, backgroundColor: 'rgba(36, 52, 71, 0.42)', backdropFilter: 'blur(3px)', display: 'grid', placeItems: 'center', zIndex: 60, padding: '24px' };
+const profileModalStyle = { width: 'min(720px, 100%)', backgroundColor: '#fff', borderRadius: '18px', boxShadow: '0 24px 80px rgba(0,0,0,0.22)', padding: '28px 32px' };
+const profileModalHeaderStyle = { display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid #e9eef4', paddingBottom: '18px', color: '#243447' };
+const modalCloseStyle = { border: 'none', backgroundColor: 'transparent', cursor: 'pointer', color: '#4d5b65' };
+const profileGridStyle = { display: 'grid', gap: '18px', paddingTop: '28px' };
+const readFieldStyle = { display: 'grid', gap: '7px', color: '#246fb2', fontWeight: 750, fontSize: '11px', textTransform: 'uppercase' };
+const readInputStyle = { height: '40px', border: '1px solid #dfe8f2', borderRadius: '10px', backgroundColor: '#f5f9fd', padding: '0 14px', color: '#0b1f14' };
+const profileModalActionsStyle = { display: 'flex', justifyContent: 'flex-end', marginTop: '28px' };
+const modalDoneStyle = { border: 'none', backgroundColor: 'transparent', color: '#52616f', cursor: 'pointer', fontWeight: 750, padding: '8px 12px' };
 
 export default AdminLayout;

@@ -119,8 +119,11 @@ class NotificationSerializer(serializers.ModelSerializer):
         model = Notification
         fields = [
             "id",
+            "title",
             "notification_type",
             "message",
+            "company",
+            "metadata",
             "task",
             "task_title",
             "is_read",

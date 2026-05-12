@@ -4,7 +4,10 @@ import time
 from pathlib import Path
 from typing import Any
 
-from reglo.pipeline.downloader import ExistenceCheckError, download_pdf, url_exists
+from reglo.pipeline.downloader import (
+    check_url_exists,
+    download_pdf,
+)
 from reglo.pipeline.extractor import extract_text, requires_ocr
 from reglo.pipeline.ocr import ocr_pdf
 from reglo.pipeline.storage import build_raw_path, build_text_path, save_text
@@ -37,31 +40,73 @@ def find_latest_issue(
     headers: dict | None = None,
     delay: float = 0.5,
 ) -> int | None:
+    result = discover_latest_issue(
+        year=year,
+        language=language,
+        lower_bound=1,
+        upper_bound=start_from,
+        headers=headers,
+        delay=delay,
+    )
+    if result["status"] != "success":
+        return None
+    return result["latest_issue_number"]
+
+
+def discover_latest_issue(
+    year: int,
+    language: str = "ar",
+    lower_bound: int = 1,
+    upper_bound: int = 200,
+    headers: dict | None = None,
+    delay: float = 0.5,
+) -> dict:
     if headers is None:
         headers = {"User-Agent": "Mozilla/5.0"}
 
-    low = 1
-    high = start_from
-    latest = None
+    latest = max(lower_bound - 1, 0)
+    low = max(lower_bound, 1)
+    high = upper_bound
+    checks: list[dict] = []
 
-    try:
-        while low <= high:
-            mid = (low + high) // 2
-            url = generate_url(year, mid, language)
-            exists = url_exists(url, headers=headers)
+    while low <= high:
+        mid = (low + high) // 2
+        url = generate_url(year, mid, language)
+        result = check_url_exists(url, headers=headers)
+        checks.append(
+            {
+                "issue_number": mid,
+                "status": result.status,
+                "status_code": result.status_code,
+                "error": result.error,
+            }
+        )
 
-            if exists:
-                latest = mid
-                low = mid + 1
-            else:
-                high = mid - 1
+        if result.exists is True:
+            latest = mid
+            low = mid + 1
+        elif result.exists is False:
+            high = mid - 1
+        else:
+            return {
+                "status": result.status,
+                "latest_issue_number": latest or None,
+                "error": result.error,
+                "checks": checks,
+                "lower_bound": lower_bound,
+                "upper_bound": upper_bound,
+            }
 
-            time.sleep(delay)
+        time.sleep(delay)
 
-    except ExistenceCheckError:
-        return latest
-
-    return latest
+    return {
+        "status": "success",
+        "latest_issue_number": latest or None,
+        "error": None,
+        "checks": checks,
+        "lower_bound": lower_bound,
+        "upper_bound": upper_bound,
+    }
 
 
 def _serialize_record(record: Any) -> dict:
@@ -72,7 +117,7 @@ def _serialize_record(record: Any) -> dict:
     return dict(record)
 
 
-def _parse_issue_text(
+def parse_issue_text(
     text: str, year: int, language: str
 ) -> tuple[list[dict], str | None]:
     if language != "fr" or not text:
@@ -84,6 +129,9 @@ def _parse_issue_text(
         return [], str(exc)
 
     return [_serialize_record(record) for record in records], None
+
+
+_parse_issue_text = parse_issue_text
 
 
 def _result_payload(
@@ -111,6 +159,9 @@ def _result_payload(
         "issue_number": number,
         "downloaded": downloaded,
         "already_exists": already_exists,
+        "issue_status": (
+            "already_exists" if already_exists else "downloaded" if downloaded else "unknown"
+        ),
         "url": url,
         "path": str(raw_path),
         "text_path": str(text_path),
@@ -175,7 +226,7 @@ def fetch_issue(
     download_result = download_pdf(url, raw_path, headers)
 
     if not download_result.success:
-        return _result_payload(
+        payload = _result_payload(
             year=year,
             number=number,
             downloaded=False,
@@ -191,6 +242,8 @@ def fetch_issue(
             download_error=download_result.error,
             status_code=download_result.status_code,
         )
+        payload["issue_status"] = download_result.status
+        return payload
 
     extraction_result = extract_text(raw_path)
     needs_ocr = requires_ocr(raw_path)

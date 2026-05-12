@@ -6,7 +6,15 @@ from django.contrib.auth.tokens import default_token_generator
 from django.utils.http import urlsafe_base64_decode
 from django.utils.encoding import force_str
 
-from .models import Company, CompanyDomain, CompanyInvitation, Domain, Sector, User
+from .models import (
+    AdminActivityLog,
+    Company,
+    CompanyDomain,
+    CompanyInvitation,
+    Domain,
+    Sector,
+    User,
+)
 
 
 def company_license_limit():
@@ -137,6 +145,239 @@ class UserSerializer(serializers.ModelSerializer):
             "is_active",
             "is_pending",  # Ton champ pour la validation a posteriori
         ]
+
+
+class AdminUserSerializer(serializers.ModelSerializer):
+    full_name = serializers.SerializerMethodField()
+    company_name = serializers.SerializerMethodField()
+    company_id = serializers.PrimaryKeyRelatedField(
+        source="company",
+        queryset=Company.objects.all(),
+        allow_null=True,
+        required=False,
+    )
+    assigned_domain_ids = serializers.PrimaryKeyRelatedField(
+        source="assigned_domains",
+        queryset=Domain.objects.all(),
+        many=True,
+        required=False,
+    )
+    assigned_company_domain_ids = serializers.PrimaryKeyRelatedField(
+        source="assigned_company_domains",
+        queryset=CompanyDomain.objects.filter(is_active=True),
+        many=True,
+        required=False,
+    )
+    assigned_domains = DomainSerializer(many=True, read_only=True)
+    assigned_company_domains = CompanyDomainSerializer(many=True, read_only=True)
+    status = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = [
+            "id",
+            "username",
+            "first_name",
+            "last_name",
+            "full_name",
+            "email",
+            "role",
+            "company_id",
+            "company_name",
+            "status",
+            "is_active",
+            "is_pending",
+            "assigned_domains",
+            "assigned_domain_ids",
+            "assigned_company_domains",
+            "assigned_company_domain_ids",
+            "date_joined",
+            "last_login",
+        ]
+        read_only_fields = ["id", "username", "date_joined", "last_login"]
+
+    def get_full_name(self, obj):
+        return obj.get_full_name() or obj.email
+
+    def get_company_name(self, obj):
+        if obj.role == "ADMIN":
+            return "Reglo Team"
+        return obj.company.name if obj.company else ""
+
+    def get_status(self, obj):
+        if obj.is_active and not obj.is_pending:
+            return "Actif"
+        if obj.is_pending or not obj.is_active:
+            return "En attente"
+        return "Inactif"
+
+    def validate_email(self, value):
+        value = value.strip().lower()
+        queryset = User.objects.filter(email__iexact=value)
+        if self.instance:
+            queryset = queryset.exclude(pk=self.instance.pk)
+        if queryset.exists():
+            raise serializers.ValidationError("Cet email est deja utilise.")
+        return value
+
+    def update(self, instance, validated_data):
+        assigned_domains = validated_data.pop("assigned_domains", None)
+        assigned_company_domains = validated_data.pop("assigned_company_domains", None)
+        if validated_data.get("role", instance.role) == "ADMIN":
+            validated_data["company"] = None
+
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        if "email" in validated_data:
+            instance.username = instance.email
+        instance.save()
+
+        if assigned_domains is not None:
+            instance.assigned_domains.set(assigned_domains)
+        if assigned_company_domains is not None:
+            instance.assigned_company_domains.set(assigned_company_domains)
+        return instance
+
+
+class AdminCompanySerializer(serializers.ModelSerializer):
+    sectors = SectorSerializer(many=True, read_only=True)
+    sector_ids = serializers.PrimaryKeyRelatedField(
+        source="sectors",
+        queryset=Sector.objects.all(),
+        many=True,
+        required=False,
+    )
+    subscribed_domains = DomainSerializer(many=True, read_only=True)
+    subscribed_domain_ids = serializers.PrimaryKeyRelatedField(
+        source="subscribed_domains",
+        queryset=Domain.objects.all(),
+        many=True,
+        required=False,
+    )
+    company_domains = CompanyDomainSerializer(many=True, read_only=True)
+    company_domain_ids = serializers.PrimaryKeyRelatedField(
+        source="company_domains",
+        queryset=CompanyDomain.objects.filter(is_active=True),
+        many=True,
+        required=False,
+    )
+    manager = serializers.SerializerMethodField()
+    manager_id = serializers.PrimaryKeyRelatedField(
+        queryset=User.objects.filter(role="MANAGER"),
+        required=False,
+        allow_null=True,
+        write_only=True,
+    )
+    active_collaborator_count = serializers.SerializerMethodField()
+    payment_plan = serializers.SerializerMethodField()
+    users = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Company
+        fields = [
+            "id",
+            "name",
+            "registration_number",
+            "verification_status",
+            "verification_notes",
+            "verified_at",
+            "subscription_status",
+            "subscription_activated_at",
+            "sectors",
+            "sector_ids",
+            "subscribed_domains",
+            "subscribed_domain_ids",
+            "company_domains",
+            "company_domain_ids",
+            "manager",
+            "manager_id",
+            "users",
+            "active_collaborator_count",
+            "payment_plan",
+            "created_at",
+        ]
+        read_only_fields = ["id", "verified_at", "subscription_activated_at", "created_at"]
+        extra_kwargs = {"registration_number": {"required": False, "allow_blank": True}}
+
+    def get_manager(self, obj):
+        manager = obj.users.filter(role="MANAGER").order_by("id").first()
+        if not manager:
+            return None
+        family_initial = (manager.last_name[:1] or manager.email[:1]).upper()
+        display_name = manager.first_name or manager.email.split("@")[0]
+        return {
+            "id": manager.id,
+            "name": f"{display_name} {family_initial}.",
+            "email": manager.email,
+        }
+
+    def get_active_collaborator_count(self, obj):
+        return obj.users.filter(is_active=True).exclude(role__in=["ADMIN", "MANAGER"]).count()
+
+    def get_payment_plan(self, obj):
+        return {
+            "ACTIVE": "Plan actif",
+            "PENDING_PAYMENT": "Paiement en attente",
+            "SUSPENDED": "Plan suspendu",
+            "INACTIVE": "Aucun plan actif",
+        }.get(obj.subscription_status, "Statut de paiement inconnu")
+
+    def get_users(self, obj):
+        return [
+            {
+                "id": user.id,
+                "name": user.get_full_name() or user.email,
+                "email": user.email,
+                "role": user.role,
+                "status": "Actif" if user.is_active else "Inactif",
+            }
+            for user in obj.users.order_by("role", "email")
+        ]
+
+    def _set_many_to_many(self, instance, m2m_values):
+        for field_name, values in m2m_values.items():
+            if values is not None:
+                getattr(instance, field_name).set(values)
+
+    def create(self, validated_data):
+        m2m_values = {
+            "sectors": validated_data.pop("sectors", None),
+            "subscribed_domains": validated_data.pop("subscribed_domains", None),
+            "company_domains": validated_data.pop("company_domains", None),
+        }
+        manager = validated_data.pop("manager_id", None)
+        company = Company.objects.create(**validated_data)
+        self._set_many_to_many(company, m2m_values)
+        if manager:
+            manager.company = company
+            manager.role = "MANAGER"
+            manager.save(update_fields=["company", "role"])
+        return company
+
+    def update(self, instance, validated_data):
+        m2m_values = {
+            "sectors": validated_data.pop("sectors", None),
+            "subscribed_domains": validated_data.pop("subscribed_domains", None),
+            "company_domains": validated_data.pop("company_domains", None),
+        }
+        manager = validated_data.pop("manager_id", serializers.empty)
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.save()
+        self._set_many_to_many(instance, m2m_values)
+        if manager is not serializers.empty and manager:
+            manager.company = instance
+            manager.role = "MANAGER"
+            manager.save(update_fields=["company", "role"])
+        return instance
+
+
+class AdminActivityLogSerializer(serializers.ModelSerializer):
+    actor_email = serializers.CharField(source="actor.email", read_only=True)
+
+    class Meta:
+        model = AdminActivityLog
+        fields = ["id", "activity_type", "title", "actor_email", "metadata", "created_at"]
 
 
 # --- LOGIQUE D'INSCRIPTION ET VALIDATION ---

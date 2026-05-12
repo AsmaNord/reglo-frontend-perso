@@ -1,93 +1,620 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, CheckCircle2, Circle, Play, WifiOff, X, XCircle } from 'lucide-react';
+import axiosInstance from '../api/axiosConfig';
+
+const currentYear = new Date().getFullYear();
+const toastDurationMs = 6000;
+
+const suggestedOcrMode = (year) => {
+    const numericYear = Number(year);
+    if (numericYear >= 1964 && numericYear <= 2002) {
+        return 'auto';
+    }
+    return 'off';
+};
+
+const buildToastMessage = (result) => {
+    const issueCode = result.issue_code || `${result.language?.toUpperCase() || 'FR'}${result.year}`;
+    const count = result.parsed_record_count || 0;
+    const metadata = result.metadata || {};
+    const fetchStatus = metadata.fetch?.issue_status;
+    const discoveryStatus = metadata.discovery?.status;
+    const networkStatuses = ['ssl_error', 'timeout', 'network_error', 'server_error', 'unknown'];
+
+    if (result.result === 'already_exists') {
+        return `Journal ${issueCode} déjà présent, aucun doublon créé.`;
+    }
+
+    if (result.result === 'downloaded' && result.status === 'success') {
+        return `Journal ${issueCode} importé avec succès, ${count} textes analysés.`;
+    }
+
+    if (result.result === 'downloaded' && result.status === 'partial') {
+        return `Journal ${issueCode} importé partiellement, ${count} textes analysés.`;
+    }
+
+    if (result.result === 'missing') {
+        return `Le journal ${issueCode} est introuvable.`;
+    }
+
+    if (networkStatuses.includes(fetchStatus) || networkStatuses.includes(discoveryStatus) || result.status === 'unknown') {
+        return `Impossible de vérifier ou télécharger ${issueCode} à cause d'une erreur réseau ou SSL.`;
+    }
+
+    return result.error_message || `L'import du journal ${issueCode} a échoué.`;
+};
 
 const AdminScraper = () => {
-    // Simulation des données récupérées par ton scraper
-    const [scrapedTexts] = useState([
-        { id: 1, title: "Nouvelle réforme fiscale 2026", source: "Journal ADP", date: "15/04/2026", category: "Fiscal", status: "Classifié" },
-        { id: 2, title: "Décret sur le télétravail", source: "Journal ADP", date: "14/04/2026", category: "Social", status: "Classifié" },
-        { id: 3, title: "Normes environnementales BTP", source: "Source externe B2B", date: "12/04/2026", category: "Environnement", status: "En attente" },
-    ]);
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
+    const [toast, setToast] = useState(null);
+    const [lastRun, setLastRun] = useState(null);
+    const [sources, setSources] = useState([]);
+    const [runs, setRuns] = useState([]);
+    const [filters, setFilters] = useState({ year: '', status: '', result: '', language: '', issue_number: '', mode: 'manual' });
+    const [form, setForm] = useState({
+        year: currentYear,
+        language: 'fr',
+        issue_number: '',
+        ocr_mode: suggestedOcrMode(currentYear),
+    });
+
+    const issuePreview = useMemo(() => {
+        if (!form.issue_number) {
+            return 'Le dernier numéro sera détecté automatiquement';
+        }
+        const prefix = form.language === 'fr' ? 'F' : 'A';
+        return `${prefix}${form.year}${String(form.issue_number).padStart(3, '0')}`;
+    }, [form]);
+
+    const updateField = (field, value) => {
+        setForm((previous) => {
+            const next = { ...previous, [field]: value };
+            if (field === 'year') {
+                next.ocr_mode = suggestedOcrMode(value);
+            }
+            return next;
+        });
+    };
+
+    const openModal = () => {
+        setToast(null);
+        setIsModalOpen(true);
+    };
+
+    const cancelImportModal = () => {
+        if (isSubmitting) {
+            setToast({
+                status: 'warning',
+                icon: 'warning',
+                message: "L'import est déjà lancé. La fenêtre restera ouverte jusqu'à la réponse du serveur.",
+                auto_dismiss_ms: toastDurationMs,
+                progress_ms: toastDurationMs,
+                metadata: {},
+            });
+            window.setTimeout(() => setToast(null), toastDurationMs);
+            return;
+        }
+        setIsModalOpen(false);
+    };
+
+    const loadSources = async () => {
+        const response = await axiosInstance.get('admin/scraper/sources/');
+        setSources(response.data || []);
+    };
+
+    const loadRuns = async (nextFilters = filters) => {
+        const params = Object.fromEntries(Object.entries(nextFilters).filter(([, value]) => value !== ''));
+        const response = await axiosInstance.get('admin/scraper/runs/', { params });
+        setRuns(response.data.results || []);
+    };
+
+    useEffect(() => {
+        loadSources().catch(() => setSources([]));
+        loadRuns().catch(() => setRuns([]));
+        // The initial load intentionally runs once; filters call loadRuns through updateFilter.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    const updateFilter = (field, value) => {
+        const next = { ...filters, [field]: value };
+        setFilters(next);
+        loadRuns(next).catch(() => setRuns([]));
+    };
+
+    const handleSubmit = async (event) => {
+        event.preventDefault();
+        setIsSubmitting(true);
+        setToast(null);
+
+        const payload = {
+            year: Number(form.year),
+            language: form.language,
+            issue_number: form.issue_number ? Number(form.issue_number) : null,
+            ocr_mode: form.ocr_mode,
+        };
+
+        try {
+            const response = await axiosInstance.post('admin/scraper/run/', payload);
+            setLastRun(response.data);
+            await loadSources();
+            await loadRuns();
+            setToast(response.data.toast || {
+                status: response.data.status === 'success' ? 'success' : response.data.status,
+                icon: response.data.status === 'success' ? 'success' : 'warning',
+                message: buildToastMessage(response.data),
+                auto_dismiss_ms: toastDurationMs,
+                progress_ms: toastDurationMs,
+                metadata: response.data,
+            });
+            window.setTimeout(() => setToast(null), response.data.toast?.auto_dismiss_ms || toastDurationMs);
+            setIsModalOpen(false);
+        } catch (error) {
+            const message = error.response?.data?.detail || error.response?.data?.error || "La demande d'import a échoué.";
+            setToast({
+                status: 'error',
+                icon: 'error',
+                message,
+                auto_dismiss_ms: toastDurationMs,
+                progress_ms: toastDurationMs,
+                metadata: {},
+            });
+            window.setTimeout(() => setToast(null), toastDurationMs);
+        } finally {
+            setIsSubmitting(false);
+        }
+    };
 
     return (
         <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '30px' }}>
-                <h2 style={{ color: '#2c3e50', margin: 0 }}>Veille & Scraping</h2>
-                <button style={btnActionStyle}>Lancer le Scraper Manuellement</button>
+            <style>
+                {`@keyframes regloToastShrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }`}
+            </style>
+            {toast && (
+                <ImportToast toast={toast} onClose={() => setToast(null)} />
+            )}
+
+            <div style={headerStyle}>
+                <h2 style={{ color: '#243447', margin: 0 }}>Veille & Scraping</h2>
+                <button type="button" style={btnActionStyle} onClick={openModal}>
+                    <Play size={16} /> Lancer le scraper
+                </button>
             </div>
 
-            {/* Section Sources */}
-            <div style={{ marginBottom: '40px' }}>
-                <h4 style={{ color: '#7f8c8d', marginBottom: '15px' }}>Sources de données</h4>
-                <div style={{ display: 'flex', gap: '15px' }}>
-                    <div style={sourceBadgeStyle}>
-                        <span>🌐 Journal ADP</span>
-                        <span style={statusOnlineStyle}>Actif</span>
+            <div style={sourceSectionStyle}>
+                <h4 style={sectionTitleStyle}>Sources de données</h4>
+                {sources.length === 0 ? (
+                    <p style={emptyStyle}>Aucune source configurée.</p>
+                ) : (
+                    <div style={sourceListStyle}>
+                        {sources.map((source) => (
+                            <div key={source.id} style={sourceBadgeStyle}>
+                                <span>{source.name}</span>
+                                <span style={sourceStatusStyle(source.status)}>
+                                    <Circle size={8} fill="currentColor" /> {source.status}
+                                </span>
+                            </div>
+                        ))}
                     </div>
-                    <div style={sourceBadgeStyle}>
-                        <span>🌐 Autre Source (Anticipation)</span>
-                        <span style={{ ...statusOnlineStyle, backgroundColor: '#bdc3c7' }}>Inactif</span>
+                )}
+            </div>
+
+            <div style={panelStyle}>
+                <h4 style={panelTitleStyle}>Derniers imports</h4>
+                {lastRun ? (
+                    <div style={runGridStyle}>
+                        <RunMetric label="Statut" value={lastRun.status} />
+                        <RunMetric label="Résultat" value={lastRun.result} />
+                        <RunMetric label="Journal" value={lastRun.issue_code || 'latest'} />
+                        <RunMetric label="Textes parsés" value={lastRun.parsed_record_count} />
                     </div>
+                ) : (
+                    <p style={emptyStyle}>Aucun import lancé dans cette session.</p>
+                )}
+                <div style={filterBarStyle}>
+                    <input style={filterInputStyle} placeholder="Année" value={filters.year} onChange={(e) => updateFilter('year', e.target.value)} />
+                    <select style={filterInputStyle} value={filters.status} onChange={(e) => updateFilter('status', e.target.value)}>
+                        <option value="">Tous statuts</option>
+                        <option value="success">success</option>
+                        <option value="partial">partial</option>
+                        <option value="failed">failed</option>
+                        <option value="unknown">unknown</option>
+                    </select>
+                    <select style={filterInputStyle} value={filters.result} onChange={(e) => updateFilter('result', e.target.value)}>
+                        <option value="">Tous résultats</option>
+                        <option value="downloaded">downloaded</option>
+                        <option value="already_exists">already_exists</option>
+                        <option value="missing">missing</option>
+                        <option value="ssl_error">ssl_error</option>
+                        <option value="network_error">network_error</option>
+                    </select>
+                    <select style={filterInputStyle} value={filters.language} onChange={(e) => updateFilter('language', e.target.value)}>
+                        <option value="">Toutes langues</option>
+                        <option value="fr">fr</option>
+                        <option value="ar">ar</option>
+                    </select>
+                    <input style={filterInputStyle} placeholder="Numéro" value={filters.issue_number} onChange={(e) => updateFilter('issue_number', e.target.value)} />
                 </div>
-            </div>
-
-            {/* Tableau des derniers textes */}
-            <div style={tableContainerStyle}>
-                <h4 style={{ padding: '20px', margin: 0, borderBottom: '1px solid #eee' }}>Dernières publications récupérées</h4>
-                <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+                <table style={tableStyle}>
                     <thead>
-                        <tr style={{ backgroundColor: '#fcfcfc', textAlign: 'left', color: '#7f8c8d', fontSize: '13px' }}>
-                            <th style={thStyle}>TITRE</th>
-                            <th style={thStyle}>SOURCE</th>
-                            <th style={thStyle}>DOMAINE</th>
-                            <th style={thStyle}>DATE</th>
-                            <th style={thStyle}>STATUT</th>
+                        <tr>
+                            <th style={thStyle}>Journal</th>
+                            <th style={thStyle}>Langue</th>
+                            <th style={thStyle}>Statut</th>
+                            <th style={thStyle}>Textes</th>
+                            <th style={thStyle}>Téléchargement</th>
+                            <th style={thStyle}>Erreur</th>
+                            <th style={thStyle}>Démarré</th>
+                            <th style={thStyle}>Terminé</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {scrapedTexts.map(text => (
-                            <tr key={text.id} style={{ borderBottom: '1px solid #f1f1f1' }}>
-                                <td style={tdStyle}>{text.title}</td>
-                                <td style={tdStyle}><span style={tagStyle}>{text.source}</span></td>
-                                <td style={tdStyle}>
-                                    <select style={selectStyle} defaultValue={text.category}>
-                                        <option value="Fiscal">Fiscal</option>
-                                        <option value="Social">Social</option>
-                                        <option value="Environnement">Environnement</option>
-                                    </select>
-                                </td>
-                                <td style={tdStyle}>{text.date}</td>
-                                <td style={tdStyle}>
-                                    <span style={{ 
-                                        color: text.status === 'Classifié' ? '#27ae60' : '#f39c12',
-                                        fontSize: '12px', fontWeight: 'bold' 
-                                    }}>● {text.status}</span>
-                                </td>
+                        {runs.length === 0 ? (
+                            <tr><td colSpan="8" style={emptyCellStyle}>Aucun import ne correspond aux filtres.</td></tr>
+                        ) : runs.map((run) => (
+                            <tr key={run.id}>
+                                <td style={tdStyle}>{run.journal_year}/{run.journal_number || '-'}</td>
+                                <td style={tdStyle}>{run.language}</td>
+                                <td style={tdStyle}>{run.status} · {run.result}</td>
+                                <td style={tdStyle}>{run.parsed_record_count ?? '-'}</td>
+                                <td style={tdStyle}>{run.downloaded ? 'téléchargé' : run.already_exists ? 'déjà présent' : '-'}</td>
+                                <td style={tdStyle}>{run.error_type || '-'}</td>
+                                <td style={tdStyle}>{run.started_at ? new Date(run.started_at).toLocaleString('fr-FR') : '-'}</td>
+                                <td style={tdStyle}>{run.finished_at ? new Date(run.finished_at).toLocaleString('fr-FR') : '-'}</td>
                             </tr>
                         ))}
                     </tbody>
                 </table>
             </div>
+
+            {isModalOpen && (
+                <div style={modalBackdropStyle} onMouseDown={cancelImportModal}>
+                    <div style={modalStyle} onMouseDown={(event) => event.stopPropagation()}>
+                        <div style={modalHeaderStyle}>
+                            <h3 style={{ margin: 0, color: '#243447' }}>Importer un journal</h3>
+                            <button type="button" style={closeButtonStyle} onClick={cancelImportModal}>
+                                ×
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleSubmit}>
+                            <div style={formGridStyle}>
+                                <label style={labelStyle}>
+                                    Année
+                                    <input
+                                        type="number"
+                                        min="1964"
+                                        max="2100"
+                                        value={form.year}
+                                        onChange={(event) => updateField('year', event.target.value)}
+                                        style={inputStyle}
+                                        required
+                                    />
+                                </label>
+
+                                <label style={labelStyle}>
+                                    Langue
+                                    <select
+                                        value={form.language}
+                                        onChange={(event) => updateField('language', event.target.value)}
+                                        style={inputStyle}
+                                    >
+                                        <option value="fr">fr</option>
+                                        <option value="ar">ar</option>
+                                    </select>
+                                </label>
+
+                                <label style={labelStyle}>
+                                    Numéro
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        max="200"
+                                        value={form.issue_number}
+                                        onChange={(event) => updateField('issue_number', event.target.value)}
+                                        placeholder="optionnel"
+                                        style={inputStyle}
+                                    />
+                                </label>
+
+                                <label style={labelStyle}>
+                                    OCR
+                                    <select
+                                        value={form.ocr_mode}
+                                        onChange={(event) => updateField('ocr_mode', event.target.value)}
+                                        style={inputStyle}
+                                    >
+                                        <option value="auto">ocr(auto)</option>
+                                        <option value="off">ocr(off)</option>
+                                    </select>
+                                </label>
+                            </div>
+
+                            <div style={previewStyle}>{issuePreview}</div>
+
+                            <div style={actionsStyle}>
+                                <button type="button" style={secondaryButtonStyle} onClick={cancelImportModal}>
+                                    Annuler
+                                </button>
+                                <button type="submit" style={btnActionStyle} disabled={isSubmitting}>
+                                    {isSubmitting ? 'Import en cours...' : 'Importer'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };
 
-// --- STYLES ---
+const ImportToast = ({ toast, onClose }) => {
+    const Icon = toast.icon === 'success'
+        ? CheckCircle2
+        : toast.icon === 'error'
+            ? XCircle
+            : toast.icon === 'network'
+                ? WifiOff
+                : AlertTriangle;
+    const metadata = toast.metadata || {};
+
+    return (
+        <div style={{ ...toastStyle, ...toastVariantStyle(toast.status) }}>
+            <div style={toastHeaderStyle}>
+                <Icon size={20} />
+                <strong style={toastMessageStyle}>{toast.message}</strong>
+                <button type="button" style={toastCloseStyle} onClick={onClose} aria-label="Fermer la notification">
+                    <X size={16} />
+                </button>
+            </div>
+            <div style={toastMetaStyle}>
+                <span>Année : {metadata.year || '-'}</span>
+                <span>Numéro : {metadata.issue_number || '-'}</span>
+                <span>Langue : {metadata.language || '-'}</span>
+                <span>Statut : {metadata.status || '-'}</span>
+                <span>Textes : {metadata.parsed_record_count ?? 0}</span>
+            </div>
+            {metadata.error_message && <div style={toastErrorStyle}>{metadata.error_message}</div>}
+            <div style={toastProgressTrackStyle}>
+                <div
+                    style={{
+                        ...toastProgressBarStyle,
+                        animationDuration: `${toast.progress_ms || toastDurationMs}ms`,
+                    }}
+                />
+            </div>
+        </div>
+    );
+};
+
+const RunMetric = ({ label, value }) => (
+    <div style={metricStyle}>
+        <span style={metricLabelStyle}>{label}</span>
+        <strong style={metricValueStyle}>{value}</strong>
+    </div>
+);
+
+const toastVariantStyle = (type) => {
+    if (type === 'success') {
+        return { backgroundColor: '#eaf7ef', borderColor: '#2eaf62', color: '#17643a' };
+    }
+    if (type === 'network') {
+        return { backgroundColor: '#eef4ff', borderColor: '#6172f3', color: '#3538cd' };
+    }
+    if (type === 'warning' || type === 'unknown' || type === 'partial') {
+        return { backgroundColor: '#fff7e6', borderColor: '#e6a23c', color: '#8a5a00' };
+    }
+    return { backgroundColor: '#fdecea', borderColor: '#d93025', color: '#8c1d18' };
+};
+
+const headerStyle = {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: '30px',
+};
+
 const btnActionStyle = {
-    padding: '10px 20px', backgroundColor: '#3498db', color: 'white',
-    border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold'
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '8px',
+    padding: '10px 18px',
+    backgroundColor: '#246fb2',
+    color: 'white',
+    border: 'none',
+    borderRadius: '6px',
+    cursor: 'pointer',
+    fontWeight: '700',
 };
+
+const sourceSectionStyle = { marginBottom: '28px' };
+const sectionTitleStyle = { color: '#667085', marginBottom: '12px' };
+const sourceListStyle = { display: 'flex', flexWrap: 'wrap', gap: '10px' };
 const sourceBadgeStyle = {
-    backgroundColor: 'white', padding: '15px 20px', borderRadius: '8px',
-    display: 'flex', gap: '15px', alignItems: 'center', boxShadow: '0 2px 4px rgba(0,0,0,0.05)'
+    backgroundColor: 'white',
+    padding: '14px 18px',
+    borderRadius: '8px',
+    display: 'inline-flex',
+    gap: '14px',
+    alignItems: 'center',
+    boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
 };
-const statusOnlineStyle = {
-    fontSize: '10px', backgroundColor: '#2ecc71', color: 'white',
-    padding: '2px 8px', borderRadius: '10px', fontWeight: 'bold'
+const sourceStatusStyle = (status) => ({
+    fontSize: '11px',
+    backgroundColor: status === 'error' ? '#fff1f0' : status === 'inactif' ? '#eef2f6' : '#eaf7ef',
+    color: status === 'error' ? '#b42318' : status === 'inactif' ? '#52616f' : '#1f7a4d',
+    padding: '3px 8px',
+    borderRadius: '10px',
+    fontWeight: '700',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
+});
+const panelStyle = {
+    backgroundColor: 'white',
+    borderRadius: '8px',
+    boxShadow: '0 4px 6px rgba(0,0,0,0.05)',
+    overflow: 'hidden',
 };
-const tableContainerStyle = { backgroundColor: 'white', borderRadius: '12px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', overflow: 'hidden' };
-const thStyle = { padding: '15px 20px', fontWeight: '600' };
-const tdStyle = { padding: '15px 20px', fontSize: '14px', color: '#2c3e50' };
-const tagStyle = { backgroundColor: '#f0f2f5', padding: '4px 8px', borderRadius: '4px', fontSize: '12px' };
-const selectStyle = { border: '1px solid #ddd', borderRadius: '4px', padding: '4px' };
+const panelTitleStyle = { padding: '18px 20px', margin: 0, borderBottom: '1px solid #eee' };
+const emptyStyle = { padding: '20px', margin: 0, color: '#667085' };
+const runGridStyle = {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+    gap: '1px',
+    backgroundColor: '#eef2f6',
+};
+const filterBarStyle = {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
+    gap: '10px',
+    padding: '16px 20px',
+    borderTop: '1px solid #edf1f5',
+};
+const filterInputStyle = {
+    height: '38px',
+    border: '1px solid #d8dee6',
+    borderRadius: '6px',
+    padding: '0 10px',
+};
+const tableStyle = { width: '100%', borderCollapse: 'collapse' };
+const thStyle = { padding: '12px 14px', backgroundColor: '#f8fafc', color: '#667085', fontSize: '12px', textAlign: 'left', textTransform: 'uppercase' };
+const tdStyle = { padding: '13px 14px', borderTop: '1px solid #edf1f5', color: '#243447', fontSize: '13px' };
+const emptyCellStyle = { padding: '28px', color: '#667085', textAlign: 'center', borderTop: '1px solid #edf1f5' };
+const metricStyle = { backgroundColor: 'white', padding: '18px 20px' };
+const metricLabelStyle = { display: 'block', color: '#667085', fontSize: '12px', marginBottom: '6px' };
+const metricValueStyle = { color: '#243447', fontSize: '16px' };
+const toastStyle = {
+    position: 'fixed',
+    top: '22px',
+    right: '22px',
+    width: 'min(460px, calc(100vw - 44px))',
+    border: '1px solid',
+    borderRadius: '6px',
+    padding: '12px 14px 10px',
+    boxShadow: '0 18px 40px rgba(15, 23, 42, 0.18)',
+    zIndex: 1200,
+    overflow: 'hidden',
+};
+const toastHeaderStyle = {
+    display: 'grid',
+    gridTemplateColumns: '20px 1fr 24px',
+    gap: '10px',
+    alignItems: 'start',
+};
+const toastMessageStyle = {
+    fontSize: '14px',
+    lineHeight: 1.35,
+};
+const toastCloseStyle = {
+    border: 'none',
+    background: 'transparent',
+    color: 'inherit',
+    cursor: 'pointer',
+    padding: '2px',
+};
+const toastMetaStyle = {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+    gap: '4px 12px',
+    marginTop: '10px',
+    fontSize: '12px',
+    opacity: 0.9,
+};
+const toastErrorStyle = {
+    marginTop: '8px',
+    fontSize: '12px',
+    fontWeight: 700,
+};
+const toastProgressTrackStyle = {
+    height: '3px',
+    backgroundColor: 'rgba(0,0,0,0.12)',
+    borderRadius: '999px',
+    marginTop: '10px',
+    overflow: 'hidden',
+};
+const toastProgressBarStyle = {
+    height: '100%',
+    width: '100%',
+    backgroundColor: 'currentColor',
+    transformOrigin: 'left center',
+    animationName: 'regloToastShrink',
+    animationTimingFunction: 'linear',
+    animationFillMode: 'forwards',
+};
+const modalBackdropStyle = {
+    position: 'fixed',
+    inset: 0,
+    backgroundColor: 'rgba(15, 23, 42, 0.45)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1000,
+    padding: '20px',
+};
+const modalStyle = {
+    width: 'min(560px, 100%)',
+    backgroundColor: 'white',
+    borderRadius: '8px',
+    boxShadow: '0 20px 50px rgba(0,0,0,0.25)',
+    padding: '22px',
+};
+const modalHeaderStyle = {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: '18px',
+};
+const closeButtonStyle = {
+    border: 'none',
+    backgroundColor: 'transparent',
+    fontSize: '28px',
+    lineHeight: 1,
+    cursor: 'pointer',
+    color: '#667085',
+};
+const formGridStyle = {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+    gap: '14px',
+};
+const labelStyle = {
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '6px',
+    color: '#344054',
+    fontWeight: '700',
+    fontSize: '13px',
+};
+const inputStyle = {
+    height: '40px',
+    border: '1px solid #d0d5dd',
+    borderRadius: '6px',
+    padding: '0 10px',
+    color: '#1d2939',
+};
+const previewStyle = {
+    marginTop: '16px',
+    padding: '10px 12px',
+    backgroundColor: '#f6f8fb',
+    borderRadius: '6px',
+    color: '#475467',
+    fontSize: '13px',
+};
+const actionsStyle = {
+    display: 'flex',
+    justifyContent: 'flex-end',
+    gap: '10px',
+    marginTop: '20px',
+};
+const secondaryButtonStyle = {
+    padding: '10px 16px',
+    backgroundColor: '#f2f4f7',
+    color: '#344054',
+    border: '1px solid #d0d5dd',
+    borderRadius: '6px',
+    cursor: 'pointer',
+    fontWeight: '700',
+};
 
 export default AdminScraper;

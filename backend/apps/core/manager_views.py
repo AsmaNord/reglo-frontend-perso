@@ -80,6 +80,14 @@ def _clean_legal_text_content(raw_text):
     return "\n".join(cleaned_lines).strip()
 
 
+def _clean_display_text(value):
+    text = (value or "").strip()
+    text = re.sub(r"\.{4,}", "", text)
+    text = re.sub(r"\s+([,.;:])", r"\1", text)
+    text = re.sub(r"\s{2,}", " ", text)
+    return text.strip()
+
+
 def _match_domain_payload(match):
     key_order = {
         key: index for index, key in enumerate(match.matched_domain_keys or [])
@@ -117,8 +125,8 @@ def _legal_text_payload(match):
         "match_id": match.id,
         "legal_text_id": legal_text.id,
         "status": match.status,
-        "title": legal_text.title,
-        "normalized_title": legal_text.normalized_title,
+        "title": _clean_display_text(legal_text.title),
+        "normalized_title": _clean_display_text(legal_text.normalized_title),
         "journal_number": legal_text.journal_number,
         "publication_date": legal_text.publication_date,
         "nature": legal_text.nature,
@@ -157,7 +165,7 @@ def _task_payload(task):
         "is_late": _task_is_late(task),
         "legal_text_id": legal_text.id if legal_text else None,
         "legal_text_match_id": task.company_match_id,
-        "legal_text_title": legal_text.title if legal_text else "",
+        "legal_text_title": _clean_display_text(legal_text.title) if legal_text else "",
         "created_at": task.created_at,
     }
 
@@ -224,7 +232,7 @@ def _search_result_payload(match):
     return {
         "id": match.id,
         "match_id": match.id,
-        "title": legal_text.title
+        "title": _clean_display_text(legal_text.title)
         or legal_text.normalized_title
         or "Texte réglementaire",
         "nature": legal_text.nature,
@@ -419,6 +427,22 @@ class ManagerLegalTextListView(APIView):
             else:
                 matches = matches.filter(matched_domain_keys__contains=[company_domain])
 
+        journal = (request.query_params.get("journal") or "").strip()
+        if journal:
+            journal_match = re.search(r"(\d{4})(\d{3})$", journal)
+            if journal_match:
+                matches = matches.filter(
+                    legal_text__issue_year=int(journal_match.group(1)),
+                    legal_text__journal_number=str(int(journal_match.group(2))),
+                )
+            else:
+                year = request.query_params.get("journal_year")
+                number = request.query_params.get("journal_number")
+                if year:
+                    matches = matches.filter(legal_text__issue_year=year)
+                if number and number.isdigit():
+                    matches = matches.filter(legal_text__journal_number=str(int(number)))
+
         matches = _apply_legal_text_search(matches, request.query_params.get("search"))
 
         matches = (
@@ -534,6 +558,8 @@ class ManagerLegalTextAssignView(APIView):
             parsed_date = parse_date(raw_due_date)
             if parsed_date:
                 due_date = timezone.make_aware(datetime.combine(parsed_date, time.min))
+        if due_date and timezone.is_naive(due_date):
+            due_date = timezone.make_aware(due_date)
         if raw_due_date and due_date is None:
             return Response(
                 {"due_date": "Invalid due date."}, status=status.HTTP_400_BAD_REQUEST
@@ -920,6 +946,9 @@ class ManagerPerformanceView(APIView):
 
 
 def _available_company_domains_for_company(company):
+    if not company.sectors.exists():
+        return CompanyDomain.objects.filter(is_active=True)
+
     sector_domain_ids = CompanyDomain.objects.filter(
         sectors__in=company.sectors.all(), is_active=True
     ).values_list("id", flat=True)

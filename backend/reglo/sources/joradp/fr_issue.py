@@ -9,11 +9,31 @@ PAGE_START_RE = re.compile(
     r"(?=JOURNAL OFFICIEL DE LA REPUBLIQUE ALGERIENNE N[°º]\s*\d+\n.+\n.+\n\d{1,3}\n)",
     re.IGNORECASE,
 )
-PAGE_HEADER_RE = re.compile(
-    r"^JOURNAL OFFICIEL DE LA REPUBLIQUE ALGERIENNE N[°º]\s*\d+$",
+PAGE_HEADER_PATTERN = (
+    r"JOURNAL\s+OFFICIEL\s+DE\s+LA\s+REPUBLIQUE\s+ALGERIENNE"
+    r"\s+N[°º]\s*[\d%OIl]+(?:\b|[^\w])"
+)
+PAGE_HEADER_ANYWHERE_RE = re.compile(
+    rf"\b{PAGE_HEADER_PATTERN}",
     re.IGNORECASE,
 )
 PAGE_NUMBER_RE = re.compile(r"^\d{1,3}$")
+PAGE_NUMBER_PREFIX_RE = re.compile(
+    r"^\s*(\d{1,3})\s+JOURNAL\s+OFFICIEL\b",
+    re.IGNORECASE,
+)
+PAGE_NUMBER_SUFFIX_RE = re.compile(
+    r"\bN[°º]\s*[\d%OIl]+\s+(\d{1,3})\s*$",
+    re.IGNORECASE,
+)
+DATE_LINE_RE = re.compile(
+    r"^(?:correspondant\s+au\s+)?(?:\d{1,2}|aouel|1er)?\s*(?:"
+    r"janvier|fevrier|février|mars|avril|mai|juin|juillet|aout|août|septembre|"
+    r"octobre|novembre|decembre|décembre|moharram|safar|rabie|joumada|rajab|"
+    r"chaabane|chaâbane|ramadhan|chaoual|dhou|hidja|kaada|kaâda|ethania|oula"
+    r")(?:\s+[A-Za-zÀ-ÿ'’]+){0,4}\s+\d{4}$",
+    re.IGNORECASE,
+)
 
 
 @dataclass(slots=True)
@@ -40,14 +60,100 @@ def _collapse_spaced_caps(line: str) -> str:
     return stripped
 
 
+def _is_page_header_line(line: str) -> bool:
+    return bool(PAGE_HEADER_ANYWHERE_RE.search(_collapse_spaced_caps(line)))
+
+
+def _looks_like_page_date(line: str) -> bool:
+    return bool(DATE_LINE_RE.search(line))
+
+
+def _line_page_number(line: str) -> int | None:
+    stripped = _collapse_spaced_caps(line)
+    if PAGE_NUMBER_RE.fullmatch(stripped):
+        return int(stripped)
+
+    prefix_match = PAGE_NUMBER_PREFIX_RE.match(stripped)
+    if prefix_match:
+        return int(prefix_match.group(1))
+
+    suffix_match = PAGE_NUMBER_SUFFIX_RE.search(stripped)
+    if suffix_match:
+        return int(suffix_match.group(1))
+
+    return None
+
+
+def _extract_page_number(lines: list[str]) -> int | None:
+    for line in lines[:5]:
+        page_number = _line_page_number(line)
+        if page_number is not None:
+            return page_number
+    return None
+
+
+def _header_start_index(lines: list[str], header_index: int) -> int:
+    start = header_index
+    cursor = header_index - 1
+    while cursor >= 0 and header_index - cursor <= 3:
+        previous_line = lines[cursor].strip()
+        if not previous_line:
+            cursor -= 1
+            continue
+        if _line_page_number(previous_line) is not None or _looks_like_page_date(
+            previous_line
+        ):
+            start = cursor
+            cursor -= 1
+            continue
+        break
+    return start
+
+
+def _line_based_page_starts(text: str) -> tuple[list[str], list[int]]:
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    starts: list[int] = []
+
+    for index, line in enumerate(lines):
+        if not _is_page_header_line(line):
+            continue
+        start = _header_start_index(lines, index)
+        if starts and start <= starts[-1]:
+            continue
+        starts.append(start)
+
+    return lines, starts
+
+
+def _pages_from_line_starts(lines: list[str], starts: list[int]) -> list[PageEntry]:
+    pages: list[PageEntry] = []
+    prefix = "\n".join(lines[: starts[0]]).strip()
+    if prefix:
+        pages.append((None, _normalize_text(prefix)))
+
+    for index, start in enumerate(starts):
+        end = starts[index + 1] if index + 1 < len(starts) else len(lines)
+        page_lines = lines[start:end]
+        page_number = _extract_page_number(page_lines)
+        pages.append((page_number, _normalize_text("\n".join(page_lines))))
+
+    return pages
+
+
 def split_issue_into_pages(text: str) -> list[PageEntry]:
     """Split one extracted JORADP issue text into logical page chunks."""
 
     normalized = text.replace("\r\n", "\n").replace("\r", "\n").replace("\x0c", "\n")
     matches = list(PAGE_START_RE.finditer(normalized))
+    lines, starts = _line_based_page_starts(normalized)
+
+    if starts and len(starts) > len(matches):
+        return _pages_from_line_starts(lines, starts)
 
     if not matches:
-        return [(None, _normalize_text(normalized))]
+        if not starts:
+            return [(None, _normalize_text(normalized))]
+        return _pages_from_line_starts(lines, starts)
 
     pages: list[PageEntry] = []
     prefix = normalized[: matches[0].start()].strip()
@@ -74,13 +180,19 @@ def _strip_page_chrome(page_text: str) -> list[str]:
     lines = [_collapse_spaced_caps(line) for line in lines if line.strip()]
 
     start = 0
-    if lines and PAGE_HEADER_RE.match(lines[0]):
-        start = 1
-        while start < len(lines) and start < 4:
-            if PAGE_NUMBER_RE.fullmatch(lines[start]):
+    header_index = next(
+        (index for index, line in enumerate(lines[:4]) if _is_page_header_line(line)),
+        None,
+    )
+    if header_index is not None:
+        start = header_index + 1
+        while start < len(lines) and start < 6:
+            if _line_page_number(lines[start]) is not None or _looks_like_page_date(
+                lines[start]
+            ):
                 start += 1
-                break
-            start += 1
+                continue
+            break
 
     content = lines[start:]
     while content and PAGE_NUMBER_RE.fullmatch(content[-1]):

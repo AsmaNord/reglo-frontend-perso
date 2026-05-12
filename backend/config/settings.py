@@ -187,3 +187,12 @@ EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "true").lower() in {"1", "true", "yes
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@reglo.local")
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
 FREE_LICENSE_MAX_COMPANY_USERS = int(os.getenv("FREE_LICENSE_MAX_COMPANY_USERS", "3"))
+
+# JORADP downloader SSL verification. Keep true in production; local developers can
+# set JORADP_VERIFY_SSL=false if their machine cannot validate the JORADP chain.
+JORADP_VERIFY_SSL = os.getenv("JORADP_VERIFY_SSL", "true").lower() in {
+    "1",
+    "true",
+    "yes",
+}
+JORADP_CA_BUNDLE = os.getenv("JORADP_CA_BUNDLE", "")

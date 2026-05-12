@@ -144,10 +144,9 @@ def get_company_domain_match_candidates(
 
 
 def refresh_company_legal_text_matches(company: Company) -> None:
-    CompanyLegalTextMatch.objects.filter(company=company).delete()
-
     company_domains = list(company.company_domains.all())
     if not company_domains:
+        CompanyLegalTextMatch.objects.filter(company=company).delete()
         return
 
     legal_texts = (
@@ -157,7 +156,7 @@ def refresh_company_legal_text_matches(company: Company) -> None:
     )
 
     company_domain_keys = {company_domain.key for company_domain in company_domains}
-    new_matches: list[CompanyLegalTextMatch] = []
+    seen_legal_text_ids: set[int] = set()
 
     for legal_text in legal_texts:
         matching_domain_matches = [
@@ -168,32 +167,34 @@ def refresh_company_legal_text_matches(company: Company) -> None:
         if not matching_domain_matches:
             continue
 
-        new_matches.append(
-            CompanyLegalTextMatch(
-                company=company,
-                legal_text=legal_text,
-                confidence=max(
+        seen_legal_text_ids.add(legal_text.id)
+        CompanyLegalTextMatch.objects.update_or_create(
+            company=company,
+            legal_text=legal_text,
+            defaults={
+                "confidence": max(
                     domain_match.confidence for domain_match in matching_domain_matches
                 ),
-                matched_domain_keys=sorted(
+                "matched_domain_keys": sorted(
                     {
                         domain_match.company_domain.key
                         for domain_match in matching_domain_matches
                     }
                 ),
-                reason_codes=sorted(
+                "reason_codes": sorted(
                     {
                         reason_code
                         for domain_match in matching_domain_matches
                         for reason_code in domain_match.reason_codes
                     }
                 ),
-                review_required=legal_text.review_required,
-            )
+                "review_required": legal_text.review_required,
+            },
         )
 
-    if new_matches:
-        CompanyLegalTextMatch.objects.bulk_create(new_matches)
+    CompanyLegalTextMatch.objects.filter(company=company).exclude(
+        legal_text_id__in=seen_legal_text_ids
+    ).delete()
 
 
 def refresh_legal_text_relevance(legal_text: LegalTextRecord) -> None:

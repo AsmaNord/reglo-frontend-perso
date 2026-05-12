@@ -110,11 +110,11 @@ class Task(models.Model):
 class Notification(models.Model):
     TYPES = [
         ('ASSIGNMENT', 'Nouvelle Mission'),
-        ('REJECTION', 'Correction Requise'),
-        ('URGENT', 'Priorité Haute'),
         ('SUBMISSION', 'Rapport à Valider'),
-        ('REMINDER', 'Échéance'),
-        ('STATS', 'Statistiques'),
+        ('NEW_JOURNAL', 'Nouveau Journal Officiel'),
+        ('IMPORT_WARNING', "Avertissement d'import"),
+        ('IMPORT_SUCCESS', 'Import réussi'),
+        ('SYSTEM_ALERT', 'Alerte système'),
     ]
 
     user = models.ForeignKey(
@@ -122,8 +122,17 @@ class Notification(models.Model):
         on_delete=models.CASCADE, 
         related_name="notifications"
     )
-    notification_type = models.CharField(max_length=20, choices=TYPES)
+    company = models.ForeignKey(
+        Company,
+        on_delete=models.CASCADE,
+        related_name="notifications",
+        null=True,
+        blank=True,
+    )
+    title = models.CharField(max_length=255, blank=True)
+    notification_type = models.CharField(max_length=40, choices=TYPES)
     message = models.TextField()
+    metadata = models.JSONField(default=dict, blank=True)
     
     # Lien vers la Task pour permettre de cliquer et d'ouvrir la modale en Frontend
     task = models.ForeignKey(
