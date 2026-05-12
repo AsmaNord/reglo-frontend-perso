@@ -5,7 +5,10 @@ import { Picker } from '@react-native-picker/picker';
 import api from '../api/client';
 
 export default function RegulationDetailScreen({ route, navigation }) {
-  const { matchId } = route.params;
+  // Récupération sécurisée de l'ID du texte (on vérifie item.legal_text?.id en priorité)
+  const { matchId, item } = route.params;
+  const legalTextId = item?.legal_text?.id || item?.id || matchId;
+
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [team, setTeam] = useState([]);
@@ -16,14 +19,16 @@ export default function RegulationDetailScreen({ route, navigation }) {
   useEffect(() => {
     fetchDetail();
     fetchTeam();
-  }, [matchId]);
+  }, [legalTextId]); // Utilise l'ID du texte juridique pour le rafraîchissement
 
   const fetchDetail = async () => {
     try {
-      const detail = await api.get(`/manager/legal-texts/${matchId}/`);
+      // Utilisation de l'URL alignée avec le Web : /manager/legal-texts/{id}/
+      const detail = await api.get(`/manager/legal-texts/${legalTextId}/`);
       setData(detail);
-    } catch {
-      Alert.alert('Erreur', 'Impossible de charger le détail');
+    } catch (err) {
+      console.error("Erreur API détail:", err);
+      Alert.alert('Erreur', 'Impossible de charger le détail du texte');
     } finally { setLoading(false); }
   };
 
@@ -41,12 +46,14 @@ export default function RegulationDetailScreen({ route, navigation }) {
     }
     setAssigning(true);
     try {
-      await api.post(`/manager/legal-texts/${matchId}/assign/`, assignData);
+      // Assignation basée sur l'ID du texte légal
+      await api.post(`/manager/legal-texts/${legalTextId}/assign/`, assignData);
       Alert.alert('Succès', 'Tâche assignée');
       setShowAssign(false);
       setAssignData({ title: '', description: '', due_date: '', assigned_to: '' });
+      fetchDetail(); // Recharger pour voir la nouvelle tâche
     } catch (err) {
-      Alert.alert('Erreur', err.message);
+      Alert.alert('Erreur', "Échec de l'assignation");
     } finally { setAssigning(false); }
   };
 
@@ -60,7 +67,7 @@ export default function RegulationDetailScreen({ route, navigation }) {
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.headerCard}>
-        <Text style={styles.title}>{lt.title || 'Sans titre'}</Text>
+        <Text style={styles.title}>{lt.title || lt.normalized_title || 'Sans titre'}</Text>
         <View style={styles.metaRow}>
           {lt.institution && <View style={styles.metaItem}><Building size={14} color="#94a39b" /><Text style={styles.metaText}>{lt.institution}</Text></View>}
           {lt.nature && <View style={styles.metaItem}><Bookmark size={14} color="#94a39b" /><Text style={styles.metaText}>{lt.nature}</Text></View>}
@@ -69,10 +76,10 @@ export default function RegulationDetailScreen({ route, navigation }) {
         {lt.text_reference && <Text style={styles.ref}>Réf: {lt.text_reference}</Text>}
       </View>
 
-      {lt.raw_text && (
+      {(lt.raw_text || lt.content) && (
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Contenu</Text>
-          <Text style={styles.bodyText} numberOfLines={20}>{lt.raw_text}</Text>
+          <Text style={styles.bodyText} numberOfLines={20}>{lt.raw_text || lt.content}</Text>
         </View>
       )}
 
@@ -93,12 +100,12 @@ export default function RegulationDetailScreen({ route, navigation }) {
               <Picker selectedValue={assignData.assigned_to} onValueChange={(v) => setAssignData({ ...assignData, assigned_to: v })} style={styles.picker}>
                 <Picker.Item label="Sélectionner un membre..." value="" />
                 {team.filter(m => m.role === 'ANALYSTE').map(m => (
-                  <Picker.Item key={m.id} label={`${m.email} (${m.role})`} value={m.id} />
+                  <Picker.Item key={m.id} label={`${m.email}`} value={m.id} />
                 ))}
               </Picker>
             </View>
             <TouchableOpacity style={styles.submitBtn} onPress={handleAssign} disabled={assigning}>
-              {assigning ? <ActivityIndicator color="#fff" /> : <><Send size={16} color="#fff" /><Text style={styles.submitBtnText}>Assigner</Text></>}
+              {assigning ? <ActivityIndicator color="#fff" /> : <><Send size={16} color="#fff" /><Text style={styles.submitBtnText}>Confirmer</Text></>}
             </TouchableOpacity>
           </View>
         )}
@@ -110,12 +117,12 @@ export default function RegulationDetailScreen({ route, navigation }) {
             <TouchableOpacity key={task.id} style={styles.taskCard} onPress={() => navigation.navigate('TaskDetail', { taskId: task.id, task })}>
               <View style={styles.taskHeader}>
                 <Text style={styles.taskTitle}>{task.title}</Text>
-                <View style={[styles.statusBadge, { backgroundColor: task.status === 'completed' ? '#d4f5e2' : task.status === 'in_progress' ? '#fff3cd' : task.status === 'validated' ? '#d4f5e2' : task.status === 'rejected' ? '#fde8e8' : '#f8faf9' }]}>
-                  <Text style={[styles.statusText, { color: task.status === 'completed' ? '#2da464' : task.status === 'rejected' ? '#e53935' : '#66706b' }]}>{task.status}</Text>
+                <View style={[styles.statusBadge, { backgroundColor: task.status === 'completed' || task.status === 'validated' ? '#d4f5e2' : task.status === 'rejected' ? '#fde8e8' : '#fff3cd' }]}>
+                  <Text style={[styles.statusText, { color: task.status === 'completed' || task.status === 'validated' ? '#2da464' : task.status === 'rejected' ? '#e53935' : '#856404' }]}>{task.status}</Text>
                 </View>
               </View>
               {task.assigned_to_email && (
-                <View style={styles.metaRow}>
+                <View style={[styles.metaRow, { marginTop: 8 }]}>
                   <User size={12} color="#94a39b" />
                   <Text style={styles.metaText}>{task.assigned_to_email}</Text>
                 </View>
@@ -153,9 +160,9 @@ const styles = StyleSheet.create({
   submitBtn: { backgroundColor: '#001a0d', padding: 14, borderRadius: 12, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8 },
   submitBtnText: { color: '#fff', fontWeight: 'bold', fontSize: 15 },
   emptyText: { color: '#94a39b', textAlign: 'center', padding: 20 },
-  taskCard: { backgroundColor: '#fff', borderRadius: 16, padding: 16, marginBottom: 10, borderWidth: 1, borderColor: '#eef2f0' },
+  taskCard: { backgroundColor: '#fff', borderRadius: 16, padding: 16, marginBottom: 10, borderWidth: 1, borderColor: '#eef2f0', position: 'relative' },
   taskHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  taskTitle: { fontSize: 15, fontWeight: '600', color: '#001a0d', flex: 1, marginRight: 10 },
+  taskTitle: { fontSize: 15, fontWeight: '600', color: '#001a0d', flex: 1, marginRight: 40 },
   statusBadge: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 8 },
   statusText: { fontSize: 11, fontWeight: '700', textTransform: 'uppercase' },
 });

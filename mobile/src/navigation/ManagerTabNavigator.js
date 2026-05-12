@@ -200,7 +200,7 @@ function GlobalSearch({ visible, onClose }) {
       } else {
         setResults([]);
       }
-    }, 300); // Le fameux délai "debounce" pour ne pas saturer ton API Django
+    }, 300);
 
     return () => clearTimeout(delayDebounceFn);
   }, [query]);
@@ -232,8 +232,8 @@ function GlobalSearch({ visible, onClose }) {
                 style={{ padding: 15, borderBottomWidth: 1, borderBottomColor: '#f8faf9' }}
                 onPress={() => {
                   onClose();
-                  // Ici on naviguera vers le détail, mais testons d'abord l'affichage
-                  console.log("Navigation vers :", item.title);
+                  // CORRECTION : Utiliser matchId et passer l'item complet pour la cohérence avec RegulationDetailScreen
+                  navigation.navigate('RegulationDetail', { matchId: item.match_id, item });
                 }}
               >
                 <Text style={{ fontWeight: 'bold', color: '#001a0d' }}>{item.title}</Text>
@@ -252,7 +252,6 @@ export default function ManagerTabNavigator() {
   const isManager = userRole === 'MANAGER';
   const insets = useSafeAreaInsets();
   
-  // CORRECTION : L'état doit être ICI, à l'intérieur du composant
   const [isSearchVisible, setIsSearchVisible] = useState(false);
 
   return (
@@ -279,7 +278,7 @@ export default function ManagerTabNavigator() {
           backgroundColor: '#fff',
           elevation: 0,
           shadowOpacity: 0,
-          height: 80 + insets.top, // Ajusté pour le safe area
+          height: 80 + insets.top,
         },
         
         headerTitle: () => (
@@ -315,7 +314,6 @@ export default function ManagerTabNavigator() {
         ),
       })}
     >
-      {/* Suppression des headerTitle individuels pour garder la barre de recherche partout */}
       <Tab.Screen name="Dashboard" component={HomeScreen} />
       <Tab.Screen name="Veille" component={RegulationsScreen} />
       <Tab.Screen name="Tâches" component={TasksScreen} />
