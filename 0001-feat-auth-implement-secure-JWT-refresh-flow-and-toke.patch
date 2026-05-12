@@ -1,0 +1,358 @@
+From e3eb88107c818f1b2b658855ba1a784fe103b64b Mon Sep 17 00:00:00 2001
+From: Esma <asmaelmokretar19@gmail.com>
+Date: Mon, 11 May 2026 20:18:13 +0100
+Subject: [PATCH 1/7] feat(auth): implement secure JWT refresh flow and token
+ rotation
+
+---
+ backend/config/settings.py                    | 17 +++-
+ frontend/src/api/axiosConfig.js               | 50 ++++++++++--
+ .../src/pages/manager/RegulationDetail.css    | 80 +++++++++++++++++++
+ .../src/pages/manager/RegulationDetail.jsx    | 73 +++++++++++++----
+ 4 files changed, 194 insertions(+), 26 deletions(-)
+
+diff --git a/backend/config/settings.py b/backend/config/settings.py
+index 9ec9445..7fcbe11 100644
+--- a/backend/config/settings.py
++++ b/backend/config/settings.py
+@@ -10,9 +10,11 @@ For the full list of settings and their values, see
+ https://docs.djangoproject.com/en/5.2/ref/settings/
+ """
+ 
+-import os  # Add this
++import os
+ from pathlib import Path
+-from dotenv import load_dotenv  # Add this
++from dotenv import load_dotenv
++
++from datetime import timedelta
+ 
+ # Load the .env file from the root directory
+ load_dotenv()
+@@ -30,7 +32,7 @@ SECRET_KEY = "django-insecure-dc&dk-@#s_hgs5xn^8&(32b(=82ql(@glpc(!frbzoc#qjsbxi
+ # SECURITY WARNING: don't run with debug turned on in production!
+ DEBUG = True
+ 
+-ALLOWED_HOSTS = ['127.0.0.1', 'localhost', '192.168.68.66']
++ALLOWED_HOSTS = ["127.0.0.1", "localhost", "192.168.68.66"]
+ 
+ 
+ # Application definition
+@@ -45,6 +47,7 @@ INSTALLED_APPS = [
+     "corsheaders",
+     "rest_framework",
+     "rest_framework_simplejwt",
++    "rest_framework_simplejwt.token_blacklist",
+     "apps.core",
+     "apps.regulatory",
+     "apps.alerts.apps.AlertsConfig",
+@@ -187,3 +190,11 @@ EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "true").lower() in {"1", "true", "yes
+ DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@reglo.local")
+ FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
+ FREE_LICENSE_MAX_COMPANY_USERS = int(os.getenv("FREE_LICENSE_MAX_COMPANY_USERS", "3"))
++
++SIMPLE_JWT = {
++    "ACCESS_TOKEN_LIFETIME": timedelta(minutes=15),
++    "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
++    "ROTATE_REFRESH_TOKENS": True,  # Très important pour la sécurité
++    "BLACKLIST_AFTER_ROTATION": True,  # Invalide l'ancien token dès qu'on en génère un nouveau
++    "AUTH_HEADER_TYPES": ("Bearer",),
++}
+diff --git a/frontend/src/api/axiosConfig.js b/frontend/src/api/axiosConfig.js
+index 2c623d1..7fefa21 100644
+--- a/frontend/src/api/axiosConfig.js
++++ b/frontend/src/api/axiosConfig.js
+@@ -1,21 +1,55 @@
+ import axios from 'axios';
+ 
+ const axiosInstance = axios.create({
+-    baseURL: 'http://127.0.0.1:8000/api/', // Backend Django
++    baseURL: 'http://127.0.0.1:8000/api/',
+ });
+ 
++// 1. Intercepteur de REQUÊTE
+ axiosInstance.interceptors.request.use((config) => {
+-    // On récupère le jeton 'token' lors du login
+     const token = localStorage.getItem('token');
+-    
+     if (token) {
+-        // Changement ici : On utilise 'Bearer' pour les jetons access/refresh
+         config.headers.Authorization = `Bearer ${token}`;
+     }
+-    
+     return config;
+-}, (error) => {
+-    return Promise.reject(error);
+-});
++}, (error) => Promise.reject(error));
++
++// 2. NOUVEAU : Intercepteur de RÉPONSE
++axiosInstance.interceptors.response.use(
++    (response) => response,
++    async (error) => {
++        const originalRequest = error.config;
++
++        console.log("ERREUR DÉTECTÉE :", error.response?.status); // Vérifie si on capte bien le 401
++
++        if ((error.response?.status === 401 || error.response?.status === 403) && !originalRequest._retry) {
++            originalRequest._retry = true;
++            console.log("TENTATIVE DE REFRESH...");
++
++            try {
++                const refreshToken = localStorage.getItem('refresh_token');
++                console.log("REFRESH TOKEN UTILISÉ :", refreshToken);
++
++                // Utilise AXIOS (le module de base) ici pour éviter de boucler sur l'intercepteur
++                const res = await axios.post('http://127.0.0.1:8000/api/token/refresh/', {
++                    refresh: refreshToken,
++                });
++
++                if (res.status === 200) {
++                    console.log("REFRESH RÉUSSI ! NOUVEAU TOKEN :", res.data.access);
++                    localStorage.setItem('token', res.data.access);
++                    axiosInstance.defaults.headers.common['Authorization'] = `Bearer ${res.data.access}`;
++                    originalRequest.headers['Authorization'] = `Bearer ${res.data.access}`;
++                    return axiosInstance(originalRequest);
++                }
++            } catch (refreshError) {
++                console.error("ÉCHEC CRITIQUE DU REFRESH :", refreshError);
++                localStorage.clear();
++                window.location.href = '/login';
++                return Promise.reject(refreshError);
++            }
++        }
++        return Promise.reject(error);
++    }
++);
+ 
+ export default axiosInstance;
+\ No newline at end of file
+diff --git a/frontend/src/pages/manager/RegulationDetail.css b/frontend/src/pages/manager/RegulationDetail.css
+index 170ea7c..5f73b4f 100644
+--- a/frontend/src/pages/manager/RegulationDetail.css
++++ b/frontend/src/pages/manager/RegulationDetail.css
+@@ -329,4 +329,84 @@
+     display: flex;
+     align-items: center;
+     gap: 12px;
++}
++
++/* Segmented Control Styling */
++.segmented-control {
++    display: flex;
++    background: #f1f3f2;
++    padding: 4px;
++    border-radius: 12px;
++    border: 1px solid #eef2f0;
++}
++
++.segment-btn {
++    border: none;
++    background: transparent;
++    padding: 8px 16px;
++    border-radius: 8px;
++    font-size: 14px;
++    font-weight: 600;
++    color: #66706b;
++    cursor: pointer;
++    display: flex;
++    align-items: center;
++    gap: 8px;
++    transition: all 0.2s ease;
++}
++
++.segment-btn.active.all {
++    background: white;
++    color: #2da464;
++    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
++}
++
++.segment-btn.active.critical {
++    background: #d27a3b;
++    color: white;
++    box-shadow: 0 2px 8px rgba(229, 57, 53, 0.2);
++}
++
++.segment-btn:not(.active):hover {
++    color: #001a0d;
++}
++
++/* Toast Notification Styles */
++.toast-message {
++    position: fixed;
++    bottom: 30px;
++    left: 50%;
++    transform: translateX(-50%);
++    z-index: 1000;
++    display: flex;
++    align-items: center;
++    gap: 12px;
++    padding: 12px 24px;
++    border-radius: 12px;
++    font-weight: 600;
++    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
++    min-width: 300px;
++}
++
++.toast-message.success {
++    background: #f0fdf4;
++    color: #2da464;
++    border: 1px solid #2da464;
++}
++
++.toast-message.error {
++    background: #fff5f5;
++    color: #e53935;
++    border: 1px solid #e53935;
++}
++
++.toast-message button {
++    background: transparent;
++    border: none;
++    color: currentColor;
++    cursor: pointer;
++    margin-left: auto;
++    display: flex;
++    align-items: center;
++    opacity: 0.7;
+ }
+\ No newline at end of file
+diff --git a/frontend/src/pages/manager/RegulationDetail.jsx b/frontend/src/pages/manager/RegulationDetail.jsx
+index 8b1106f..b03e140 100644
+--- a/frontend/src/pages/manager/RegulationDetail.jsx
++++ b/frontend/src/pages/manager/RegulationDetail.jsx
+@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
+ import { useParams } from 'react-router-dom';
+ import { motion, AnimatePresence } from 'framer-motion';
+ // J'ai ajouté Share2, Printer, et FileDown
+-import { ArrowLeft, Search, AlertTriangle, UserPlus, Calendar, CheckCircle2, ShieldCheck, Share2, Printer, FileDown } from 'lucide-react';
++import { ArrowLeft, Search, AlertTriangle, UserPlus, Calendar, CheckCircle2, ShieldCheck, Share2, Printer, FileDown, X } from 'lucide-react';
+ import axiosInstance from '../../api/axiosConfig';
+ import './RegulationDetail.css';
+ 
+@@ -21,6 +21,17 @@ const RegulationDetail = () => {
+     const [message, setMessage] = useState('');
+     const [error, setError] = useState('');
+ 
++    // Timer pour effacer le toast message automatiquement
++    useEffect(() => {
++        if (message || error) {
++            const timer = setTimeout(() => {
++                setMessage('');
++                setError('');
++            }, 3000);
++            return () => clearTimeout(timer);
++        }
++    }, [message, error]);
++
+     useEffect(() => {
+         const fetchDetail = async () => {
+             try {
+@@ -140,6 +151,34 @@ const RegulationDetail = () => {
+             initial={{ opacity: 0, x: 20 }}
+             animate={{ opacity: 1, x: 0 }}
+         >
++            {/* --- TOAST NOTIFICATIONS --- */}
++            <AnimatePresence>
++                {message && (
++                    <motion.div 
++                        className="toast-message success"
++                        initial={{ opacity: 0, y: 50, x: '-50%' }}
++                        animate={{ opacity: 1, y: 0, x: '-50%' }}
++                        exit={{ opacity: 0, scale: 0.95, x: '-50%' }}
++                    >
++                        <CheckCircle2 size={18} />
++                        <span>{message}</span>
++                        <button onClick={() => setMessage('')}><X size={14} /></button>
++                    </motion.div>
++                )}
++                {error && (
++                    <motion.div 
++                        className="toast-message error"
++                        initial={{ opacity: 0, y: 50, x: '-50%' }}
++                        animate={{ opacity: 1, y: 0, x: '-50%' }}
++                        exit={{ opacity: 0, scale: 0.95, x: '-50%' }}
++                    >
++                        <AlertTriangle size={18} />
++                        <span>{error}</span>
++                        <button onClick={() => setError('')}><X size={14} /></button>
++                    </motion.div>
++                )}
++            </AnimatePresence>
++
+             <div className="detail-nav">
+                 <button className="back-btn" onClick={() => window.history.back()}>
+                     <ArrowLeft size={18} /> Retour au flux
+@@ -185,13 +224,10 @@ const RegulationDetail = () => {
+                 </div>
+             </header>
+ 
+-            {message && <p className="success-message">{message}</p>}
+-            {error && <p className="error-message">{error}</p>}
+-
+             {/* --- AMÉLIORATION 2 : Barre d'analyse unifiée --- */}
+             <div className="analysis-section-container">
+                 <h3 className="analysis-title">Analyser les sections</h3>
+-                <div className="analysis-toolbar unified"> {/* Ajout de la classe unified */}
++                <div className="analysis-toolbar unified">
+                     <div className="search-box">
+                         <Search size={18} />
+                         <input
+@@ -201,13 +237,21 @@ const RegulationDetail = () => {
+                         />
+                     </div>
+ 
+-                    <button
+-                        className={`filter-crit-btn ${filterCritique ? 'active' : ''}`}
+-                        onClick={() => setFilterCritique(!filterCritique)}
+-                    >
+-                        <AlertTriangle size={18} />
+-                        {filterCritique ? "Alertes Critiques Uniquement" : "Toutes les sections"}
+-                    </button>
++                    {/* Segmented Control pour le filtrage */}
++                    <div className="segmented-control">
++                        <button 
++                            className={`segment-btn ${!filterCritique ? 'active all' : ''}`}
++                            onClick={() => setFilterCritique(false)}
++                        >
++                            Toutes
++                        </button>
++                        <button 
++                            className={`segment-btn ${filterCritique ? 'active critical' : ''}`}
++                            onClick={() => setFilterCritique(true)}
++                        >
++                            <AlertTriangle size={14} /> Critiques
++                        </button>
++                    </div>
+                 </div>
+             </div>
+             {/* ----------------------------------------------- */}
+@@ -245,7 +289,7 @@ const RegulationDetail = () => {
+                                             // --- AMÉLIORATION 3 : Champs d'assignation épurés ---
+                                             <>
+                                                 <div className="assign-field">
+-                                                    <label>Responsable</label> {/* Icône retirée */}
++                                                    <label>Responsable</label>
+                                                     <select
+                                                         value={(assignments[section.id] || {}).assigned_to || ""}
+                                                         onChange={(e) => handleAssignmentChange(section.id, "assigned_to", e.target.value)}
+@@ -263,7 +307,7 @@ const RegulationDetail = () => {
+                                                 </div>
+ 
+                                                 <div className="assign-field">
+-                                                    <label>Échéance</label> {/* Icône retirée */}
++                                                    <label>Échéance</label>
+                                                     <input
+                                                         type="date"
+                                                         value={(assignments[section.id] || {}).due_date || ""}
+@@ -275,7 +319,6 @@ const RegulationDetail = () => {
+                                                     <CheckCircle2 size={18} /> Confirmer
+                                                 </button>
+                                             </>
+-                                            // ----------------------------------------------------
+                                         ) : (
+                                             <div className="no-analyst-warning">
+                                                 <AlertTriangle size={18} />
+-- 
+2.34.1
+
