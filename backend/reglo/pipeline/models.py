@@ -10,6 +10,7 @@ class DownloadResult:
     path: Optional[Path] = None
     status_code: Optional[int] = None
     error: Optional[str] = None
+    status: str = "unknown"
 
 
 @dataclass
@@ -19,4 +20,3 @@ class ExtractionResult:
     text_length: int
     requires_ocr: bool = False
     error: Optional[str] = None
-

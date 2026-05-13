@@ -169,10 +169,13 @@ class CoreFlowTests(APITestCase):
         )
 
     def test_business_domain_seed_reuses_existing_label_with_old_key(self):
-        CompanyDomain.objects.create(
-            key="legacy_energy_key",
+        CompanyDomain.objects.filter(key="energy_utilities").delete()
+        CompanyDomain.objects.update_or_create(
             label="Energie et utilités",
-            description="Legacy label",
+            defaults={
+                "key": "legacy_energy_key",
+                "description": "Legacy label",
+            },
         )
 
         seed_business_sectors()
@@ -208,6 +211,86 @@ class CoreFlowTests(APITestCase):
         self.assertEqual(company.verification_status, "VERIFIED")
         self.assertEqual(company.verification_notes, "KYC complete")
         self.assertTrue(manager.is_active)
+
+    def test_admin_user_list_and_edit_use_real_users(self):
+        company = Company.objects.create(name="Client Co")
+        user = User.objects.create_user(
+            username="client@example.com",
+            email="client@example.com",
+            password="StrongPass123",
+            company=company,
+            role="LECTEUR",
+            is_active=True,
+        )
+
+        self.authenticate(self.admin)
+        list_response = self.client.get(reverse("admin-user-list"))
+        self.assertEqual(list_response.status_code, status.HTTP_200_OK)
+        self.assertIn(user.email, [item["email"] for item in list_response.data])
+
+        edit_response = self.client.patch(
+            reverse("admin-user-detail", args=[user.id]),
+            {"first_name": "Nadia", "role": "ANALYSTE", "is_active": False},
+            format="json",
+        )
+
+        self.assertEqual(edit_response.status_code, status.HTTP_200_OK)
+        user.refresh_from_db()
+        self.assertEqual(user.first_name, "Nadia")
+        self.assertEqual(user.role, "ANALYSTE")
+        self.assertFalse(user.is_active)
+
+    def test_admin_company_list_detail_create(self):
+        self.authenticate(self.admin)
+        create_response = self.client.post(
+            reverse("admin-company-list"),
+            {
+                "name": "New Company",
+                "verification_status": "VERIFIED",
+                "subscription_status": "ACTIVE",
+                "sector_ids": [self.sector.id],
+                "company_domain_ids": [self.company_domain.id],
+            },
+            format="json",
+        )
+        self.assertEqual(create_response.status_code, status.HTTP_201_CREATED)
+        company_id = create_response.data["id"]
+        company = Company.objects.get(id=company_id)
+        self.assertTrue(company.registration_number.startswith("REGLO-COMP-"))
+
+        list_response = self.client.get(reverse("admin-company-list"))
+        self.assertEqual(list_response.status_code, status.HTTP_200_OK)
+        self.assertIn("New Company", [item["name"] for item in list_response.data])
+
+        update_response = self.client.patch(
+            reverse("admin-company-detail", args=[company_id]),
+            {"name": "Updated Company", "subscription_status": "SUSPENDED"},
+            format="json",
+        )
+        self.assertEqual(update_response.status_code, status.HTTP_200_OK)
+        company.refresh_from_db()
+        self.assertEqual(company.name, "Updated Company")
+
+    def test_admin_dashboard_returns_real_counts_and_activity(self):
+        User.objects.create_user(
+            username="pending-dashboard@example.com",
+            email="pending-dashboard@example.com",
+            password="StrongPass123",
+            role="MANAGER",
+            is_active=False,
+        )
+        self.authenticate(self.admin)
+        self.client.post(
+            reverse("admin-company-list"),
+            {"name": "Activity Co"},
+            format="json",
+        )
+
+        response = self.client.get(reverse("admin-dashboard"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertGreaterEqual(response.data["cards"]["pending_users"], 1)
+        self.assertGreaterEqual(len(response.data["activities"]), 1)
 
     def test_verified_company_can_activate_subscription(self):
         company = Company.objects.create(name="Acme", verification_status="VERIFIED")

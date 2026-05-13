@@ -11,6 +11,12 @@ from drf_spectacular.views import (
     SpectacularRedocView,
     SpectacularSwaggerView,
 )
+from apps.regulatory.views import (
+    AdminScraperCancelView,
+    AdminScraperRunListView,
+    AdminScraperRunView,
+    AdminScraperSourceListView,
+)
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -20,6 +26,22 @@ urlpatterns = [
     # Apps
     path("api/core/", include("apps.core.urls")),
     path("api/manager/", include("apps.core.manager_urls")),
+    path("api/admin/scraper/run/", AdminScraperRunView.as_view(), name="admin-scraper-run"),
+    path(
+        "api/admin/scraper/runs/",
+        AdminScraperRunListView.as_view(),
+        name="admin-scraper-runs",
+    ),
+    path(
+        "api/admin/scraper/sources/",
+        AdminScraperSourceListView.as_view(),
+        name="admin-scraper-sources",
+    ),
+    path(
+        "api/admin/scraper/cancel/",
+        AdminScraperCancelView.as_view(),
+        name="admin-scraper-cancel",
+    ),
     path("api/regulatory/", include("apps.regulatory.urls")),
     path("api/alerts/", include("apps.alerts.urls")),
     # --- DOCUMENTATION API  ---

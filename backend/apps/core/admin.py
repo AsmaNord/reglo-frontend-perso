@@ -1,5 +1,13 @@
 from django.contrib import admin
-from .models import User, Company, Sector, Domain, CompanyInvitation, CompanyDomain
+from .models import (
+    AdminActivityLog,
+    User,
+    Company,
+    Sector,
+    Domain,
+    CompanyInvitation,
+    CompanyDomain,
+)
 
 
 # On crée une classe de configuration spéciale pour Sector
@@ -53,3 +61,11 @@ admin.site.register(Company, CompanyAdmin)
 admin.site.register(Domain, DomainAdmin)
 admin.site.register(CompanyDomain, CompanyDomainAdmin)
 admin.site.register(CompanyInvitation)
+
+
+@admin.register(AdminActivityLog)
+class AdminActivityLogAdmin(admin.ModelAdmin):
+    list_display = ("activity_type", "title", "actor", "created_at")
+    list_filter = ("activity_type",)
+    search_fields = ("title", "actor__email")
+    readonly_fields = ("created_at",)

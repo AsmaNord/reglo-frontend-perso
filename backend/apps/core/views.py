@@ -7,6 +7,8 @@ from django.utils.crypto import get_random_string
 from django.contrib.auth.tokens import default_token_generator
 from django.utils.http import urlsafe_base64_encode
 from django.utils.encoding import force_bytes
+from django.db import models
+from django.db.models import Count
 
 from rest_framework import exceptions, status
 from rest_framework.permissions import IsAuthenticated
@@ -15,8 +17,19 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from .models import Company, CompanyDomain, CompanyInvitation, Domain, Sector, User
+from .models import (
+    AdminActivityLog,
+    Company,
+    CompanyDomain,
+    CompanyInvitation,
+    Domain,
+    Sector,
+    User,
+)
 from .serializers import (
+    AdminActivityLogSerializer,
+    AdminCompanySerializer,
+    AdminUserSerializer,
     CompanyDomainSerializer,
     CompanyInvitationSerializer,
     CompanySerializer,
@@ -142,6 +155,183 @@ class LoginView(TokenObtainPairView):
 # --- ADMINISTRATION ET VALIDATION (ADMIN/STAFF) ---
 
 
+def is_admin_user(user):
+    return user.is_authenticated and (user.role == "ADMIN" or user.is_staff)
+
+
+def require_admin_response(request):
+    if not is_admin_user(request.user):
+        return Response(
+            {"detail": "Permission refusée."}, status=status.HTTP_403_FORBIDDEN
+        )
+    return None
+
+
+def log_admin_activity(actor, activity_type, title, metadata=None):
+    AdminActivityLog.objects.create(
+        actor=actor if getattr(actor, "is_authenticated", False) else None,
+        activity_type=activity_type,
+        title=title,
+        metadata=metadata or {},
+    )
+
+
+class AdminProfileView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        denied = require_admin_response(request)
+        if denied:
+            return denied
+        return Response(AdminUserSerializer(request.user).data)
+
+
+class AdminUserListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        denied = require_admin_response(request)
+        if denied:
+            return denied
+        users = (
+            User.objects.select_related("company")
+            .prefetch_related("assigned_domains", "assigned_company_domains")
+            .order_by("role", "email")
+        )
+        search = request.query_params.get("search", "").strip()
+        if search:
+            users = users.filter(
+                models.Q(first_name__icontains=search)
+                | models.Q(last_name__icontains=search)
+                | models.Q(email__icontains=search)
+                | models.Q(company__name__icontains=search)
+            )
+        return Response(AdminUserSerializer(users, many=True).data)
+
+
+class AdminUserDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, user_id):
+        denied = require_admin_response(request)
+        if denied:
+            return denied
+        user = get_object_or_404(User, id=user_id)
+        return Response(AdminUserSerializer(user).data)
+
+    def patch(self, request, user_id):
+        denied = require_admin_response(request)
+        if denied:
+            return denied
+        user = get_object_or_404(User, id=user_id)
+        serializer = AdminUserSerializer(user, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+        log_admin_activity(
+            request.user,
+            "USER_MODIFIED",
+            f"Utilisateur modifié : {user.email}",
+            {"user_id": user.id, "email": user.email},
+        )
+        return Response(AdminUserSerializer(user).data)
+
+
+class AdminCompanyListCreateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        denied = require_admin_response(request)
+        if denied:
+            return denied
+        companies = (
+            Company.objects.prefetch_related(
+                "sectors", "subscribed_domains", "company_domains", "users"
+            )
+            .annotate(active_user_count=Count("users"))
+            .order_by("name")
+        )
+        search = request.query_params.get("search", "").strip()
+        if search:
+            companies = companies.filter(
+                models.Q(name__icontains=search)
+                | models.Q(registration_number__icontains=search)
+            )
+        return Response(AdminCompanySerializer(companies, many=True).data)
+
+    def post(self, request):
+        denied = require_admin_response(request)
+        if denied:
+            return denied
+        serializer = AdminCompanySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        company = serializer.save()
+        log_admin_activity(
+            request.user,
+            "COMPANY_ADDED",
+            f"Entreprise ajoutée : {company.name}",
+            {"company_id": company.id},
+        )
+        return Response(
+            AdminCompanySerializer(company).data, status=status.HTTP_201_CREATED
+        )
+
+
+class AdminCompanyDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, company_id):
+        denied = require_admin_response(request)
+        if denied:
+            return denied
+        company = get_object_or_404(Company, id=company_id)
+        return Response(AdminCompanySerializer(company).data)
+
+    def patch(self, request, company_id):
+        denied = require_admin_response(request)
+        if denied:
+            return denied
+        company = get_object_or_404(Company, id=company_id)
+        serializer = AdminCompanySerializer(company, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        company = serializer.save()
+        log_admin_activity(
+            request.user,
+            "COMPANY_MODIFIED",
+            f"Entreprise modifiée : {company.name}",
+            {"company_id": company.id},
+        )
+        return Response(AdminCompanySerializer(company).data)
+
+
+class AdminDashboardView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        denied = require_admin_response(request)
+        if denied:
+            return denied
+        from apps.regulatory.models import LegalTextRecord, ScraperRun, Source
+
+        since = timezone.now() - timezone.timedelta(hours=24)
+        activities = AdminActivityLog.objects.order_by("-created_at")[:20]
+        return Response(
+            {
+                "cards": {
+                    "pending_users": User.objects.filter(is_active=False).count(),
+                    "scraped_texts_24h": LegalTextRecord.objects.filter(
+                        created_at__gte=since
+                    ).count(),
+                    "active_sources": Source.objects.filter(is_active=True).count(),
+                    "system_alerts": ScraperRun.objects.filter(
+                        started_at__gte=since,
+                        status__in=["failed", "unknown"],
+                    ).count(),
+                },
+                "activities": AdminActivityLogSerializer(activities, many=True).data,
+            }
+        )
+
+
 class PendingUsersListView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -172,6 +362,12 @@ class ApproveUserView(APIView):
             user_to_approve.company.save(
                 update_fields=["verification_status", "verified_at"]
             )
+        log_admin_activity(
+            request.user,
+            "USER_VALIDATED",
+            f"Utilisateur validé : {user_to_approve.email}",
+            {"user_id": user_to_approve.id, "company_id": user_to_approve.company_id},
+        )
 
         return Response(
             {"detail": f"L'utilisateur {user_to_approve.email} a été activé."},
@@ -208,6 +404,12 @@ class CompanyVerificationReviewView(APIView):
         )
         serializer.is_valid(raise_exception=True)
         company = serializer.save()
+        log_admin_activity(
+            request.user,
+            "COMPANY_MODIFIED",
+            f"Entreprise modifiée : {company.name}",
+            {"company_id": company.id, "decision": serializer.validated_data["decision"]},
+        )
         return Response(CompanySerializer(company).data)
 
 

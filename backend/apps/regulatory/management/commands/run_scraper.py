@@ -1,41 +1,31 @@
 from django.core.management.base import BaseCommand
-from apps.regulatory.models import Source, Document, DocumentVersion
-from django.utils.timezone import now
+
+from apps.regulatory.scraper_service import run_manual_import, suggest_ocr_mode
 
 
 class Command(BaseCommand):
-    help = "Simule le scraping et enregistre une loi de test"
+    help = "Run one manual JORADP import using the same service as the admin button."
+
+    def add_arguments(self, parser):
+        parser.add_argument("--year", type=int, required=True)
+        parser.add_argument("--language", choices=["fr", "ar"], default="fr")
+        parser.add_argument("--issue-number", type=int, default=None)
+        parser.add_argument("--ocr-mode", choices=["auto", "off", "none", "ask"], default=None)
 
     def handle(self, *args, **options):
-        self.stdout.write(self.style.SUCCESS("--- Début du Scraper Reglo ---"))
-
-        # 1. Création ou récupération de la source
-        source, _ = Source.objects.get_or_create(
-            name="Journal Officiel", defaults={"base_url": "https://www.joradp.dz"}
+        year = options["year"]
+        ocr_mode = options["ocr_mode"] or suggest_ocr_mode(year)
+        result = run_manual_import(
+            year=year,
+            language=options["language"],
+            issue_number=options["issue_number"],
+            ocr_mode=ocr_mode,
         )
 
-        # 2. Simulation d'un document trouvé
-        title = "Décret exécutif n° 26-01"
-
-        doc, created = Document.objects.get_or_create(
-            title=title,
-            source=source,
-            defaults={
-                "publication_date": now().date(),
-                "url": "https://www.joradp.dz/example",
-            },
+        issue = result.get("issue_code") or "latest"
+        self.stdout.write(
+            f"{issue} | status={result['status']} | result={result['result']} | "
+            f"parsed={result['parsed_record_count']}"
         )
-
-        if created:
-            # On ajoute une version textuelle
-            DocumentVersion.objects.create(
-                document=doc,
-                language="fr",
-                extracted_text="Ceci est le texte extrait automatiquement...",
-                version_hash="hash_virtuel_123",
-            )
-            self.stdout.write(self.style.SUCCESS(f"Succès : '{title}' ajouté !"))
-        else:
-            self.stdout.write(self.style.WARNING(f"Info : '{title}' existe déjà."))
-
-        self.stdout.write(self.style.SUCCESS("--- Fin du Scraper ---"))
+        if result.get("error_message"):
+            self.stdout.write(self.style.WARNING(result["error_message"]))

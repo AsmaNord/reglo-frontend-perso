@@ -13,6 +13,9 @@ from reglo.sources.joradp.official_vocab import find_official_authority
 SAMPLE_ISSUE_PATH = Path(
     "/home/notkossai/Projects/pfe/REGLO/backend/data/joradp/txt/fr/2020/F2020020.txt"
 )
+MODERN_HEADER_ISSUE_PATH = Path(
+    "/home/notkossai/Projects/pfe/REGLO/backend/data/joradp/txt/fr/2026/F2026033.txt"
+)
 
 
 class JoradpFrenchParserTests(unittest.TestCase):
@@ -71,6 +74,16 @@ class JoradpFrenchParserTests(unittest.TestCase):
         self.assertEqual(authority["key"], "ministere_sante")
         self.assertEqual(authority["label"], "MINISTERE DE LA SANTE")
 
+    def test_authority_normalization_ignores_short_ocr_noise(self):
+        self.assertIsNone(find_official_authority("N"))
+        self.assertIsNone(find_official_authority("A A"))
+
+        authority = find_official_authority("MINISTERE DE L'ENSEIGNEMENT SUPERIEUR")
+        self.assertIsNotNone(authority)
+        self.assertEqual(
+            authority["key"], "ministere_enseignement_superieur_recherche"
+        )
+
     def test_nature_normalization_handles_plural_individual_decrees(self):
         nature_entry, reference, text_date = extract_nature_reference_date(
             "Décrets exécutifs du 27 Rajab 1441 correspondant au 22 mars 2020 mettant fin aux fonctions de directeurs des transmissions nationales de wilayas."
@@ -118,6 +131,17 @@ class JoradpFrenchParserTests(unittest.TestCase):
             if "le present arrete a pour objet" in (record.normalized_title or "")
         ]
         self.assertEqual(false_titles, [])
+
+    def test_page_splitter_handles_number_before_header_layout(self):
+        text = MODERN_HEADER_ISSUE_PATH.read_text(encoding="utf-8")
+        pages = build_issue_pages(text)
+        records = build_records_from_issue_text(text, 2026)
+
+        self.assertGreater(len(pages), 10)
+        self.assertEqual(pages[0].zone, "cover")
+        self.assertEqual(pages[1].page_number, 2)
+        self.assertNotEqual(pages[1].zone, "cover")
+        self.assertGreaterEqual(len(records), 50)
 
 
 if __name__ == "__main__":

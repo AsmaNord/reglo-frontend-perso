@@ -159,7 +159,15 @@ const ManagerLayout = ({ children }) => {
         }
 
         // 2. Dans tous les cas (lue ou non), on redirige l'utilisateur
-        if (notif.task) {
+        const metadata = notif.metadata || {};
+        const highlightIds = metadata.highlight_legal_text_ids || metadata.highlight_match_ids || [];
+        if (notif.notification_type === 'NEW_JOURNAL') {
+            const params = new URLSearchParams();
+            if (metadata.issue_code) params.set('journal', metadata.issue_code);
+            if (highlightIds.length) params.set('highlight', highlightIds.join(','));
+            setIsNotifOpen(false);
+            navigate(`/regulations?${params.toString()}`);
+        } else if (notif.task) {
             setIsNotifOpen(false); // On ferme le menu après le clic
             navigate(`/tasks?highlight=${notif.task}`);
         }

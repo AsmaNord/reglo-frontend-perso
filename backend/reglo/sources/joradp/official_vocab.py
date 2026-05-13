@@ -873,7 +873,10 @@ def _best_match(
 
     candidates: list[tuple[int, dict[str, Any]]] = []
     for candidate_label, entries in lookup.items():
-        if candidate_label in normalized or normalized in candidate_label:
+        reverse_match_allowed = len(normalized) >= 10 and len(normalized.split()) >= 2
+        if candidate_label in normalized or (
+            reverse_match_allowed and normalized in candidate_label
+        ):
             for entry in entries:
                 candidates.append((len(candidate_label), entry))
 

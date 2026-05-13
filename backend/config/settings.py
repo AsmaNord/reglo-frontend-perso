@@ -198,3 +198,11 @@ SIMPLE_JWT = {
     "BLACKLIST_AFTER_ROTATION": True,  # Invalide l'ancien token dès qu'on en génère un nouveau
     "AUTH_HEADER_TYPES": ("Bearer",),
 }
+# JORADP downloader SSL verification. Keep true in production; local developers can
+# set JORADP_VERIFY_SSL=false if their machine cannot validate the JORADP chain.
+JORADP_VERIFY_SSL = os.getenv("JORADP_VERIFY_SSL", "true").lower() in {
+    "1",
+    "true",
+    "yes",
+}
+JORADP_CA_BUNDLE = os.getenv("JORADP_CA_BUNDLE", "")
