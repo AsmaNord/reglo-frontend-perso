@@ -30,12 +30,14 @@ export default function TeamScreen() {
 
   const members = teamData?.members || [];
   const pendingInvitations = teamData?.pending_invitations || [];
-  const licenseInfo = teamData?.license_info || { used: members.length, limit: 4 };
-  const MAX_FREE_MEMBERS = licenseInfo.limit || 4;
-  const isQuotaReached = members.length >= MAX_FREE_MEMBERS;
+  
+  // LOGIQUE DE QUOTA : 1 (Manager) + Membres + Invitations
+  const MAX_FREE_MEMBERS = 3;
+  const totalOccupied = 1 + members.length + pendingInvitations.length;
+  const isQuotaReached = totalOccupied >= MAX_FREE_MEMBERS;
 
   const handleInvite = async () => {
-    if (!email) return;
+    if (!email || isQuotaReached) return;
     setInviting(true);
     try {
       await api.post('/manager/team/invite/', { email, role, company_domain_ids: selectedDomainIds });
@@ -75,28 +77,28 @@ export default function TeamScreen() {
 
   const renderHeader = () => (
     <View style={styles.headerSection}>
+      <Text style={styles.mainTitle}>Mon Équipe</Text>
+
       <View style={styles.quotaContainer}>
         <View style={styles.quotaTextRow}>
-          <Text style={styles.quotaLabel}>Licences Utilisées</Text>
+          <Text style={styles.quotaLabel}>Licences Gratuites</Text>
           <Text style={[styles.quotaValue, isQuotaReached && styles.textFull]}>
-            {licenseInfo.used || members.length} / {MAX_FREE_MEMBERS}
+            {totalOccupied} / {MAX_FREE_MEMBERS}
           </Text>
         </View>
         <View style={styles.progressBarTrack}>
-          <View style={[styles.progressBarFill, { width: `${Math.min(((licenseInfo.used || members.length) / MAX_FREE_MEMBERS) * 100, 100)}%`, backgroundColor: isQuotaReached ? '#001a0d' : '#2da464' }]} />
+          <View style={[styles.progressBarFill, { width: `${Math.min((totalOccupied / MAX_FREE_MEMBERS) * 100, 100)}%`, backgroundColor: '#f97316' }]} />
         </View>
-        {isQuotaReached && (
-          <View style={styles.premiumTag}>
-            <Crown size={12} color="#f59e0b" />
-            <Text style={styles.premiumTagText}>Quota atteint</Text>
-          </View>
-        )}
+        <View style={styles.premiumTag}>
+          <Crown size={12} color="#001a0d" />
+          <Text style={styles.premiumTagText}>Plan Limité</Text>
+        </View>
       </View>
 
       <View style={[styles.inviteCard, isQuotaReached && styles.cardLocked]}>
         <View style={styles.inviteHeader}>
           <UserPlus size={20} color={isQuotaReached ? '#94a39b' : '#2da464'} />
-          <Text style={styles.inviteTitle}>Inviter un membre</Text>
+          <Text style={styles.inviteTitle}>{isQuotaReached ? "Quota Maximum Atteint" : "Inviter un membre"}</Text>
         </View>
         {!isQuotaReached ? (
           <View>
@@ -130,7 +132,7 @@ export default function TeamScreen() {
         ) : (
           <View style={styles.lockOverlay}>
             <Lock size={24} color="#001a0d" />
-            <Text style={styles.lockText}>Quota atteint. Supprimez un membre ou passez au premium.</Text>
+            <Text style={styles.lockText}>Vous avez atteint la limite de votre plan actuel.</Text>
           </View>
         )}
       </View>
@@ -196,6 +198,7 @@ export default function TeamScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fcfdfc' },
   headerSection: { padding: 20 },
+  mainTitle: { fontSize: 28, fontWeight: '900', color: '#001a0d', marginBottom: 25, marginTop: 10 },
   quotaContainer: { backgroundColor: '#fff', padding: 15, borderRadius: 16, borderWidth: 1, borderColor: '#eef2f0', marginBottom: 20 },
   quotaTextRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
   quotaLabel: { color: '#66706b', fontWeight: '600' },
@@ -204,7 +207,7 @@ const styles = StyleSheet.create({
   progressBarTrack: { height: 8, backgroundColor: '#f0f2f1', borderRadius: 4, overflow: 'hidden' },
   progressBarFill: { height: '100%', borderRadius: 4 },
   premiumTag: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 10 },
-  premiumTagText: { fontSize: 12, color: '#f59e0b', fontWeight: 'bold' },
+  premiumTagText: { fontSize: 12, color: '#001a0d', fontWeight: 'bold' },
   inviteCard: { backgroundColor: '#fff', padding: 20, borderRadius: 20, borderWidth: 1, borderColor: '#2da464', borderStyle: 'dashed' },
   cardLocked: { borderColor: '#eef2f0', backgroundColor: '#f8faf9', borderStyle: 'solid' },
   inviteHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 15 },
