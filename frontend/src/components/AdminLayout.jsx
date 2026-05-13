@@ -164,7 +164,8 @@ const ReadOnlyField = ({ label, value }) => (
 const displayRole = (role) => {
     if (role === 'ADMIN') return 'Admin';
     if (role === 'MANAGER') return 'Manager';
-    if (['ANALYSTE', 'LECTEUR', 'COLLABORATOR'].includes(role)) return 'Collaborateur';
+    if (role === 'ANALYSTE' || role === 'COLLABORATOR') return 'Analyste';
+    if (role === 'LECTEUR') return 'Lecteur';
     return role || '-';
 };
 

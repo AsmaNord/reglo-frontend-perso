@@ -51,6 +51,7 @@ const AdminScraper = () => {
     const [lastRun, setLastRun] = useState(null);
     const [sources, setSources] = useState([]);
     const [runs, setRuns] = useState([]);
+    const [formError, setFormError] = useState('');
     const [filters, setFilters] = useState({ year: '', status: '', result: '', language: '', issue_number: '', mode: 'manual' });
     const [form, setForm] = useState({
         year: currentYear,
@@ -60,14 +61,23 @@ const AdminScraper = () => {
     });
 
     const issuePreview = useMemo(() => {
-        if (!form.issue_number) {
+        const year = String(form.year || '').trim();
+        const issueNumber = String(form.issue_number || '').trim();
+        if (!/^\d{4}$/.test(year)) {
+            return "L'année doit contenir 4 chiffres";
+        }
+        if (!issueNumber) {
             return 'Le dernier numéro sera détecté automatiquement';
         }
+        if (!/^\d{1,3}$/.test(issueNumber) || Number(issueNumber) < 1 || Number(issueNumber) > 200) {
+            return 'Numéro invalide : utilisez une valeur de 1 à 200';
+        }
         const prefix = form.language === 'fr' ? 'F' : 'A';
-        return `${prefix}${form.year}${String(form.issue_number).padStart(3, '0')}`;
+        return `${prefix}${year}${String(Number(issueNumber)).padStart(3, '0')}`;
     }, [form]);
 
     const updateField = (field, value) => {
+        setFormError('');
         setForm((previous) => {
             const next = { ...previous, [field]: value };
             if (field === 'year') {
@@ -126,11 +136,25 @@ const AdminScraper = () => {
         event.preventDefault();
         setIsSubmitting(true);
         setToast(null);
+        setFormError('');
+
+        const yearText = String(form.year || '').trim();
+        const issueText = String(form.issue_number || '').trim();
+        if (!/^\d{4}$/.test(yearText)) {
+            setFormError("L'année doit contenir exactement 4 chiffres.");
+            setIsSubmitting(false);
+            return;
+        }
+        if (issueText && (!/^\d{1,3}$/.test(issueText) || Number(issueText) < 1 || Number(issueText) > 200)) {
+            setFormError("Le numéro du journal doit être compris entre 1 et 200, sans format non autorisé.");
+            setIsSubmitting(false);
+            return;
+        }
 
         const payload = {
-            year: Number(form.year),
+            year: Number(yearText),
             language: form.language,
-            issue_number: form.issue_number ? Number(form.issue_number) : null,
+            issue_number: issueText ? Number(issueText) : null,
             ocr_mode: form.ocr_mode,
         };
 
@@ -282,11 +306,11 @@ const AdminScraper = () => {
                                 <label style={labelStyle}>
                                     Année
                                     <input
-                                        type="number"
-                                        min="1964"
-                                        max="2100"
+                                        type="text"
+                                        inputMode="numeric"
+                                        maxLength="4"
                                         value={form.year}
-                                        onChange={(event) => updateField('year', event.target.value)}
+                                        onChange={(event) => updateField('year', event.target.value.replace(/\D/g, '').slice(0, 4))}
                                         style={inputStyle}
                                         required
                                     />
@@ -307,11 +331,11 @@ const AdminScraper = () => {
                                 <label style={labelStyle}>
                                     Numéro
                                     <input
-                                        type="number"
-                                        min="1"
-                                        max="200"
+                                        type="text"
+                                        inputMode="numeric"
+                                        maxLength="3"
                                         value={form.issue_number}
-                                        onChange={(event) => updateField('issue_number', event.target.value)}
+                                        onChange={(event) => updateField('issue_number', event.target.value.replace(/\D/g, '').slice(0, 3))}
                                         placeholder="optionnel"
                                         style={inputStyle}
                                     />
@@ -331,6 +355,7 @@ const AdminScraper = () => {
                             </div>
 
                             <div style={previewStyle}>{issuePreview}</div>
+                            {formError && <div style={formErrorStyle}>{formError}</div>}
 
                             <div style={actionsStyle}>
                                 <button type="button" style={secondaryButtonStyle} onClick={cancelImportModal}>
@@ -600,6 +625,16 @@ const previewStyle = {
     borderRadius: '6px',
     color: '#475467',
     fontSize: '13px',
+};
+const formErrorStyle = {
+    marginTop: '10px',
+    padding: '10px 12px',
+    backgroundColor: '#fff1f0',
+    border: '1px solid #ffd2cc',
+    color: '#b42318',
+    borderRadius: '6px',
+    fontSize: '13px',
+    fontWeight: '700',
 };
 const actionsStyle = {
     display: 'flex',

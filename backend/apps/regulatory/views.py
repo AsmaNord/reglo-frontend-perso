@@ -19,9 +19,19 @@ from .serializers import (
 
 
 class AdminScraperRunSerializer(serializers.Serializer):
-    year = serializers.IntegerField(required=False)
+    year = serializers.IntegerField(required=False, min_value=1000, max_value=9999)
     language = serializers.ChoiceField(choices=["fr", "ar"], default="fr")
-    issue_number = serializers.IntegerField(required=False, allow_null=True, min_value=1)
+    issue_number = serializers.IntegerField(
+        required=False,
+        allow_null=True,
+        min_value=1,
+        max_value=200,
+        error_messages={
+            "min_value": "Le numéro du journal doit être supérieur ou égal à 1.",
+            "max_value": "Le numéro du journal doit être inférieur ou égal à 200.",
+            "invalid": "Format de numéro non autorisé.",
+        },
+    )
     ocr_mode = serializers.ChoiceField(
         choices=["auto", "off", "none", "ask", "ocr(auto)", "ocr(off)"],
         required=False,
@@ -30,6 +40,10 @@ class AdminScraperRunSerializer(serializers.Serializer):
 
     def validate(self, attrs):
         attrs["year"] = attrs.get("year") or timezone.localdate().year
+        if len(str(attrs["year"])) != 4:
+            raise serializers.ValidationError(
+                {"year": "L'année doit contenir exactement 4 chiffres."}
+            )
         if not attrs.get("ocr_mode"):
             attrs["ocr_mode"] = suggest_ocr_mode(attrs["year"])
         return attrs

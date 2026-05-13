@@ -42,7 +42,7 @@ function Dashboard() {
             transition={{ duration: 0.5 }}
         >
             <div className="welcome-section">
-                <h1>Bienvenue, {role === 'MANAGER' ? 'Directeur' : 'Collaborateur'}</h1>
+                <h1>Bienvenue, {role === 'MANAGER' ? 'Directeur' : role === 'LECTEUR' ? 'Lecteur' : 'Analyste'}</h1>
                 <p>Voici l'état actuel de votre conformité réglementaire.</p>
             </div>
 

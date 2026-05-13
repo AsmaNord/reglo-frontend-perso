@@ -45,6 +45,7 @@ from .serializers import (
     PasswordResetRequestSerializer,
     PasswordResetConfirmSerializer,
 )
+from .user_access import BLOCKED_LOGIN_MESSAGE, blacklist_user_tokens
 
 # --- VUES DE CONSULTATION (SECTEURS ET DOMAINES) ---
 
@@ -113,6 +114,12 @@ class MyTokenObtainPairSerializer(TokenObtainPairSerializer):
         )
         if not user or not user.check_password(password):
             raise exceptions.AuthenticationFailed("Email ou mot de passe incorrect.")
+
+        company_pending = (
+            user.company and user.company.verification_status == "PENDING"
+        )
+        if not user.is_active and not user.is_pending and not company_pending:
+            raise exceptions.AuthenticationFailed(BLOCKED_LOGIN_MESSAGE)
 
         if not user.is_active:
             raise exceptions.AuthenticationFailed(
@@ -224,9 +231,12 @@ class AdminUserDetailView(APIView):
         if denied:
             return denied
         user = get_object_or_404(User, id=user_id)
+        was_unblocked = user.is_active or user.is_pending
         serializer = AdminUserSerializer(user, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
+        if was_unblocked and not user.is_active and not user.is_pending:
+            blacklist_user_tokens(user)
         log_admin_activity(
             request.user,
             "USER_MODIFIED",
@@ -317,7 +327,9 @@ class AdminDashboardView(APIView):
         return Response(
             {
                 "cards": {
-                    "pending_users": User.objects.filter(is_active=False).count(),
+                    "pending_users": User.objects.filter(
+                        is_active=False, is_pending=True
+                    ).count(),
                     "scraped_texts_24h": LegalTextRecord.objects.filter(
                         created_at__gte=since
                     ).count(),
@@ -338,7 +350,7 @@ class PendingUsersListView(APIView):
     def get(self, request):
         if request.user.role != "ADMIN" and not request.user.is_staff:
             return Response({"error": "Accès refusé"}, status=status.HTTP_403_FORBIDDEN)
-        pending_users = User.objects.filter(is_active=False).order_by("id")
+        pending_users = User.objects.filter(is_active=False, is_pending=True).order_by("id")
         serializer = UserSerializer(pending_users, many=True)
         return Response(serializer.data)
 
@@ -354,7 +366,8 @@ class ApproveUserView(APIView):
 
         user_to_approve = get_object_or_404(User, id=user_id)
         user_to_approve.is_active = True
-        user_to_approve.save(update_fields=["is_active"])
+        user_to_approve.is_pending = False
+        user_to_approve.save(update_fields=["is_active", "is_pending"])
 
         if user_to_approve.company:
             user_to_approve.company.verification_status = "VERIFIED"
@@ -520,8 +533,11 @@ class DeleteCollaboratorView(APIView):
         )
         if user_to_delete == request.user:
             return Response({"error": "Impossible"}, status=400)
-        user_to_delete.delete()
-        return Response({"message": "Supprimé"}, status=200)
+        user_to_delete.is_active = False
+        user_to_delete.is_pending = False
+        user_to_delete.save(update_fields=["is_active", "is_pending"])
+        blacklist_user_tokens(user_to_delete)
+        return Response({"message": "Collaborateur bloqué"}, status=200)
 
 
 class TeamMemberAssignmentView(APIView):

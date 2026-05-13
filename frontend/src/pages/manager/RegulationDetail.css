@@ -50,7 +50,27 @@
 
 .detail-header p {
     color: #66706b;
-    margin-bottom: 32px;
+    margin-bottom: 16px;
+    line-height: 1.6;
+}
+
+.assignment-summary {
+    display: inline-flex;
+    flex-direction: column;
+    gap: 4px;
+    border: 1px solid #e5ede8;
+    background: #f8faf9;
+    color: #33443b;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 13px;
+    font-weight: 700;
+    margin-bottom: 24px;
+}
+
+.assignment-summary strong {
+    color: #0f5132;
+    font-size: 12px;
 }
 
 /* Toolbar Style */
@@ -125,13 +145,52 @@
 .section-card-header {
     display: flex;
     justify-content: space-between;
-    align-items: center;
+    align-items: flex-start;
+    gap: 16px;
     margin-bottom: 16px;
 }
 
 .section-card-header h3 {
     font-size: 18px;
     color: #001a0d;
+    margin: 0;
+    line-height: 1.4;
+}
+
+.section-badges {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+
+.assignment-chip {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+    border-radius: 999px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 800;
+    border: 1px solid #e2e8f0;
+    color: #475569;
+    background: #f8fafc;
+}
+
+.assignment-chip.assigned,
+.assignment-chip.in-progress {
+    border-color: #bfdbfe;
+    color: #1d4ed8;
+    background: #eff6ff;
+}
+
+.assignment-chip.completed,
+.assignment-chip.validated {
+    border-color: #bbf7d0;
+    color: #166534;
+    background: #f0fdf4;
 }
 
 .crit-label {
@@ -162,12 +221,16 @@
     flex-wrap: wrap;
     gap: 24px;
     align-items: flex-end;
+    background: #fbfdfc;
+    border-radius: 14px;
+    padding: 18px;
 }
 
 .assign-field {
     display: flex;
     flex-direction: column;
     gap: 8px;
+    min-width: 220px;
 }
 
 .assign-field label {
@@ -204,6 +267,12 @@
     transition: 0.3s;
 }
 
+.confirm-btn:disabled {
+    background: #94a3b8;
+    cursor: wait;
+    transform: none;
+}
+
 .confirm-btn:hover {
     background: #2da464;
     transform: translateY(-2px);
@@ -238,6 +307,18 @@
     border: 1px solid #ffe2b9;
     font-size: 0.9rem;
     width: 100%;
+}
+
+.assigned-badge {
+    color: #166534;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 800;
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    padding: 10px 12px;
+    border-radius: 10px;
 }
 
 .no-analyst-warning svg {

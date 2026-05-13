@@ -135,6 +135,9 @@ class Notification(models.Model):
         ("IMPORT_WARNING", "Avertissement d'import"),
         ("IMPORT_SUCCESS", "Import réussi"),
         ("SYSTEM_ALERT", "Alerte système"),
+        ("DOMAIN_REQUEST", "Demande de domaines"),
+        ("DOMAIN_REQUEST_APPROVED", "Demande de domaines acceptée"),
+        ("DOMAIN_REQUEST_REFUSED", "Demande de domaines refusée"),
     ]
 
     user = models.ForeignKey(

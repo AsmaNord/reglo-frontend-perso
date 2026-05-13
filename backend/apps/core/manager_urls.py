@@ -1,8 +1,10 @@
 from django.urls import path
 
 from .manager_views import (
+    AnalystDomainRequestView,
     ManagerDashboardView,
     ManagerCompanyDomainView,
+    ManagerDomainRequestDecisionView,
     ManagerGlobalSearchView,
     ManagerLegalTextArchiveView,
     ManagerLegalTextAssignView,
@@ -40,4 +42,6 @@ urlpatterns = [
     path("team/<int:user_id>/revoke/", ManagerTeamRevokeView.as_view(), name="manager-team-revoke"),
     path("performance/", ManagerPerformanceView.as_view(), name="manager-performance"),
     path("settings/", ManagerSettingsView.as_view(), name="manager-settings"),
+    path("domain-requests/", AnalystDomainRequestView.as_view(), name="analyst-domain-request"),
+    path("domain-requests/<int:notification_id>/", ManagerDomainRequestDecisionView.as_view(), name="manager-domain-request-decision"),
 ]

@@ -18,6 +18,7 @@ const RegulationDetail = () => {
     const [collaborators, setCollaborators] = useState([]);
     const [assignments, setAssignments] = useState({});
     const [loading, setLoading] = useState(true);
+    const [assigningSection, setAssigningSection] = useState(null);
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
 
@@ -32,20 +33,47 @@ const RegulationDetail = () => {
         }
     }, [message, error]);
 
+    const fetchDetail = async ({ keepLoading = false } = {}) => {
+        try {
+            if (!keepLoading) setLoading(true);
+            const response = await axiosInstance.get(`manager/legal-texts/${id}/`);
+            setLegalText(response.data);
+            setCollaborators(response.data.collaborators || []);
+        } catch (error) {
+            console.error("Erreur chargement détail texte:", error);
+            setError("Chargement du détail impossible.");
+        } finally {
+            if (!keepLoading) setLoading(false);
+        }
+    };
+
     useEffect(() => {
-        const fetchDetail = async () => {
-            try {
-                const response = await axiosInstance.get(`manager/legal-texts/${id}/`);
-                setLegalText(response.data);
-                setCollaborators(response.data.collaborators || []);
-            } catch (error) {
-                console.error("Erreur chargement détail texte:", error);
-            } finally {
-                setLoading(false);
-            }
-        };
         fetchDetail();
     }, [id]);
+
+    const taskForSection = (section) => {
+        const assignmentsBySection = legalText?.assignments_by_section || {};
+        if (section.isDbSection) {
+            return assignmentsBySection[String(section.id)] || null;
+        }
+        return assignmentsBySection.__record__ || null;
+    };
+
+    const assignmentLabel = (task) => {
+        if (!task) return 'Non assigné';
+        if (task.status === 'validated') return 'Validé / clôturé';
+        if (task.status === 'completed') return 'Terminé';
+        if (task.status === 'in_progress') return 'En cours';
+        return `Assigné à: ${task.assigned_to_name || task.assigned_to_email || '-'}`;
+    };
+
+    const assignmentStateClass = (task) => {
+        if (!task) return 'unassigned';
+        if (task.status === 'validated') return 'validated';
+        if (task.status === 'completed') return 'completed';
+        if (task.status === 'in_progress') return 'in-progress';
+        return 'assigned';
+    };
 
     const buildSections = () => {
         if (!legalText) return [];
@@ -113,6 +141,7 @@ const RegulationDetail = () => {
             return;
         }
         try {
+            setAssigningSection(section.id);
             setError('');
             setMessage('');
 
@@ -127,13 +156,35 @@ const RegulationDetail = () => {
                 payload.section = section.id;
             }
 
-            await axiosInstance.post(`manager/legal-texts/${id}/assign/`, payload);
+            const response = await axiosInstance.post(`manager/legal-texts/${id}/assign/`, payload);
 
             handleAssignmentChange(section.id, "done", true);
+            setLegalText(prev => {
+                if (!prev) return prev;
+                const key = section.isDbSection ? String(section.id) : "__record__";
+                return {
+                    ...prev,
+                    tasks: [...(prev.tasks || []), response.data],
+                    assigned_section_ids: section.isDbSection
+                        ? [...(prev.assigned_section_ids || []), section.id]
+                        : (prev.assigned_section_ids || []),
+                    assignments_by_section: {
+                        ...(prev.assignments_by_section || {}),
+                        [key]: response.data,
+                    },
+                    assignment_summary: {
+                        state: 'ASSIGNED',
+                        label: `Assigné à: ${response.data.assigned_to_name || response.data.assigned_to_email || '-'}`,
+                        assignees: [],
+                    },
+                };
+            });
             setMessage("Tâche assignée avec succès.");
         } catch (error) {
             console.error("Erreur assignation tâche:", error);
             setError(error.response?.data?.detail || error.response?.data?.due_date || "Assignation impossible.");
+        } finally {
+            setAssigningSection(null);
         }
     };
 
@@ -201,6 +252,12 @@ const RegulationDetail = () => {
                         Pages {legalText.page_start || "-"}{legalText.page_end ? `-${legalText.page_end}` : ""}
                     </p>
                     <p><strong>Domaines associés :</strong> {matchedDomainLabels.join(", ") || "-"}</p>
+                    <div className={`assignment-summary state-${(legalText.assignment_summary?.state || 'UNASSIGNED').toLowerCase()}`}>
+                        <span>{legalText.assignment_summary?.label || 'Non assigné'}</span>
+                        {legalText.assignment_summary?.auto_archive_message && (
+                            <strong>{legalText.assignment_summary.auto_archive_message}</strong>
+                        )}
+                    </div>
                 </div>
 
                 {/* Actions Rapides */}
@@ -259,7 +316,9 @@ const RegulationDetail = () => {
             <div className="sections-list">
                 <AnimatePresence>
                     {filteredSections.map((section) => {
-                        const isAlreadyAssigned = legalText.assigned_section_ids?.includes(section.id) || (assignments[section.id] || {}).done;
+                        const assignedTask = taskForSection(section);
+                        const isAlreadyAssigned = Boolean(assignedTask) || legalText.assigned_section_ids?.includes(section.id) || (assignments[section.id] || {}).done;
+                        const canAssign = collaborators.filter(c => c.role === 'ANALYSTE').length > 0;
 
                         return (
                             <motion.div
@@ -269,9 +328,14 @@ const RegulationDetail = () => {
                             >
                                 <div className="section-card-header">
                                     <h3>{section.title}</h3>
-                                    {isCritical(section.content) && (
-                                        <span className="crit-label"><AlertTriangle size={14} /> CRITIQUE</span>
-                                    )}
+                                    <div className="section-badges">
+                                        <span className={`assignment-chip ${assignmentStateClass(assignedTask)}`}>
+                                            {assignmentLabel(assignedTask)}
+                                        </span>
+                                        {isCritical(section.content) && (
+                                            <span className="crit-label"><AlertTriangle size={14} /> CRITIQUE</span>
+                                        )}
+                                    </div>
                                 </div>
 
                                 <div className="section-body">
@@ -281,11 +345,11 @@ const RegulationDetail = () => {
                                 {userRole === 'MANAGER' && (
                                     <div className="assign-footer">
                                         {isAlreadyAssigned ? (
-                                            <div className="assigned-badge" style={{ color: '#27ae60', display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 'bold' }}>
+                                            <div className="assigned-badge">
                                                 <CheckCircle2 size={20} />
-                                                Section déjà assignée à un analyste
+                                                {assignmentLabel(assignedTask)}
                                             </div>
-                                        ) : collaborators.filter(c => c.role === 'ANALYSTE').length > 0 ? (
+                                        ) : canAssign ? (
                                             // --- AMÉLIORATION 3 : Champs d'assignation épurés ---
                                             <>
                                                 <div className="assign-field">
@@ -315,14 +379,14 @@ const RegulationDetail = () => {
                                                     />
                                                 </div>
 
-                                                <button className="confirm-btn" onClick={() => handleAssign(section)}>
-                                                    <CheckCircle2 size={18} /> Confirmer
+                                                <button className="confirm-btn" onClick={() => handleAssign(section)} disabled={assigningSection === section.id}>
+                                                    <CheckCircle2 size={18} /> {assigningSection === section.id ? 'Assignation...' : 'Confirmer'}
                                                 </button>
                                             </>
                                         ) : (
                                             <div className="no-analyst-warning">
                                                 <AlertTriangle size={18} />
-                                                <span>Aucun analyste disponible.</span>
+                                                <span>{legalText.assignment_domain_message || "Aucun analyste ne couvre ce domaine. Modifiez les domaines de votre équipe avant d'assigner cette tâche."}</span>
                                             </div>
                                         )}
                                     </div>

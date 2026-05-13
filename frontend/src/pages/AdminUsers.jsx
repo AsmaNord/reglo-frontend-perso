@@ -8,8 +8,7 @@ const emptyForm = {
     email: '',
     role: 'LECTEUR',
     company_id: '',
-    is_active: true,
-    is_pending: false,
+    status: 'Actif',
     assigned_company_domain_ids: [],
 };
 
@@ -54,8 +53,7 @@ const AdminUsers = () => {
             email: user.email || '',
             role: user.role || 'LECTEUR',
             company_id: user.role === 'ADMIN' ? '' : (user.company_id || ''),
-            is_active: Boolean(user.is_active),
-            is_pending: Boolean(user.is_pending),
+            status: user.status || statusFromUser(user),
             assigned_company_domain_ids: (user.assigned_company_domains || []).map((domain) => domain.id),
         });
     };
@@ -63,9 +61,13 @@ const AdminUsers = () => {
     const saveUser = async (event) => {
         event.preventDefault();
         const canAssignDomains = isCollaboratorRole(form.role);
+        const statusFlags = flagsFromStatus(form.status);
         const payload = {
-            ...form,
+            first_name: form.first_name,
+            last_name: form.last_name,
+            role: form.role,
             company_id: form.role === 'ADMIN' || !form.company_id ? null : Number(form.company_id),
+            ...statusFlags,
             assigned_company_domain_ids: canAssignDomains ? form.assigned_company_domain_ids.map(Number) : [],
         };
         try {
@@ -125,7 +127,7 @@ const AdminUsers = () => {
                                     <td style={tdStyle}>{user.email}</td>
                                     <td style={tdStyle}><span style={roleBadgeStyle(user.role)}>{displayRole(user.role)}</span></td>
                                     <td style={tdStyle}>{user.role === 'ADMIN' ? 'Reglo Team' : (user.company_name || '-')}</td>
-                                    <td style={tdStyle}><span style={statusStyle(user.is_active)}>{user.is_active ? 'Actif' : 'Inactif'}</span></td>
+                                    <td style={tdStyle}><span style={statusStyle(user.status)}>{user.status || statusFromUser(user)}</span></td>
                                     <td style={{ ...tdStyle, textAlign: 'right' }}>
                                         <button type="button" style={actionButtonStyle} onClick={() => openEditor(user)}>
                                             <Edit3 size={14} /> Modifier
@@ -146,36 +148,54 @@ const AdminUsers = () => {
                             <button type="button" style={iconButtonStyle} onClick={() => setSelectedUser(null)}><X size={18} /></button>
                         </div>
                         <form onSubmit={saveUser} style={formStyle}>
-                            <input style={inputStyle} value={form.first_name} placeholder="Prénom" onChange={(e) => setForm({ ...form, first_name: e.target.value })} />
-                            <input style={inputStyle} value={form.last_name} placeholder="Nom" onChange={(e) => setForm({ ...form, last_name: e.target.value })} />
-                            <input style={inputStyle} type="email" value={form.email} placeholder="Email" onChange={(e) => setForm({ ...form, email: e.target.value })} />
-                            <select style={inputStyle} value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
-                                <option value="ADMIN">ADMIN</option>
-                                <option value="MANAGER">MANAGER</option>
-                                <option value="ANALYSTE">ANALYSTE</option>
-                                <option value="LECTEUR">LECTEUR</option>
-                                <option value="COLLABORATOR">COLLABORATOR</option>
-                            </select>
-                            <select style={inputStyle} value={form.company_id || ''} disabled={form.role === 'ADMIN'} onChange={(e) => setForm({ ...form, company_id: e.target.value })}>
-                                <option value="">Aucune entreprise</option>
-                                {companies.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}
-                            </select>
-                            <label style={checkStyle}>
-                                <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} />
-                                Compte actif
+                            <label style={fieldStyle}>
+                                <span>Prénom</span>
+                                <input style={inputStyle} value={form.first_name} placeholder="Prénom" onChange={(e) => setForm({ ...form, first_name: e.target.value })} />
+                            </label>
+                            <label style={fieldStyle}>
+                                <span>Nom</span>
+                                <input style={inputStyle} value={form.last_name} placeholder="Nom" onChange={(e) => setForm({ ...form, last_name: e.target.value })} />
+                            </label>
+                            <label style={readOnlyEmailStyle}>
+                                <span>Email identifiant</span>
+                                <input style={{ ...inputStyle, ...readOnlyInputStyle }} type="email" value={form.email} readOnly />
+                            </label>
+                            <label style={fieldStyle}>
+                                <span>Rôle</span>
+                                <select style={inputStyle} value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
+                                    <option value="ADMIN">ADMIN</option>
+                                    <option value="MANAGER">MANAGER</option>
+                                    <option value="ANALYSTE">ANALYSTE</option>
+                                    <option value="LECTEUR">LECTEUR</option>
+                                </select>
+                            </label>
+                            <label style={fieldStyle}>
+                                <span>Entreprise</span>
+                                <select style={inputStyle} value={form.company_id || ''} disabled={form.role === 'ADMIN'} onChange={(e) => setForm({ ...form, company_id: e.target.value })}>
+                                    <option value="">Aucune entreprise</option>
+                                    {companies.map((company) => <option key={company.id} value={company.id}>{company.name}</option>)}
+                                </select>
+                            </label>
+                            <label style={statusFieldStyle}>
+                                <span>Statut du compte</span>
+                                <select style={inputStyle} value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+                                    <option value="Actif">Actif</option>
+                                    <option value="En attente">En attente</option>
+                                    <option value="Bloqué">Bloqué</option>
+                                </select>
                             </label>
                             {isCollaboratorRole(form.role) && (
-                                <>
-                                    <label style={labelStyle}>Domaines de veille assignés au collaborateur</label>
+                                <label style={fullWidthFieldStyle}>
+                                    <span>Domaines associés</span>
                                     <select
                                         multiple
-                                        style={{ ...inputStyle, height: '120px' }}
+                                        style={{ ...inputStyle, height: '120px', width: '100%' }}
                                         value={form.assigned_company_domain_ids.map(String)}
                                         onChange={(e) => setForm({ ...form, assigned_company_domain_ids: Array.from(e.target.selectedOptions).map((option) => option.value) })}
                                     >
                                         {companyDomains.map((domain) => <option key={domain.id} value={domain.id}>{domain.label}</option>)}
                                     </select>
-                                </>
+                                </label>
                             )}
                             <div style={modalActionsStyle}>
                                 <button type="button" style={secondaryButtonStyle} onClick={() => setSelectedUser(null)}>Annuler</button>
@@ -189,20 +209,39 @@ const AdminUsers = () => {
     );
 };
 
-const displayRole = (role) => role === 'COLLABORATOR' ? 'COLLABORATEUR' : role;
-const isCollaboratorRole = (role) => ['ANALYSTE', 'LECTEUR', 'COLLABORATOR'].includes(role);
+const displayRole = (role) => role === 'COLLABORATOR' ? 'ANALYSTE' : role;
+const isCollaboratorRole = (role) => role === 'ANALYSTE';
+const statusFromUser = (user) => {
+    if (user.is_active && !user.is_pending) return 'Actif';
+    if (user.is_pending) return 'En attente';
+    return 'Bloqué';
+};
+const flagsFromStatus = (status) => {
+    if (status === 'Actif') return { is_active: true, is_pending: false };
+    if (status === 'En attente') return { is_active: false, is_pending: true };
+    return { is_active: false, is_pending: false };
+};
 const roleBadgeStyle = (role) => {
-    const normalized = role === 'COLLABORATOR' || role === 'ANALYSTE' || role === 'LECTEUR' ? 'COLLABORATEUR' : role;
     const colors = {
         ADMIN: { bg: '#e8f2ff', text: '#246fb2' },
         MANAGER: { bg: '#fff4e5', text: '#b76e00' },
-        COLLABORATEUR: { bg: '#eaf7ef', text: '#1f7a4d' },
+        ANALYSTE: { bg: '#eaf7ef', text: '#1f7a4d' },
+        LECTEUR: { bg: '#f1f5f9', text: '#475569' },
     };
-    const color = colors[normalized] || { bg: '#eef2f6', text: '#52616f' };
+    const color = colors[role === 'COLLABORATOR' ? 'ANALYSTE' : role] || { bg: '#eef2f6', text: '#52616f' };
     return { backgroundColor: color.bg, color: color.text, padding: '4px 8px', borderRadius: '6px', fontSize: '12px', fontWeight: 800 };
 };
-const statusStyle = (active) => ({ color: active ? '#1f7a4d' : '#b42318', fontWeight: 800 });
-const headerStyle = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '22px' };
+const statusStyle = (status) => {
+    const normalized = status || 'Bloqué';
+    const colors = {
+        Actif: { bg: '#eaf7ef', text: '#1f7a4d' },
+        'En attente': { bg: '#fff7e6', text: '#b76e00' },
+        Bloqué: { bg: '#fff1f0', text: '#b42318' },
+    };
+    const color = colors[normalized] || colors.Bloqué;
+    return { backgroundColor: color.bg, color: color.text, padding: '4px 9px', borderRadius: '999px', fontWeight: 800, fontSize: '12px' };
+};
+const headerStyle = { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '14px', marginBottom: '22px' };
 const titleStyle = { margin: 0, color: '#243447' };
 const searchStyle = { height: '40px', display: 'flex', alignItems: 'center', gap: '8px', backgroundColor: '#fff', border: '1px solid #d8dee6', borderRadius: '8px', padding: '0 12px' };
 const searchInputStyle = { border: 'none', outline: 'none', width: '240px' };
@@ -216,13 +255,16 @@ const actionButtonStyle = { display: 'inline-flex', alignItems: 'center', gap: '
 const stateStyle = { color: '#667085' };
 const errorStyle = { color: '#b42318', backgroundColor: '#fff1f0', padding: '10px 12px', borderRadius: '6px' };
 const modalBackdropStyle = { position: 'fixed', inset: 0, backgroundColor: 'rgba(15,23,42,0.42)', display: 'grid', placeItems: 'center', zIndex: 50, padding: '20px' };
-const modalStyle = { width: 'min(620px, 100%)', backgroundColor: '#fff', borderRadius: '8px', boxShadow: '0 24px 70px rgba(15,23,42,0.28)' };
+const modalStyle = { width: 'min(680px, 100%)', backgroundColor: '#fff', borderRadius: '8px', boxShadow: '0 24px 70px rgba(15,23,42,0.28)' };
 const modalHeaderStyle = { padding: '18px 20px', borderBottom: '1px solid #edf1f5', display: 'flex', justifyContent: 'space-between', alignItems: 'center' };
 const iconButtonStyle = { border: 'none', backgroundColor: 'transparent', cursor: 'pointer' };
 const formStyle = { padding: '20px', display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px' };
 const inputStyle = { height: '40px', border: '1px solid #d8dee6', borderRadius: '6px', padding: '0 10px' };
-const checkStyle = { display: 'flex', alignItems: 'center', gap: '8px', color: '#243447', fontWeight: 700 };
-const labelStyle = { gridColumn: '1 / -1', color: '#52616f', fontWeight: 700, fontSize: '13px' };
+const fieldStyle = { display: 'grid', gap: '6px', color: '#344054', fontWeight: 700, fontSize: '12px' };
+const fullWidthFieldStyle = { ...fieldStyle, gridColumn: '1 / -1' };
+const readOnlyEmailStyle = { display: 'grid', gap: '6px', color: '#52616f', fontWeight: 700, fontSize: '12px' };
+const readOnlyInputStyle = { backgroundColor: '#f5f7fa', color: '#52616f', cursor: 'not-allowed' };
+const statusFieldStyle = { display: 'grid', gap: '6px', color: '#243447', fontWeight: 700, fontSize: '12px' };
 const modalActionsStyle = { gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' };
 const secondaryButtonStyle = { border: '1px solid #d0d5dd', backgroundColor: '#fff', color: '#344054', borderRadius: '6px', padding: '9px 14px', cursor: 'pointer', fontWeight: 700 };
 const primaryButtonStyle = { border: 'none', backgroundColor: '#246fb2', color: '#fff', borderRadius: '6px', padding: '9px 14px', cursor: 'pointer', fontWeight: 800 };

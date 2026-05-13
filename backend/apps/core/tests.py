@@ -7,8 +7,10 @@ from django.core import mail
 from django.test import override_settings
 from rest_framework import status
 from rest_framework.test import APITestCase
+from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
 
-from apps.alerts.models import Task
+from apps.alerts.models import Notification, Task
 from apps.core.business_sectors import seed_business_sectors
 from apps.core.models import (
     Company,
@@ -25,6 +27,7 @@ from apps.regulatory.models import (
     DocumentVersion,
     LegalTextDomainMatch,
     LegalTextRecord,
+    Section,
     Source,
 )
 
@@ -230,15 +233,86 @@ class CoreFlowTests(APITestCase):
 
         edit_response = self.client.patch(
             reverse("admin-user-detail", args=[user.id]),
-            {"first_name": "Nadia", "role": "ANALYSTE", "is_active": False},
+            {
+                "first_name": "Nadia",
+                "email": "changed@example.com",
+                "role": "ANALYSTE",
+                "is_active": False,
+                "is_pending": False,
+            },
             format="json",
         )
 
         self.assertEqual(edit_response.status_code, status.HTTP_200_OK)
         user.refresh_from_db()
         self.assertEqual(user.first_name, "Nadia")
+        self.assertEqual(user.email, "client@example.com")
         self.assertEqual(user.role, "ANALYSTE")
         self.assertFalse(user.is_active)
+        self.assertFalse(user.is_pending)
+        self.assertEqual(edit_response.data["status"], "Bloqué")
+
+    def test_admin_user_role_cleanup_and_lecteur_domains(self):
+        company = Company.objects.create(name="Client Co")
+        company.company_domains.add(self.company_domain)
+        user = User.objects.create_user(
+            username="reader-edit@example.com",
+            email="reader-edit@example.com",
+            password="StrongPass123",
+            company=company,
+            role="ANALYSTE",
+            is_active=True,
+        )
+        user.assigned_company_domains.add(self.company_domain)
+
+        self.authenticate(self.admin)
+        bad_role = self.client.patch(
+            reverse("admin-user-detail", args=[user.id]),
+            {"role": "COLLABORATOR"},
+            format="json",
+        )
+        self.assertEqual(bad_role.status_code, status.HTTP_400_BAD_REQUEST)
+
+        response = self.client.patch(
+            reverse("admin-user-detail", args=[user.id]),
+            {"role": "LECTEUR", "assigned_company_domain_ids": [self.company_domain.id]},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        user.refresh_from_db()
+        self.assertEqual(user.role, "LECTEUR")
+        self.assertEqual(user.assigned_company_domains.count(), 0)
+
+    def test_blocking_user_blacklists_refresh_and_prevents_login(self):
+        user = User.objects.create_user(
+            username="blocked@example.com",
+            email="blocked@example.com",
+            password="StrongPass123",
+            role="LECTEUR",
+            is_active=True,
+        )
+        refresh = RefreshToken.for_user(user)
+
+        self.authenticate(self.admin)
+        response = self.client.patch(
+            reverse("admin-user-detail", args=[user.id]),
+            {"is_active": False, "is_pending": False},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(
+            BlacklistedToken.objects.filter(token__jti=refresh["jti"]).exists()
+        )
+
+        self.client.force_authenticate(user=None)
+        login = self.client.post(
+            reverse("token_obtain_pair"),
+            {"email": "blocked@example.com", "password": "StrongPass123"},
+            format="json",
+        )
+        self.assertEqual(login.status_code, status.HTTP_401_UNAUTHORIZED)
+        self.assertIn("bloqué", str(login.data["detail"]))
+        self.assertIn("reglo.org@gmail.com", str(login.data["detail"]))
 
     def test_admin_company_list_detail_create(self):
         self.authenticate(self.admin)
@@ -278,6 +352,7 @@ class CoreFlowTests(APITestCase):
             password="StrongPass123",
             role="MANAGER",
             is_active=False,
+            is_pending=True,
         )
         self.authenticate(self.admin)
         self.client.post(
@@ -576,6 +651,148 @@ class ManagerEndpointTests(APITestCase):
             other_response.data["results"][0]["match_id"], self.other_match.id
         )
 
+    def test_legal_text_title_uses_real_title_and_cleans_excessive_dots(self):
+        self.legal_text.title = "Décret exécutif"
+        self.legal_text.normalized_title = (
+            "Décret exécutif n° 26-01 .... relatif à l'industrie   ."
+        )
+        self.legal_text.raw_text = "Décret exécutif n° 26-01 .... relatif à l'industrie\nArticle 1er."
+        self.legal_text.save(update_fields=["title", "normalized_title", "raw_text"])
+
+        self.authenticate()
+        response = self.client.get(reverse("manager-legal-texts"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        title = response.data["results"][0]["title"]
+        self.assertNotEqual(title, "Décret exécutif")
+        self.assertNotIn("....", title)
+        self.assertIn("relatif à l'industrie", title)
+
+    def test_analyst_without_valid_domains_gets_french_warning(self):
+        self.collaborator.assigned_company_domains.clear()
+        self.authenticate(self.collaborator)
+        response = self.client.get(reverse("manager-legal-texts"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertTrue(response.data["no_assigned_domains"])
+        self.assertIn("Aucun domaine ne vous est assigné", response.data["message"])
+        self.assertEqual(response.data["results"], [])
+
+    def test_analyst_domain_request_creates_manager_notification_and_assignment_flow(self):
+        self.collaborator.assigned_company_domains.clear()
+        self.authenticate(self.collaborator)
+        request_response = self.client.post(
+            reverse("analyst-domain-request"),
+            {"company_domain_ids": [self.company_domain.id]},
+            format="json",
+        )
+        self.assertEqual(request_response.status_code, status.HTTP_201_CREATED)
+        self.collaborator.refresh_from_db()
+        self.assertEqual(self.collaborator.domain_request_status, "PENDING")
+        self.assertEqual(self.collaborator.domain_request_attempts, 1)
+        notification = Notification.objects.get(
+            user=self.manager, notification_type="DOMAIN_REQUEST"
+        )
+        self.assertEqual(notification.metadata["analyst_user_id"], self.collaborator.id)
+        self.assertEqual(notification.metadata["requested_domain_ids"], [self.company_domain.id])
+        self.assertEqual(notification.metadata["company_id"], self.company.id)
+        self.assertEqual(notification.metadata["request_attempt"], 1)
+        self.assertIn("demande", notification.message.lower())
+
+        self.authenticate(self.manager)
+        assign_response = self.client.patch(
+            reverse("manager-domain-request-decision", args=[notification.id]),
+            {"action": "assign", "company_domain_ids": [self.company_domain.id]},
+            format="json",
+        )
+        self.assertEqual(assign_response.status_code, status.HTTP_200_OK)
+        self.collaborator.refresh_from_db()
+        self.assertEqual(
+            list(self.collaborator.assigned_company_domains.values_list("id", flat=True)),
+            [self.company_domain.id],
+        )
+        self.assertEqual(self.collaborator.domain_request_status, "NONE")
+        self.assertEqual(self.collaborator.domain_request_attempts, 0)
+        analyst_notification = Notification.objects.get(
+            user=self.collaborator, notification_type="DOMAIN_REQUEST_APPROVED"
+        )
+        self.assertIn("Domaines attribués", analyst_notification.message)
+        self.assertEqual(
+            analyst_notification.metadata["assigned_domain_ids"], [self.company_domain.id]
+        )
+        notification.refresh_from_db()
+        self.assertTrue(notification.is_read)
+
+    def test_domain_request_refusal_allows_one_retry_then_blocks_until_new_change(self):
+        self.collaborator.assigned_company_domains.clear()
+        self.authenticate(self.collaborator)
+        first_request = self.client.post(
+            reverse("analyst-domain-request"),
+            {"company_domain_ids": [self.company_domain.id]},
+            format="json",
+        )
+        self.assertEqual(first_request.status_code, status.HTTP_201_CREATED)
+        first_notification = Notification.objects.get(
+            user=self.manager, notification_type="DOMAIN_REQUEST"
+        )
+
+        self.authenticate(self.manager)
+        first_refusal = self.client.patch(
+            reverse("manager-domain-request-decision", args=[first_notification.id]),
+            {"action": "reject"},
+            format="json",
+        )
+        self.assertEqual(first_refusal.status_code, status.HTTP_200_OK)
+        self.collaborator.refresh_from_db()
+        self.assertEqual(self.collaborator.domain_request_status, "REFUSED")
+        self.assertEqual(self.collaborator.domain_request_attempts, 1)
+        refusal_notice = Notification.objects.get(
+            user=self.collaborator, notification_type="DOMAIN_REQUEST_REFUSED"
+        )
+        self.assertTrue(refusal_notice.metadata["can_request_again"])
+
+        self.authenticate(self.collaborator)
+        second_request = self.client.post(
+            reverse("analyst-domain-request"),
+            {"company_domain_ids": [self.company_domain.id]},
+            format="json",
+        )
+        self.assertEqual(second_request.status_code, status.HTTP_201_CREATED)
+        self.collaborator.refresh_from_db()
+        self.assertEqual(self.collaborator.domain_request_status, "PENDING")
+        self.assertEqual(self.collaborator.domain_request_attempts, 2)
+        pending_response = self.client.post(
+            reverse("analyst-domain-request"),
+            {"company_domain_ids": [self.company_domain.id]},
+            format="json",
+        )
+        self.assertEqual(pending_response.status_code, status.HTTP_409_CONFLICT)
+
+        second_notification = Notification.objects.filter(
+            user=self.manager, notification_type="DOMAIN_REQUEST", is_read=False
+        ).latest("id")
+        self.authenticate(self.manager)
+        second_refusal = self.client.patch(
+            reverse("manager-domain-request-decision", args=[second_notification.id]),
+            {"action": "reject"},
+            format="json",
+        )
+        self.assertEqual(second_refusal.status_code, status.HTTP_200_OK)
+        self.collaborator.refresh_from_db()
+        self.assertEqual(self.collaborator.domain_request_status, "REFUSED")
+        self.assertEqual(self.collaborator.domain_request_attempts, 2)
+
+        self.authenticate(self.collaborator)
+        blocked_response = self.client.post(
+            reverse("analyst-domain-request"),
+            {"company_domain_ids": [self.company_domain.id]},
+            format="json",
+        )
+        self.assertEqual(blocked_response.status_code, status.HTTP_403_FORBIDDEN)
+        feed_response = self.client.get(reverse("manager-legal-texts"))
+        self.assertFalse(feed_response.data["can_request_domains"])
+        self.assertIn("deuxième demande", feed_response.data["message"])
+
     def test_manager_legal_text_filters_and_archived_status(self):
         self.match.status = "ARCHIVED"
         self.match.save(update_fields=["status"])
@@ -589,6 +806,135 @@ class ManagerEndpointTests(APITestCase):
         )
         self.assertEqual(len(archived_response.data["results"]), 1)
         self.assertEqual(archived_response.data["filters"][0]["key"], "industry_mines")
+
+    def test_cannot_assign_duplicate_active_task(self):
+        self.collaborator.assigned_company_domains.add(self.company_domain)
+        second_analyst = User.objects.create_user(
+            username="second@example.com",
+            email="second@example.com",
+            password="StrongPass123",
+            company=self.company,
+            role="ANALYSTE",
+            is_active=True,
+        )
+        second_analyst.assigned_company_domains.add(self.company_domain)
+        section = Section.objects.create(
+            version=self.version,
+            title="Article 1",
+            content="Article 1. Texte à traiter.",
+            section_hash="section-1",
+            order=1,
+        )
+        self.authenticate()
+
+        first = self.client.post(
+            reverse("manager-legal-text-assign", args=[self.match.id]),
+            {
+                "assigned_to": self.collaborator.id,
+                "due_date": "2026-06-01",
+                "title": section.title,
+                "description": section.content,
+                "section": section.id,
+            },
+            format="json",
+        )
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED)
+
+        duplicate = self.client.post(
+            reverse("manager-legal-text-assign", args=[self.match.id]),
+            {
+                "assigned_to": second_analyst.id,
+                "due_date": "2026-06-02",
+                "title": section.title,
+                "description": section.content,
+                "section": section.id,
+            },
+            format="json",
+        )
+        self.assertEqual(duplicate.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(duplicate.data["detail"], "Cette tâche est déjà assignée.")
+
+    def test_detail_returns_assignment_state_and_matching_analysts_only(self):
+        self.collaborator.assigned_company_domains.add(self.company_domain)
+        unrelated = User.objects.create_user(
+            username="unrelated@example.com",
+            email="unrelated@example.com",
+            password="StrongPass123",
+            company=self.company,
+            role="ANALYSTE",
+            is_active=True,
+        )
+        unrelated.assigned_company_domains.add(self.other_domain)
+        task = Task.objects.create(
+            company=self.company,
+            legal_text=self.legal_text,
+            company_match=self.match,
+            assigned_to=self.collaborator,
+            title="Analyse",
+            description="Analyse",
+            status="in_progress",
+        )
+        self.authenticate()
+        response = self.client.get(reverse("manager-legal-text-detail", args=[self.match.id]))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["assignment_summary"]["state"], "IN_PROGRESS")
+        self.assertEqual(response.data["tasks"][0]["status_label"], "En cours")
+        self.assertEqual(response.data["tasks"][0]["id"], task.id)
+        self.assertEqual(
+            [user["id"] for user in response.data["collaborators"]],
+            [self.collaborator.id],
+        )
+
+    def test_completed_tasks_auto_archive_company_match(self):
+        self.collaborator.assigned_company_domains.add(self.company_domain)
+        task = Task.objects.create(
+            company=self.company,
+            legal_text=self.legal_text,
+            company_match=self.match,
+            assigned_to=self.collaborator,
+            title="Analyse",
+            description="Analyse",
+            status="pending",
+        )
+        self.authenticate(self.collaborator)
+        response = self.client.patch(
+            reverse("manager-task-detail", args=[task.id]),
+            {"status": "completed"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.match.refresh_from_db()
+        self.assertEqual(self.match.status, "ARCHIVED")
+        self.assertIsNotNone(self.match.archived_at)
+
+        self.authenticate()
+        detail = self.client.get(reverse("manager-legal-text-detail", args=[self.match.id]))
+        self.assertIn(
+            "Archivé automatiquement après traitement complet",
+            detail.data["assignment_summary"]["auto_archive_message"],
+        )
+
+    def test_no_matching_analyst_returns_clear_assignment_message(self):
+        self.collaborator.assigned_company_domains.clear()
+        self.authenticate()
+        detail = self.client.get(reverse("manager-legal-text-detail", args=[self.match.id]))
+        self.assertEqual(detail.status_code, status.HTTP_200_OK)
+        self.assertEqual(detail.data["collaborators"], [])
+        self.assertIn("Aucun analyste ne couvre ce domaine", detail.data["assignment_domain_message"])
+
+        assign = self.client.post(
+            reverse("manager-legal-text-assign", args=[self.match.id]),
+            {
+                "assigned_to": self.collaborator.id,
+                "due_date": "2026-06-01",
+                "title": "Analyse",
+                "description": "Analyse",
+            },
+            format="json",
+        )
+        self.assertEqual(assign.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("Aucun analyste ne couvre ce domaine", assign.data["detail"])
 
     def test_detail_marks_new_match_as_read(self):
         self.authenticate()
@@ -637,6 +983,7 @@ class ManagerEndpointTests(APITestCase):
         self.assertEqual(feed.data["results"], [])
 
     def test_task_assignment_and_validation_flow(self):
+        self.collaborator.assigned_company_domains.add(self.company_domain)
         self.authenticate()
         assign_response = self.client.post(
             reverse("manager-legal-text-assign", args=[self.match.id]),
@@ -731,6 +1078,35 @@ class ManagerEndpointTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.collaborator.refresh_from_db()
         self.assertEqual(self.collaborator.role, "LECTEUR")
+        self.assertEqual(self.collaborator.assigned_company_domains.count(), 0)
+
+        analyst_response = self.client.patch(
+            reverse("manager-team-role", args=[self.collaborator.id]),
+            {"role": "ANALYSTE"},
+            format="json",
+        )
+        self.assertEqual(analyst_response.status_code, status.HTTP_200_OK)
+        self.collaborator.refresh_from_db()
+        self.assertEqual(
+            set(self.collaborator.assigned_company_domains.values_list("id", flat=True)),
+            {self.company_domain.id},
+        )
+
+    def test_analyst_invitation_defaults_to_all_company_domains(self):
+        self.reader.is_active = False
+        self.reader.save(update_fields=["is_active"])
+        self.authenticate()
+        response = self.client.post(
+            reverse("manager-team-invite"),
+            {"email": "default-analyst@example.com", "role": "ANALYSTE"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        invitation = CompanyInvitation.objects.get(id=response.data["id"])
+        self.assertEqual(
+            set(invitation.company_domains.values_list("id", flat=True)),
+            {self.company_domain.id},
+        )
 
     def test_settings_endpoint_loads_current_company_and_manager(self):
         sector = Sector.objects.create(name="Settings Sector")
@@ -765,7 +1141,7 @@ class ManagerEndpointTests(APITestCase):
             {
                 "company_name": "New Acme",
                 "company_domain_ids": [self.company_domain.id],
-                "sector_ids": [],
+                "sector_ids": [Sector.objects.create(name="Industrie").id],
                 "confirm": True,
             },
             format="json",
@@ -774,30 +1150,119 @@ class ManagerEndpointTests(APITestCase):
         self.company.refresh_from_db()
         self.assertEqual(self.company.name, "New Acme")
 
-    def test_settings_email_change_requires_password_confirmation(self):
+    def test_manager_cannot_save_zero_sectors(self):
         self.authenticate()
-        missing_password = self.client.patch(
+        response = self.client.patch(
+            reverse("manager-settings"),
+            {"sector_ids": [], "confirm": True},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("au moins un secteur", response.data["sector_ids"])
+
+    def test_sector_options_include_default_company_domains_for_ui_suggestions(self):
+        sector = Sector.objects.create(name="Santé")
+        sector.default_company_domains.add(self.other_domain)
+        self.company.sectors.add(sector)
+        self.authenticate()
+        response = self.client.get(reverse("manager-settings"))
+        sectors = {item["id"]: item for item in response.data["options"]["sectors"]}
+        self.assertEqual(
+            sectors[sector.id]["default_company_domains"][0]["key"],
+            "healthcare_pharma",
+        )
+
+    def test_saving_company_domains_detects_affected_analysts_and_later_flag(self):
+        self.company.company_domains.add(self.other_domain)
+        self.collaborator.assigned_company_domains.set(
+            [self.company_domain, self.other_domain]
+        )
+        self.collaborator.domain_request_status = "REFUSED"
+        self.collaborator.domain_request_attempts = 2
+        self.collaborator.save(
+            update_fields=["domain_request_status", "domain_request_attempts"]
+        )
+        sector = Sector.objects.create(name="Industrie")
+        self.company.sectors.add(sector)
+        self.authenticate()
+
+        preview = self.client.patch(
             reverse("manager-settings"),
             {
-                "manager_email": "new-manager@example.com",
+                "sector_ids": [sector.id],
+                "company_domain_ids": [self.other_domain.id],
                 "confirm": True,
             },
             format="json",
         )
-        self.assertEqual(missing_password.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(preview.status_code, status.HTTP_409_CONFLICT)
+        self.assertEqual(preview.data["code"], "ANALYST_DOMAIN_IMPACT")
+        self.assertEqual(preview.data["affected_analysts"][0]["id"], self.collaborator.id)
+        self.assertEqual(
+            preview.data["affected_analysts"][0]["removed_domains"][0]["key"],
+            "industry_mines",
+        )
 
         response = self.client.patch(
             reverse("manager-settings"),
             {
-                "manager_email": "new-manager@example.com",
-                "current_password": "StrongPass123",
+                "sector_ids": [sector.id],
+                "company_domain_ids": [self.other_domain.id],
                 "confirm": True,
+                "analyst_domain_decision": {"modifier_plus_tard": True},
             },
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.collaborator.refresh_from_db()
+        self.assertTrue(self.collaborator.domain_update_required)
+        self.assertEqual(self.collaborator.domain_request_status, "NONE")
+        self.assertEqual(self.collaborator.domain_request_attempts, 0)
+        team = self.client.get(reverse("manager-team"))
+        member = next(item for item in team.data["members"] if item["id"] == self.collaborator.id)
+        self.assertTrue(member["domain_update_required"])
+
+    def test_saving_company_domains_can_update_affected_analyst_domains(self):
+        self.company.company_domains.add(self.other_domain)
+        self.collaborator.assigned_company_domains.set(
+            [self.company_domain, self.other_domain]
+        )
+        sector = Sector.objects.create(name="Santé")
+        self.company.sectors.add(sector)
+        self.authenticate()
+        response = self.client.patch(
+            reverse("manager-settings"),
+            {
+                "sector_ids": [sector.id],
+                "company_domain_ids": [self.other_domain.id],
+                "confirm": True,
+                "analyst_domain_decision": {
+                    "updates": {str(self.collaborator.id): [self.other_domain.id]}
+                },
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.collaborator.refresh_from_db()
+        self.assertFalse(self.collaborator.domain_update_required)
+        self.assertEqual(
+            list(self.collaborator.assigned_company_domains.values_list("id", flat=True)),
+            [self.other_domain.id],
+        )
+
+    def test_settings_email_cannot_be_changed(self):
+        self.authenticate()
+        response = self.client.patch(
+            reverse("manager-settings"),
+            {
+                "manager_email": "new-manager@example.com",
+                "confirm": True,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.manager.refresh_from_db()
-        self.assertEqual(self.manager.email, "new-manager@example.com")
+        self.assertEqual(self.manager.email, "manager@example.com")
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
     def test_free_license_max_three_active_or_pending_users_is_enforced(self):

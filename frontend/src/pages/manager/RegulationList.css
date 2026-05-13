@@ -173,6 +173,144 @@
     line-height: 1.6;
 }
 
+.success-message {
+    background: #ecfdf5;
+    color: #065f46;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid #a7f3d0;
+}
+
+.no-domain-panel {
+    background: #fff;
+    border: 1px solid #fed7aa;
+    border-left: 4px solid #f59e0b;
+    border-radius: 12px;
+    padding: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    color: #7c2d12;
+}
+
+.no-domain-panel.status-pending {
+    border-color: #fde68a;
+    border-left-color: #f59e0b;
+    background: #fffbeb;
+}
+
+.no-domain-panel.status-refused {
+    border-color: #fecaca;
+    border-left-color: #dc2626;
+    background: #fff7f7;
+    color: #991b1b;
+}
+
+.admin-contact-link {
+    color: #0f5132;
+    font-weight: 700;
+    text-decoration: underline;
+    white-space: nowrap;
+}
+
+.btn-request-domains {
+    border: none;
+    background: #001a0d;
+    color: white;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+}
+
+.btn-request-domains:disabled {
+    background: #cbd5e1;
+    cursor: not-allowed;
+}
+
+.domain-request-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.42);
+    z-index: 1300;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+}
+
+.domain-request-modal {
+    width: min(560px, 100%);
+    background: white;
+    border-radius: 12px;
+    padding: 24px;
+    position: relative;
+    box-shadow: 0 24px 70px rgba(15, 23, 42, 0.24);
+}
+
+.domain-request-modal h3 {
+    margin: 0 0 8px;
+    color: #1a202c;
+}
+
+.domain-request-modal p {
+    color: #4a5568;
+}
+
+.modal-close-btn {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    border: none;
+    background: #f8fafc;
+    border-radius: 8px;
+    padding: 7px;
+    cursor: pointer;
+}
+
+.request-domain-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 18px 0;
+}
+
+.request-domain-chip {
+    border: 1px solid #e2e8f0;
+    background: white;
+    border-radius: 999px;
+    padding: 8px 12px;
+    cursor: pointer;
+    color: #2d3748;
+    font-weight: 650;
+}
+
+.request-domain-chip.active {
+    background: #001a0d;
+    color: white;
+    border-color: #001a0d;
+}
+
+.request-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.btn-cancel-request {
+    border: 1px solid #e2e8f0;
+    background: white;
+    color: #4a5568;
+    border-radius: 10px;
+    padding: 10px 14px;
+    cursor: pointer;
+    font-weight: 700;
+}
+
 /* --- BADGES & TAGS --- */
 .status-badge {
     padding: 4px 10px;

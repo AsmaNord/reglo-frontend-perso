@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     UserPlus, Mail, Shield, Trash2, UserCheck,
@@ -8,6 +9,7 @@ import axiosInstance from '../api/axiosConfig';
 import './ManagerTeam.css';
 
 const ManagerTeam = () => {
+    const [searchParams, setSearchParams] = useSearchParams();
     const [email, setEmail] = useState("");
     const [role, setRole] = useState("LECTEUR");
     const [companyDomains, setCompanyDomains] = useState([]);
@@ -17,7 +19,10 @@ const ManagerTeam = () => {
     const [license, setLicense] = useState({ name: "Licence Gratuite", limit: 3, used: 0, remaining: 3, is_limit_reached: false });
     const [selectedMember, setSelectedMember] = useState(null);
     const [profileLoading, setProfileLoading] = useState(false);
+    const [profileCache, setProfileCache] = useState({});
     const [loading, setLoading] = useState(true);
+    const [domainRequest, setDomainRequest] = useState(null);
+    const [domainRequestSelection, setDomainRequestSelection] = useState([]);
 
     // États ergonomiques
     const [deleteConfirm, setDeleteConfirm] = useState(null);
@@ -64,14 +69,15 @@ const ManagerTeam = () => {
 
     useEffect(() => { fetchTeam(); }, []);
 
+    useEffect(() => {
+        if (role === "ANALYSTE" && selectedDomainIds.length === 0 && companyDomains.length > 0) {
+            setSelectedDomainIds(companyDomains.map(domain => domain.id));
+        }
+    }, [role, companyDomains, selectedDomainIds.length]);
+
     const handleInvite = async (e) => {
         e.preventDefault();
         if (isQuotaReached) return;
-
-        if (role === "ANALYSTE" && selectedDomainIds.length === 0) {
-            setShowDomainError(true);
-            return;
-        }
 
         try {
             await axiosInstance.post('manager/team/invite/', {
@@ -110,9 +116,12 @@ const ManagerTeam = () => {
     };
 
     const openProfile = async (userId) => {
+        const cached = profileCache[userId] || members.find(member => member.id === userId);
+        if (cached) setSelectedMember(cached);
         setProfileLoading(true);
         try {
             const response = await axiosInstance.get(`manager/team/${userId}/`);
+            setProfileCache(prev => ({ ...prev, [userId]: response.data }));
             setSelectedMember(response.data);
         } catch (err) {
             showNotice(err.response?.data?.detail || "Profil indisponible", "error");
@@ -120,6 +129,30 @@ const ManagerTeam = () => {
             setProfileLoading(false);
         }
     };
+
+    useEffect(() => {
+        const notificationId = searchParams.get('demandeDomaines');
+        if (!notificationId || loading) return;
+        const loadDomainRequest = async () => {
+            try {
+                const notifResponse = await axiosInstance.get(`alerts/notifications/${notificationId}/`);
+                const metadata = notifResponse.data.metadata || {};
+                const analystId = metadata.analyst_user_id;
+                const member = members.find(item => item.id === analystId);
+                const memberResponse = member ? { data: member } : await axiosInstance.get(`manager/team/${analystId}/`);
+                setDomainRequest({
+                    notificationId,
+                    notification: notifResponse.data,
+                    analyst: memberResponse.data,
+                    requestedDomains: metadata.requested_domains || [],
+                });
+                setDomainRequestSelection(metadata.requested_domain_ids || []);
+            } catch {
+                showNotice("Demande de domaines introuvable", "error");
+            }
+        };
+        loadDomainRequest();
+    }, [searchParams, loading, members]);
 
     const toggleDomain = (domainId) => {
         setShowDomainError(false);
@@ -138,6 +171,33 @@ const ManagerTeam = () => {
             fetchTeam();
         } catch (err) {
             showNotice(err.response?.data?.company_domain_ids || "Erreur de mise à jour des domaines", "error");
+        }
+    };
+
+    const toggleDomainRequestSelection = (domainId) => {
+        setDomainRequestSelection(prev => prev.includes(domainId)
+            ? prev.filter(id => id !== domainId)
+            : [...prev, domainId]
+        );
+    };
+
+    const closeDomainRequest = () => {
+        setDomainRequest(null);
+        setDomainRequestSelection([]);
+        setSearchParams({});
+    };
+
+    const handleDomainRequestDecision = async (action) => {
+        try {
+            await axiosInstance.patch(`manager/domain-requests/${domainRequest.notificationId}/`, {
+                action,
+                company_domain_ids: domainRequestSelection,
+            });
+            showNotice(action === 'assign' ? "Domaines assignés" : "Demande ignorée", "success");
+            closeDomainRequest();
+            fetchTeam();
+        } catch (err) {
+            showNotice(err.response?.data?.company_domain_ids || "Traitement de la demande impossible", "error");
         }
     };
 
@@ -344,6 +404,9 @@ const ManagerTeam = () => {
                                                         {(!c.company_domains || c.company_domains.length === 0) &&
                                                             <span className="no-domain-text">Aucun domaine</span>
                                                         }
+                                                        {c.domain_update_required && (
+                                                            <span className="domain-update-warning">Domaines à mettre à jour</span>
+                                                        )}
                                                     </div>
 
                                                     <div className="selector-overlay">
@@ -464,6 +527,7 @@ const ManagerTeam = () => {
                             <button className="member-modal-close" onClick={() => setSelectedMember(null)}><X size={16} /></button>
                             <h3>{selectedMember.full_name || selectedMember.email}</h3>
                             <p>{selectedMember.email}</p>
+                            {profileLoading && <div className="profile-loading-line">Chargement du profil...</div>}
                             <div className="member-profile-grid">
                                 <span>Rôle</span><strong>{selectedMember.role}</strong>
                                 <span>Statut</span><strong>{selectedMember.status}</strong>
@@ -474,6 +538,42 @@ const ManagerTeam = () => {
                                 <strong>
                                     {selectedMember.task_stats?.completed_tasks || 0}/{selectedMember.task_stats?.total_tasks || 0} terminées
                                 </strong>
+                            </div>
+                        </motion.div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+
+            <AnimatePresence>
+                {domainRequest && (
+                    <motion.div className="member-modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                        <motion.div className="member-modal domain-request-review" initial={{ y: 20 }} animate={{ y: 0 }}>
+                            <button className="member-modal-close" onClick={closeDomainRequest}><X size={16} /></button>
+                            <h3>Demande de domaines</h3>
+                            <p>{domainRequest.analyst.full_name || domainRequest.analyst.email}</p>
+                            <div className="domain-request-section">
+                                <span>Domaines demandés</span>
+                                <strong>{domainRequest.requestedDomains.map(domain => domain.label).join(', ') || '-'}</strong>
+                            </div>
+                            <div className="domain-request-section">
+                                <span>Domaines actuels</span>
+                                <strong>{(domainRequest.analyst.company_domains || []).map(domain => domain.label).join(', ') || 'Aucun'}</strong>
+                            </div>
+                            <div className="chips-grid review-grid">
+                                {companyDomains.map(domain => (
+                                    <button
+                                        key={domain.id}
+                                        type="button"
+                                        className={`chip-item ${domainRequestSelection.includes(domain.id) ? 'active' : ''}`}
+                                        onClick={() => toggleDomainRequestSelection(domain.id)}
+                                    >
+                                        {domain.label}
+                                    </button>
+                                ))}
+                            </div>
+                            <div className="domain-request-actions">
+                                <button className="btn-confirm-no" onClick={() => handleDomainRequestDecision('reject')}>Ignorer</button>
+                                <button className="btn-confirm-yes assign" onClick={() => handleDomainRequestDecision('assign')} disabled={domainRequestSelection.length === 0}>Assigner</button>
                             </div>
                         </motion.div>
                     </motion.div>

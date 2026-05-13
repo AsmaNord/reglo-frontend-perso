@@ -23,14 +23,14 @@ class NotificationRecipientTests(TestCase):
             email="match@example.com",
             password="StrongPass123",
             company=company,
-            role="COLLABORATOR",
+            role="ANALYSTE",
         )
         non_matching = User.objects.create_user(
             username="other@example.com",
             email="other@example.com",
             password="StrongPass123",
             company=company,
-            role="COLLABORATOR",
+            role="ANALYSTE",
         )
 
         matching.assigned_domains.add(domain_hse)

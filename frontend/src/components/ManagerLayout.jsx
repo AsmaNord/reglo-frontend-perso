@@ -170,6 +170,12 @@ const ManagerLayout = ({ children }) => {
         } else if (notif.task) {
             setIsNotifOpen(false); // On ferme le menu après le clic
             navigate(`/tasks?highlight=${notif.task}`);
+        } else if (notif.notification_type === 'DOMAIN_REQUEST') {
+            setIsNotifOpen(false);
+            navigate(`/team?demandeDomaines=${notif.id}`);
+        } else if (['DOMAIN_REQUEST_APPROVED', 'DOMAIN_REQUEST_REFUSED'].includes(notif.notification_type)) {
+            setIsNotifOpen(false);
+            navigate('/regulations');
         }
     };
 

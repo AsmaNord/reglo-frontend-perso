@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FileText, Eye, Archive, Calendar, Tag, Search } from 'lucide-react';
+import { FileText, Eye, Archive, Calendar, Tag, Search, Send, X } from 'lucide-react';
 import axiosInstance from '../../api/axiosConfig'; 
 import './RegulationList.css';
 
@@ -14,6 +14,10 @@ const RegulationList = () => {
     const [searchParams, setSearchParams] = useSearchParams();
     const [searchTerm, setSearchTerm] = useState(searchParams.get('q') || '');
     const [error, setError] = useState('');
+    const [noDomains, setNoDomains] = useState(null);
+    const [domainRequestOpen, setDomainRequestOpen] = useState(false);
+    const [requestDomainIds, setRequestDomainIds] = useState([]);
+    const [requestMessage, setRequestMessage] = useState('');
     const highlightedIds = useMemo(() => new Set(
         (searchParams.get('highlight') || '')
             .split(',')
@@ -45,6 +49,7 @@ const RegulationList = () => {
                 const response = await axiosInstance.get('manager/legal-texts/', { params });
                 setRegulations(response.data.results || []);
                 setDomainFilters(response.data.filters || []);
+                setNoDomains(response.data.no_assigned_domains ? response.data : null);
             } catch (error) {
                 console.error("Erreur lors de la récupération des textes:", error);
                 setError(error.response?.data?.detail || "Erreur lors du chargement du flux réglementaire.");
@@ -67,6 +72,46 @@ const RegulationList = () => {
             .replaceAll('_', ' ')
             .replace(/\b\w/g, letter => letter.toUpperCase());
     };
+
+    const displayTitle = (reg) => reg.title || reg.normalized_title || reg.nature || 'Texte réglementaire';
+    const displaySubtitle = (reg) => {
+        const title = displayTitle(reg);
+        return [reg.nature, reg.text_reference, reg.institution]
+            .filter(Boolean)
+            .filter(item => item !== title)
+            .join(' • ');
+    };
+
+    const toggleRequestDomain = (domainId) => {
+        setRequestDomainIds(prev => prev.includes(domainId)
+            ? prev.filter(id => id !== domainId)
+            : [...prev, domainId]
+        );
+    };
+
+    const submitDomainRequest = async () => {
+        try {
+            const response = await axiosInstance.post('manager/domain-requests/', { company_domain_ids: requestDomainIds });
+            const detail = response.data?.detail || "Votre demande a été envoyée. Veuillez attendre l'approbation de votre manager.";
+            setRequestMessage('');
+            setNoDomains(prev => prev ? {
+                ...prev,
+                message: detail,
+                domain_request_status: response.data?.domain_request_status || 'PENDING',
+                domain_request_attempts: response.data?.domain_request_attempts || prev.domain_request_attempts || 1,
+                can_request_domains: false,
+            } : prev);
+            setDomainRequestOpen(false);
+            setRequestDomainIds([]);
+        } catch (err) {
+            setRequestMessage(err.response?.data?.detail || err.response?.data?.company_domain_ids || "La demande n'a pas pu être envoyée.");
+        }
+    };
+
+    const canRequestDomains = noDomains?.can_request_domains !== false
+        && noDomains?.domain_request_status !== 'PENDING'
+        && (noDomains?.domain_request_attempts || 0) < 2;
+    const noDomainsStatus = noDomains?.domain_request_status || 'NONE';
 
     const handleArchive = async (matchId) => {
         if (!window.confirm("Archiver ce texte pour votre entreprise ?")) return;
@@ -150,8 +195,25 @@ const RegulationList = () => {
             </div>
 
             {error && <p className="error-message">{error}</p>}
+            {requestMessage && <p className="success-message">{requestMessage}</p>}
 
-            <div className={`reg-table-wrapper ${loading ? 'is-loading' : ''}`}>
+            {noDomains && (
+                <div className={`no-domain-panel status-${noDomainsStatus.toLowerCase()}`}>
+                    <p>{noDomains.message || "Aucun domaine ne vous est assigné. Contactez votre manager pour accéder à votre veille réglementaire."}</p>
+                    {noDomainsStatus === 'REFUSED' && (noDomains.domain_request_attempts || 0) >= 2 && (
+                        <a className="admin-contact-link" href="mailto:reglo.org@gmail.com">
+                            Contacter l'administration REGLO
+                        </a>
+                    )}
+                    {canRequestDomains && (
+                        <button type="button" className="btn-request-domains" onClick={() => setDomainRequestOpen(true)}>
+                            <Send size={16} /> {noDomainsStatus === 'REFUSED' ? 'Envoyer une nouvelle demande' : 'Demander des domaines'}
+                        </button>
+                    )}
+                </div>
+            )}
+
+            {!noDomains && <div className={`reg-table-wrapper ${loading ? 'is-loading' : ''}`}>
                 <table className="reg-table">
                     <thead>
                         <tr>
@@ -182,9 +244,9 @@ const RegulationList = () => {
                                         <div className="doc-info">
                                             <FileText className="doc-icon" />
                                             <div className="text-wrapper">
-                                                <h3 className="doc-type">Décret exécutif</h3>
+                                                <h3 className="doc-type">{displayTitle(reg)}</h3>
                                                 <p className="doc-content">
-                                                    {(reg.title || reg.normalized_title || "").replace(/^Décret exécutif /i, '')}
+                                                    {displaySubtitle(reg)}
                                                 </p>
                                             </div>
                                         </div>
@@ -222,7 +284,37 @@ const RegulationList = () => {
                         </AnimatePresence>
                     </tbody>
                 </table>
-            </div>
+            </div>}
+
+            {domainRequestOpen && (
+                <div className="domain-request-backdrop">
+                    <div className="domain-request-modal">
+                        <button type="button" className="modal-close-btn" onClick={() => setDomainRequestOpen(false)}>
+                            <X size={18} />
+                        </button>
+                        <h3>Demander des domaines</h3>
+                        <p>Sélectionnez les domaines nécessaires pour votre veille réglementaire.</p>
+                        <div className="request-domain-grid">
+                            {(noDomains?.available_company_domains || []).map(domain => (
+                                <button
+                                    type="button"
+                                    key={domain.id}
+                                    className={`request-domain-chip ${requestDomainIds.includes(domain.id) ? 'active' : ''}`}
+                                    onClick={() => toggleRequestDomain(domain.id)}
+                                >
+                                    {domain.label}
+                                </button>
+                            ))}
+                        </div>
+                        <div className="request-actions">
+                            <button type="button" className="btn-cancel-request" onClick={() => setDomainRequestOpen(false)}>Annuler</button>
+                            <button type="button" className="btn-request-domains" disabled={requestDomainIds.length === 0} onClick={submitDomainRequest}>
+                                Envoyer la demande
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </motion.div>
     );
 };

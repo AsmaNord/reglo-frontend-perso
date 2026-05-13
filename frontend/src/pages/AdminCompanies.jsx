@@ -132,19 +132,31 @@ const AdminCompanies = () => {
                             <button type="button" style={iconButtonStyle} onClick={() => setSelectedCompany(null)}><X size={18} /></button>
                         </div>
                         <form onSubmit={saveCompany} style={formStyle}>
-                            <input style={inputStyle} required value={form.name} placeholder="Nom de l'entreprise" onChange={(e) => setForm({ ...form, name: e.target.value })} />
-                            <input style={inputStyle} value={form.registration_number} placeholder="Registre / identifiant" onChange={(e) => setForm({ ...form, registration_number: e.target.value })} />
-                            <select style={inputStyle} value={form.verification_status} onChange={(e) => setForm({ ...form, verification_status: e.target.value })}>
-                                <option value="PENDING">À vérifier</option>
-                                <option value="VERIFIED">Vérifiée</option>
-                                <option value="REJECTED">Refusée</option>
-                            </select>
-                            <select style={inputStyle} value={form.subscription_status} onChange={(e) => setForm({ ...form, subscription_status: e.target.value })}>
-                                <option value="INACTIVE">Aucun plan actif</option>
-                                <option value="PENDING_PAYMENT">Paiement en attente</option>
-                                <option value="ACTIVE">Plan actif</option>
-                                <option value="SUSPENDED">Plan suspendu</option>
-                            </select>
+                            <label style={fieldStyle}>
+                                <span>Nom de l'entreprise</span>
+                                <input style={inputStyle} required value={form.name} placeholder="Nom de l'entreprise" onChange={(e) => setForm({ ...form, name: e.target.value })} />
+                            </label>
+                            <label style={fieldStyle}>
+                                <span>Registre / identifiant</span>
+                                <input style={inputStyle} value={form.registration_number} placeholder="Registre / identifiant" onChange={(e) => setForm({ ...form, registration_number: e.target.value })} />
+                            </label>
+                            <label style={fieldStyle}>
+                                <span>Statut de vérification</span>
+                                <select style={inputStyle} value={form.verification_status} onChange={(e) => setForm({ ...form, verification_status: e.target.value })}>
+                                    <option value="PENDING">À vérifier</option>
+                                    <option value="VERIFIED">Vérifiée</option>
+                                    <option value="REJECTED">Refusée</option>
+                                </select>
+                            </label>
+                            <label style={fieldStyle}>
+                                <span>Plan</span>
+                                <select style={inputStyle} value={form.subscription_status} onChange={(e) => setForm({ ...form, subscription_status: e.target.value })}>
+                                    <option value="INACTIVE">Aucun plan actif</option>
+                                    <option value="PENDING_PAYMENT">Paiement en attente</option>
+                                    <option value="ACTIVE">Plan actif</option>
+                                    <option value="SUSPENDED">Plan suspendu</option>
+                                </select>
+                            </label>
                             <MultiSelect label="Secteurs" options={sectors} value={form.sector_ids} onChange={(value) => setForm({ ...form, sector_ids: value })} />
                             <MultiSelect label="Domaines de veille de l'entreprise" options={companyDomains} labelKey="label" value={form.company_domain_ids} onChange={(value) => setForm({ ...form, company_domain_ids: value })} />
                             {selectedCompany.id && (
@@ -156,11 +168,13 @@ const AdminCompanies = () => {
                                         <div style={usersListStyle}>
                                             {selectedCompany.users.map((user) => (
                                                 <div key={user.id} style={userItemStyle}>
-                                                    <UserRound size={16} />
-                                                    <div>
-                                                        <strong>{user.name}</strong>
-                                                        <span>{user.email} · {displayRole(user.role)} · {user.status}</span>
+                                                    <UserRound size={16} style={userIconStyle} />
+                                                    <div style={userNameCellStyle}>
+                                                        <strong style={userNameStyle}>{user.name}</strong>
+                                                        <span style={userEmailStyle}>{user.email}</span>
                                                     </div>
+                                                    <span style={userRoleStyle}>{displayRole(user.role)}</span>
+                                                    <span style={userStatusStyle(user.status)}>{user.status}</span>
                                                 </div>
                                             ))}
                                         </div>
@@ -190,7 +204,8 @@ const MultiSelect = ({ label, options, value, onChange, labelKey = 'name' }) => 
 
 const displayRole = (role) => {
     if (role === 'MANAGER') return 'Manager';
-    if (['ANALYSTE', 'LECTEUR', 'COLLABORATOR'].includes(role)) return 'Collaborateur';
+    if (role === 'ANALYSTE' || role === 'COLLABORATOR') return 'Analyste';
+    if (role === 'LECTEUR') return 'Lecteur';
     if (role === 'ADMIN') return 'Admin';
     return role || '-';
 };
@@ -221,13 +236,27 @@ const modalHeaderStyle = { padding: '18px 20px', borderBottom: '1px solid #edf1f
 const iconButtonStyle = { border: 'none', backgroundColor: 'transparent', cursor: 'pointer' };
 const formStyle = { padding: '20px', display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '12px' };
 const inputStyle = { height: '40px', border: '1px solid #d8dee6', borderRadius: '6px', padding: '0 10px' };
-const multiSelectStyle = { gridColumn: '1 / -1', display: 'grid', gap: '6px', color: '#52616f', fontWeight: 700, fontSize: '13px' };
+const fieldStyle = { display: 'grid', gap: '6px', color: '#344054', fontWeight: 700, fontSize: '12px' };
+const multiSelectStyle = { ...fieldStyle, gridColumn: '1 / -1' };
 const multiInputStyle = { minHeight: '96px', border: '1px solid #d8dee6', borderRadius: '6px', padding: '8px' };
 const usersPanelStyle = { gridColumn: '1 / -1', border: '1px solid #e8f1ec', borderRadius: '8px', padding: '14px', backgroundColor: '#fbfefc' };
 const usersTitleStyle = { margin: '0 0 10px', color: '#063b22', fontSize: '14px' };
 const usersEmptyStyle = { margin: 0, color: '#667085' };
-const usersListStyle = { display: 'grid', gap: '10px' };
-const userItemStyle = { display: 'flex', alignItems: 'center', gap: '10px', color: '#243447', fontSize: '13px' };
+const usersListStyle = { display: 'grid', gap: '8px' };
+const userItemStyle = { display: 'grid', gridTemplateColumns: '20px minmax(0, 1fr) auto auto', alignItems: 'center', gap: '10px', color: '#243447', fontSize: '13px', padding: '8px 10px', border: '1px solid #edf1f5', borderRadius: '8px', backgroundColor: '#fff' };
+const userIconStyle = { color: '#52616f', flexShrink: 0 };
+const userNameCellStyle = { minWidth: 0, display: 'grid', gap: '2px' };
+const userNameStyle = { color: '#243447', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
+const userEmailStyle = { color: '#667085', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' };
+const userRoleStyle = { backgroundColor: '#eef5fc', color: '#246fb2', borderRadius: '999px', padding: '4px 8px', fontWeight: 800, fontSize: '12px', whiteSpace: 'nowrap' };
+const userStatusStyle = (status) => {
+    const colors = status === 'Actif'
+        ? { bg: '#eaf7ef', text: '#1f7a4d' }
+        : status === 'En attente'
+            ? { bg: '#fff7e6', text: '#b76e00' }
+            : { bg: '#fff1f0', text: '#b42318' };
+    return { backgroundColor: colors.bg, color: colors.text, borderRadius: '999px', padding: '4px 8px', fontWeight: 800, fontSize: '12px', whiteSpace: 'nowrap' };
+};
 const modalActionsStyle = { gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' };
 const secondaryButtonStyle = { border: '1px solid #d0d5dd', backgroundColor: '#fff', color: '#344054', borderRadius: '6px', padding: '9px 14px', cursor: 'pointer', fontWeight: 700 };
 

@@ -13,6 +13,20 @@ function Login() {
     const [error, setError] = useState('');
 
     const navigate = useNavigate();
+    const renderError = () => {
+        if (!error) return null;
+        if (error.includes('reglo.org@gmail.com')) {
+            return (
+                <>
+                    Votre compte a été bloqué. Contactez votre manager ou l'administration REGLO :{' '}
+                    <a href="https://mail.google.com/mail/?view=cm&fs=1&to=reglo.org@gmail.com" target="_blank" rel="noreferrer">
+                        reglo.org@gmail.com
+                    </a>
+                </>
+            );
+        }
+        return error;
+    };
 
     const handleLogin = async (e) => {
         e.preventDefault();
@@ -82,7 +96,7 @@ function Login() {
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0 }}
                         >
-                            {error}
+                            {renderError()}
                         </motion.div>
                     )}
                 </AnimatePresence>

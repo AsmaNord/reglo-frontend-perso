@@ -7,7 +7,7 @@ def get_notification_recipients(company: Company, domain_ids):
     )
     collaborator_ids = list(
         company.users.filter(
-            role__in=["COLLABORATOR", "ANALYSTE", "LECTEUR"],
+            role__in=["ANALYSTE", "LECTEUR"],
             assigned_domains__id__in=domain_ids,
         )
         .distinct()

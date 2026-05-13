@@ -81,6 +81,16 @@
     font-weight: 600;
 }
 
+.settings-warning {
+    background: #fff7ed;
+    color: #9a3412;
+    padding: 1rem;
+    border-radius: 8px;
+    margin-bottom: 1.5rem;
+    border: 1px solid #fed7aa;
+    font-weight: 700;
+}
+
 .settings-success {
     background: #f0fdf4;
     color: #2da464;
@@ -191,6 +201,10 @@
     gap: 0.75rem;
 }
 
+.tags-container.compact {
+    gap: 0.5rem;
+}
+
 .tag-button {
     padding: 0.6rem 1.2rem;
     border-radius: 100px;
@@ -272,12 +286,6 @@
     border-radius: 50%;
 }
 
-@media (max-width: 640px) {
-    .settings-grid {
-        grid-template-columns: 1fr;
-    }
-}
-
 /* Header Sticky */
 .settings-sticky-header {
     position: sticky;
@@ -346,4 +354,75 @@
     padding: 1.5rem;
     margin-bottom: 1.5rem;
     border: 1px solid #f0f0f0;
+}
+
+.settings-modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    background: rgba(6, 38, 27, 0.42);
+    display: grid;
+    place-items: center;
+    padding: 1rem;
+}
+
+.settings-impact-modal {
+    width: min(760px, 100%);
+    max-height: calc(100vh - 2rem);
+    overflow: auto;
+    background: white;
+    border-radius: 12px;
+    padding: 1.5rem;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.22);
+}
+
+.settings-impact-modal h3 {
+    color: var(--reglo-dark);
+    margin: 0 0 0.5rem;
+}
+
+.settings-impact-modal p {
+    color: var(--text-muted);
+    line-height: 1.5;
+}
+
+.impact-list {
+    display: grid;
+    gap: 1rem;
+    margin: 1rem 0;
+}
+
+.impact-item {
+    border: 1px solid #edf2f1;
+    border-radius: 10px;
+    padding: 1rem;
+}
+
+.impact-item > div:first-child {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.impact-item span {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+}
+
+.impact-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.btn-secondary-settings {
+    border: 1.5px solid #e5e7eb;
+    background: white;
+    color: #374151;
+    border-radius: 10px;
+    padding: 0.75rem 1.2rem;
+    cursor: pointer;
+    font-weight: 700;
 }

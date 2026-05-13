@@ -15,6 +15,7 @@ from .models import (
     Sector,
     User,
 )
+from .user_access import user_status_label
 
 
 def company_license_limit():
@@ -193,8 +194,9 @@ class AdminUserSerializer(serializers.ModelSerializer):
             "assigned_company_domain_ids",
             "date_joined",
             "last_login",
+            "domain_update_required",
         ]
-        read_only_fields = ["id", "username", "date_joined", "last_login"]
+        read_only_fields = ["id", "username", "email", "date_joined", "last_login"]
 
     def get_full_name(self, obj):
         return obj.get_full_name() or obj.email
@@ -205,37 +207,40 @@ class AdminUserSerializer(serializers.ModelSerializer):
         return obj.company.name if obj.company else ""
 
     def get_status(self, obj):
-        if obj.is_active and not obj.is_pending:
-            return "Actif"
-        if obj.is_pending or not obj.is_active:
-            return "En attente"
-        return "Inactif"
+        return user_status_label(obj)
 
-    def validate_email(self, value):
-        value = value.strip().lower()
-        queryset = User.objects.filter(email__iexact=value)
-        if self.instance:
-            queryset = queryset.exclude(pk=self.instance.pk)
-        if queryset.exists():
-            raise serializers.ValidationError("Cet email est deja utilise.")
+    def validate_role(self, value):
+        if value not in {"ADMIN", "MANAGER", "LECTEUR", "ANALYSTE"}:
+            raise serializers.ValidationError("Rôle non autorisé.")
         return value
 
     def update(self, instance, validated_data):
         assigned_domains = validated_data.pop("assigned_domains", None)
         assigned_company_domains = validated_data.pop("assigned_company_domains", None)
+        validated_data.pop("email", None)
         if validated_data.get("role", instance.role) == "ADMIN":
             validated_data["company"] = None
 
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
-        if "email" in validated_data:
-            instance.username = instance.email
         instance.save()
 
         if assigned_domains is not None:
             instance.assigned_domains.set(assigned_domains)
-        if assigned_company_domains is not None:
+        if instance.role == "LECTEUR":
+            instance.assigned_company_domains.clear()
+            instance.domain_update_required = False
+            instance.save(update_fields=["domain_update_required"])
+        elif assigned_company_domains is not None:
             instance.assigned_company_domains.set(assigned_company_domains)
+            instance.domain_update_required = False
+            instance.save(update_fields=["domain_update_required"])
+        elif instance.role == "ANALYSTE" and not instance.assigned_company_domains.exists() and instance.company_id:
+            instance.assigned_company_domains.set(
+                instance.company.company_domains.filter(is_active=True)
+            )
+            instance.domain_update_required = False
+            instance.save(update_fields=["domain_update_required"])
         return instance
 
 
@@ -329,7 +334,7 @@ class AdminCompanySerializer(serializers.ModelSerializer):
                 "name": user.get_full_name() or user.email,
                 "email": user.email,
                 "role": user.role,
-                "status": "Actif" if user.is_active else "Inactif",
+                "status": user_status_label(user),
             }
             for user in obj.users.order_by("role", "email")
         ]
@@ -456,6 +461,7 @@ class SignupSerializer(serializers.Serializer):
             company=company,
             role="MANAGER",
             is_active=False,  # En attente de validation admin
+            is_pending=True,
         )
         if selected_domains:
             user.assigned_domains.add(*selected_domains)
@@ -501,7 +507,8 @@ class CompanyVerificationDecisionSerializer(serializers.Serializer):
             manager = company.users.filter(role="MANAGER").first()
             if manager:
                 manager.is_active = True
-                manager.save(update_fields=["is_active"])
+                manager.is_pending = False
+                manager.save(update_fields=["is_active", "is_pending"])
         else:
             company.verification_status = "REJECTED"
         company.save()
@@ -556,10 +563,11 @@ class CompanyInvitationSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         request = self.context["request"]
         if request.user.role != "MANAGER" or not request.user.company:
-            raise serializers.ValidationError("Only managers can invite collaborators.")
-        if attrs.get("role") not in {"LECTEUR", "ANALYSTE"}:
+            raise serializers.ValidationError("Seuls les managers peuvent inviter des utilisateurs.")
+        role = attrs.get("role")
+        if role not in {"LECTEUR", "ANALYSTE"}:
             raise serializers.ValidationError(
-                {"role": "Only LECTEUR and ANALYSTE can be invited."}
+                {"role": "Seuls les rôles LECTEUR et ANALYSTE peuvent être invités."}
             )
 
         company = request.user.company
@@ -587,12 +595,18 @@ class CompanyInvitationSerializer(serializers.ModelSerializer):
             )
 
         company_domain_ids = set(attrs.get("company_domain_ids", []))
+        if role == "LECTEUR":
+            company_domain_ids = set()
+            attrs["company_domain_ids"] = []
+        elif role == "ANALYSTE" and "company_domain_ids" not in attrs:
+            company_domain_ids = set(company.company_domains.values_list("id", flat=True))
+            attrs["company_domain_ids"] = list(company_domain_ids)
         allowed_company_domain_ids = set(
             company.company_domains.values_list("id", flat=True)
         )
         if company_domain_ids - allowed_company_domain_ids:
             raise serializers.ValidationError(
-                {"company_domain_ids": "Assigned domains must belong to the company."}
+                {"company_domain_ids": "Les domaines assignés doivent appartenir à l'entreprise."}
             )
 
         domain_ids = set(attrs.get("domain_ids", []))
@@ -602,7 +616,7 @@ class CompanyInvitationSerializer(serializers.ModelSerializer):
         if domain_ids - allowed_domain_ids:
             raise serializers.ValidationError(
                 {
-                    "domain_ids": "Assigned domains must belong to the company's subscribed domains."
+                    "domain_ids": "Les domaines assignés doivent appartenir aux domaines souscrits de l'entreprise."
                 }
             )
         return attrs
@@ -618,7 +632,9 @@ class CompanyInvitationSerializer(serializers.ModelSerializer):
         )
         if domain_ids:
             invitation.domains.set(Domain.objects.filter(id__in=domain_ids))
-        if company_domain_ids:
+        if invitation.role == "LECTEUR":
+            invitation.company_domains.clear()
+        elif company_domain_ids:
             invitation.company_domains.set(
                 self.context["request"].user.company.company_domains.filter(
                     id__in=company_domain_ids, is_active=True
@@ -680,7 +696,14 @@ class InvitationAcceptanceSerializer(serializers.Serializer):
             is_pending=False,
         )
         user.assigned_domains.set(invitation.domains.all())
-        user.assigned_company_domains.set(invitation.company_domains.all())
+        if user.role == "LECTEUR":
+            user.assigned_company_domains.clear()
+        elif user.role == "ANALYSTE" and not invitation.company_domains.exists():
+            user.assigned_company_domains.set(
+                invitation.company.company_domains.filter(is_active=True)
+            )
+        else:
+            user.assigned_company_domains.set(invitation.company_domains.all())
         invitation.invited_user = user
         invitation.status = "ACCEPTED"
         invitation.accepted_at = timezone.now()
@@ -712,7 +735,7 @@ class TeamMemberAssignmentSerializer(serializers.Serializer):
             if invalid_domain_ids:
                 raise serializers.ValidationError(
                     {
-                        "domain_ids": "Assigned domains must belong to the company's subscribed domains."
+                        "domain_ids": "Les domaines assignés doivent appartenir aux domaines souscrits de l'entreprise."
                     }
                 )
             user.assigned_domains.set(

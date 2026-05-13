@@ -94,7 +94,6 @@ class User(AbstractUser):
         ("MANAGER", "Manager"),
         ("ANALYSTE", "Analyste"),
         ("LECTEUR", "Lecteur"),
-        ("COLLABORATOR", "Collaborator"),
     ]
 
     email = models.EmailField(unique=True)
@@ -113,6 +112,17 @@ class User(AbstractUser):
 
     # --- Ton code à toi (Login Mobile & Validation) ---
     is_pending = models.BooleanField(default=False)
+    domain_update_required = models.BooleanField(default=False)
+    domain_request_status = models.CharField(
+        max_length=20,
+        choices=[
+            ("NONE", "Aucune demande"),
+            ("PENDING", "En attente"),
+            ("REFUSED", "Refusée"),
+        ],
+        default="NONE",
+    )
+    domain_request_attempts = models.PositiveSmallIntegerField(default=0)
     USERNAME_FIELD = 'email'
     REQUIRED_FIELDS = ['username']
 
