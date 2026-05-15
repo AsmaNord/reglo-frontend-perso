@@ -389,7 +389,9 @@ class AdminActivityLogSerializer(serializers.ModelSerializer):
 
 
 class SignupSerializer(serializers.Serializer):
-    full_name = serializers.CharField(max_length=255)
+    full_name = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    first_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    last_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True, min_length=8)
     company_name = serializers.CharField(max_length=255)
@@ -412,11 +414,22 @@ class SignupSerializer(serializers.Serializer):
             raise serializers.ValidationError("A user with this email already exists.")
         return value
 
+    def validate(self, attrs):
+        if not attrs.get("full_name") and not attrs.get("first_name"):
+            raise serializers.ValidationError({"first_name": "Ce champ est obligatoire."})
+        return attrs
+
     def create(self, validated_data):
         sector_ids = validated_data.pop("sector_ids", [])
         domain_ids = validated_data.pop("domain_ids", [])
         company_domain_ids = validated_data.pop("company_domain_ids", [])
-        full_name = validated_data.pop("full_name")
+        full_name = validated_data.pop("full_name", "").strip()
+        first_name = validated_data.pop("first_name", "").strip()
+        last_name = validated_data.pop("last_name", "").strip()
+        if full_name and not first_name:
+            parts = full_name.split(" ", 1)
+            first_name = parts[0]
+            last_name = parts[1] if len(parts) > 1 else last_name
 
         company = Company.objects.create(
             name=validated_data["company_name"],
@@ -457,7 +470,8 @@ class SignupSerializer(serializers.Serializer):
             username=validated_data["email"],
             email=validated_data["email"],
             password=validated_data["password"],
-            first_name=full_name,
+            first_name=first_name,
+            last_name=last_name,
             company=company,
             role="MANAGER",
             is_active=False,  # En attente de validation admin
@@ -662,11 +676,15 @@ class SubscriptionActivationSerializer(serializers.Serializer):
 
 
 class InvitationAcceptanceSerializer(serializers.Serializer):
-    full_name = serializers.CharField(max_length=255)
+    full_name = serializers.CharField(max_length=255, required=False, allow_blank=True)
+    first_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
+    last_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
     password = serializers.CharField(write_only=True, min_length=8)
 
     def validate(self, data):
         invitation = self.context["invitation"]
+        if not data.get("full_name") and not data.get("first_name"):
+            raise serializers.ValidationError({"first_name": "Ce champ est obligatoire."})
         if invitation.status != "PENDING":
             raise serializers.ValidationError("Invitation already used or cancelled.")
         if User.objects.filter(email__iexact=invitation.email).exists():
@@ -682,14 +700,19 @@ class InvitationAcceptanceSerializer(serializers.Serializer):
 
     def save(self, **kwargs):
         invitation = self.context["invitation"]
-        full_name = self.validated_data["full_name"].strip()
-        parts = full_name.split(" ", 1)
+        full_name = self.validated_data.get("full_name", "").strip()
+        first_name = self.validated_data.get("first_name", "").strip()
+        last_name = self.validated_data.get("last_name", "").strip()
+        if full_name and not first_name:
+            parts = full_name.split(" ", 1)
+            first_name = parts[0]
+            last_name = parts[1] if len(parts) > 1 else last_name
         user = User.objects.create_user(
             username=invitation.email,
             email=invitation.email,
             password=self.validated_data["password"],
-            first_name=parts[0],
-            last_name=parts[1] if len(parts) > 1 else "",
+            first_name=first_name,
+            last_name=last_name,
             company=invitation.company,
             role=invitation.role,
             is_active=True,

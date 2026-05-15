@@ -20,6 +20,23 @@
     border: 1px solid rgba(0, 26, 13, 0.05);
 }
 
+.signup-back-link {
+    position: absolute;
+    top: 30px;
+    left: 30px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #001a0d;
+    font-weight: 700;
+    text-decoration: none;
+    opacity: 0.72;
+}
+
+.signup-back-link:hover {
+    opacity: 1;
+}
+
 .signup-header {
     text-align: center;
     margin-bottom: 48px; /* Espace important sous l'en-tête */
@@ -247,4 +264,40 @@
 
 .signup-footer a:hover {
     text-decoration: underline;
+}
+
+@media (max-width: 560px) {
+    .signup-page {
+        align-items: flex-start;
+        padding: 84px 16px 24px;
+    }
+
+    .signup-back-link {
+        top: 24px;
+        left: 18px;
+    }
+
+    .signup-card {
+        padding: 34px 20px;
+        border-radius: 20px;
+    }
+
+    .signup-header {
+        margin-bottom: 32px;
+    }
+
+    .stepper-ui {
+        margin-bottom: 32px;
+    }
+
+    .btn-row {
+        flex-direction: column;
+    }
+
+    .sec-btn,
+    .main-btn {
+        width: 100%;
+        justify-content: center;
+        min-height: 48px;
+    }
 }

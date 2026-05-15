@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
     UserPlus, Mail, Shield, Trash2, UserCheck,
-    Users, Crown, Check, X, Lock, AlertCircle, Info
+    Users, Crown, Check, X, Lock, AlertCircle, Info, Eye
 } from 'lucide-react';
 import axiosInstance from '../api/axiosConfig';
 import './ManagerTeam.css';
@@ -18,6 +18,7 @@ const ManagerTeam = () => {
     const [invitations, setInvitations] = useState([]);
     const [license, setLicense] = useState({ name: "Licence Gratuite", limit: 3, used: 0, remaining: 3, is_limit_reached: false });
     const [selectedMember, setSelectedMember] = useState(null);
+    const [selectedInvitation, setSelectedInvitation] = useState(null);
     const [profileLoading, setProfileLoading] = useState(false);
     const [profileCache, setProfileCache] = useState({});
     const [loading, setLoading] = useState(true);
@@ -174,6 +175,30 @@ const ManagerTeam = () => {
         }
     };
 
+    const toggleProfileDomain = async (domainId) => {
+        if (!selectedMember) return;
+        const currentIds = (selectedMember.company_domains || []).map(domain => domain.id);
+        const nextIds = currentIds.includes(domainId)
+            ? currentIds.filter(id => id !== domainId)
+            : [...currentIds, domainId];
+        const nextDomains = companyDomains.filter(domain => nextIds.includes(domain.id));
+        setSelectedMember(prev => prev ? { ...prev, company_domains: nextDomains } : prev);
+        try {
+            await axiosInstance.patch(`manager/team/${selectedMember.id}/domains/`, { company_domain_ids: nextIds });
+            setProfileCache(prev => ({
+                ...prev,
+                [selectedMember.id]: {
+                    ...(prev[selectedMember.id] || selectedMember),
+                    company_domains: nextDomains,
+                },
+            }));
+            fetchTeam();
+        } catch (err) {
+            showNotice(err.response?.data?.company_domain_ids || "Erreur de mise à jour des domaines", "error");
+            openProfile(selectedMember.id);
+        }
+    };
+
     const toggleDomainRequestSelection = (domainId) => {
         setDomainRequestSelection(prev => prev.includes(domainId)
             ? prev.filter(id => id !== domainId)
@@ -209,12 +234,11 @@ const ManagerTeam = () => {
     );
 
     return (
-        <motion.div className="team-container" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+        <Motion.div className="team-container" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
 
             <header className="team-header">
                 <div className="header-text">
                     <h1>Mon Équipe</h1>
-                    <p>Gérez les accès et les rôles de vos collaborateurs REGLO.</p>
                 </div>
                 <div className="quota-card-minimal">
                     <div className="quota-stats">
@@ -224,7 +248,7 @@ const ManagerTeam = () => {
                         </span>
                     </div>
                     <div className="quota-bar-track">
-                        <motion.div
+                        <Motion.div
                             className="quota-bar-fill"
                             initial={{ width: 0 }}
                             animate={{ width: `${Math.min((license.used / license.limit) * 100, 100)}%` }}
@@ -317,7 +341,7 @@ const ManagerTeam = () => {
 
             <AnimatePresence>
                 {notification && (
-                    <motion.div
+                    <Motion.div
                         className={`reglo-toast ${notification.type}`}
                         initial={{ y: 50, opacity: 0 }}
                         animate={{ y: 0, opacity: 1 }}
@@ -325,7 +349,7 @@ const ManagerTeam = () => {
                     >
                         {notification.type === "success" ? <Check size={18} /> : <AlertCircle size={18} />}
                         {notification.msg}
-                    </motion.div>
+                    </Motion.div>
                 )}
             </AnimatePresence>
 
@@ -344,24 +368,24 @@ const ManagerTeam = () => {
                     <tbody>
                         <AnimatePresence mode="popLayout">
                             {members.length === 0 ? (
-                                <motion.tr key="empty">
+                                <Motion.tr key="empty">
                                     <td colSpan="5" className="empty-state-row">
                                         <div className="empty-content">
                                             <Users size={32} />
                                             <p>Aucun collaborateur actif.</p>
                                         </div>
                                     </td>
-                                </motion.tr>
+                                </Motion.tr>
                             ) : (
                                 members.map(c => (
-                                    <motion.tr
+                                    <Motion.tr
                                         key={c.id}
                                         layout
                                         initial={{ opacity: 0, y: 10 }}
                                         animate={{ opacity: 1, y: 0 }}
                                         exit={{ opacity: 0, x: -30 }}
                                     >
-                                        <td className="user-cell">
+                                        <td className="user-cell" data-label="Collaborateur">
                                             <div className="user-avatar-modern">
                                                 {c.email.charAt(0).toUpperCase()}
                                             </div>
@@ -373,7 +397,7 @@ const ManagerTeam = () => {
                                             </div>
                                         </td>
 
-                                        <td>
+                                        <td data-label="Rôle">
                                             <div className="role-selector-wrapper">
                                                 <select
                                                     className={`role-badge-modern interactive ${c.role.toLowerCase()}`}
@@ -387,7 +411,7 @@ const ManagerTeam = () => {
                                             </div>
                                         </td>
 
-                                        <td>
+                                        <td data-label="Domaines">
                                             {c.role === 'LECTEUR' ? (
                                                 <div className="lecteur-table-domain">
                                                     <Check size={14} className="icon-green" />
@@ -428,14 +452,14 @@ const ManagerTeam = () => {
                                             )}
                                         </td>
 
-                                        <td>
+                                        <td data-label="Statut">
                                             <div className="status-flex">
                                                 <span className="status-dot active-solid"></span>
                                                 <span className="status-label">Actif</span>
                                             </div>
                                         </td>
 
-                                        <td className="text-right">
+                                        <td className="text-right" data-label="Actions">
                                             {deleteConfirm === c.id ? (
                                                 <div className="confirm-group">
                                                     <button className="btn-confirm-yes" onClick={() => handleDelete(c.id)}>Supprimer</button>
@@ -452,7 +476,7 @@ const ManagerTeam = () => {
                                                 </div>
                                             )}
                                         </td>
-                                    </motion.tr>
+                                    </Motion.tr>
                                 ))
                             )}
                         </AnimatePresence>
@@ -484,35 +508,49 @@ const ManagerTeam = () => {
                             </tr>
                         ) : invitations.map(inv => (
                             <tr key={inv.id}>
-                                <td className="user-cell">
+                                <td className="user-cell" data-label="Invitation">
                                     <div className="user-avatar-modern">{inv.email.charAt(0).toUpperCase()}</div>
                                     <div className="user-info-text">
                                         <span className="user-email">{inv.email}</span>
                                         <span className="user-activity">Envoyée le {inv.invited_at ? new Date(inv.invited_at).toLocaleString('fr-FR') : "-"}</span>
                                     </div>
                                 </td>
-                                <td><span className={`role-badge-modern ${inv.role.toLowerCase()}`}>{inv.role}</span></td>
-                                <td>
+                                <td data-label="Rôle prévu">
+                                    <span className={`role-badge-modern invitation-role ${inv.role.toLowerCase()}`}>
+                                        {inv.role}
+                                        <Shield size={12} className="role-inline-icon" />
+                                    </span>
+                                </td>
+                                <td data-label="Domaines prévus">
                                     <span className="domain-summary">
                                         {inv.role === 'LECTEUR'
                                             ? "Tous les domaines"
                                             : (inv.company_domains || []).map(domain => domain.label).join(", ") || "Aucun"}
                                     </span>
                                 </td>
-                                <td>
+                                <td data-label="Statut">
                                     <div className="status-flex">
                                         <span className="status-dot pending-pulse"></span>
                                         <span className="status-label">En attente</span>
                                     </div>
                                 </td>
-                                <td className="text-right">
-                                    <button
-                                        className="delete-member-btn"
-                                        onClick={() => handleDelete(`inv-${inv.id}`)}
-                                        title="Révoquer"
-                                    >
-                                        <Trash2 size={18} />
-                                    </button>
+                                <td className="text-right" data-label="Actions">
+                                    <div className="member-actions">
+                                        <button
+                                            className="delete-member-btn"
+                                            onClick={() => setSelectedInvitation(inv)}
+                                            title="Voir les détails"
+                                        >
+                                            <Eye size={18} />
+                                        </button>
+                                        <button
+                                            className="delete-member-btn"
+                                            onClick={() => handleDelete(`inv-${inv.id}`)}
+                                            title="Révoquer"
+                                        >
+                                            <Trash2 size={18} />
+                                        </button>
+                                    </div>
                                 </td>
                             </tr>
                         ))}
@@ -522,8 +560,8 @@ const ManagerTeam = () => {
 
             <AnimatePresence>
                 {selectedMember && (
-                    <motion.div className="member-modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                        <motion.div className="member-modal" initial={{ y: 20 }} animate={{ y: 0 }}>
+                    <Motion.div className="member-modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                        <Motion.div className="member-modal" initial={{ y: 20 }} animate={{ y: 0 }}>
                             <button className="member-modal-close" onClick={() => setSelectedMember(null)}><X size={16} /></button>
                             <h3>{selectedMember.full_name || selectedMember.email}</h3>
                             <p>{selectedMember.email}</p>
@@ -539,15 +577,56 @@ const ManagerTeam = () => {
                                     {selectedMember.task_stats?.completed_tasks || 0}/{selectedMember.task_stats?.total_tasks || 0} terminées
                                 </strong>
                             </div>
-                        </motion.div>
-                    </motion.div>
+                            {selectedMember.role === 'ANALYSTE' && (
+                                <div className="member-domain-editor">
+                                    <span>Modifier les domaines</span>
+                                    <div className="chips-grid">
+                                        {companyDomains.map(domain => (
+                                            <button
+                                                key={domain.id}
+                                                type="button"
+                                                className={`chip-item ${(selectedMember.company_domains || []).some(item => item.id === domain.id) ? 'active' : ''}`}
+                                                onClick={() => toggleProfileDomain(domain.id)}
+                                            >
+                                                {domain.label}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                        </Motion.div>
+                    </Motion.div>
+                )}
+            </AnimatePresence>
+
+            <AnimatePresence>
+                {selectedInvitation && (
+                    <Motion.div className="member-modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                        <Motion.div className="member-modal" initial={{ y: 20 }} animate={{ y: 0 }}>
+                            <button className="member-modal-close" onClick={() => setSelectedInvitation(null)}><X size={16} /></button>
+                            <h3>Invitation en attente</h3>
+                            <p>{selectedInvitation.email}</p>
+                            <div className="member-profile-grid">
+                                <span>Email</span><strong>{selectedInvitation.email}</strong>
+                                <span>Rôle prévu</span><strong>{selectedInvitation.role}</strong>
+                                <span>Statut</span><strong>En attente</strong>
+                                <span>Envoyée le</span><strong>{selectedInvitation.invited_at ? new Date(selectedInvitation.invited_at).toLocaleString('fr-FR') : '-'}</strong>
+                                <span>Domaines</span>
+                                <strong>
+                                    {selectedInvitation.role === 'LECTEUR'
+                                        ? 'Tous les domaines'
+                                        : (selectedInvitation.company_domains || []).map(domain => domain.label).join(', ') || 'Aucun'}
+                                </strong>
+                            </div>
+                        </Motion.div>
+                    </Motion.div>
                 )}
             </AnimatePresence>
 
             <AnimatePresence>
                 {domainRequest && (
-                    <motion.div className="member-modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-                        <motion.div className="member-modal domain-request-review" initial={{ y: 20 }} animate={{ y: 0 }}>
+                    <Motion.div className="member-modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+                        <Motion.div className="member-modal domain-request-review" initial={{ y: 20 }} animate={{ y: 0 }}>
                             <button className="member-modal-close" onClick={closeDomainRequest}><X size={16} /></button>
                             <h3>Demande de domaines</h3>
                             <p>{domainRequest.analyst.full_name || domainRequest.analyst.email}</p>
@@ -575,11 +654,11 @@ const ManagerTeam = () => {
                                 <button className="btn-confirm-no" onClick={() => handleDomainRequestDecision('reject')}>Ignorer</button>
                                 <button className="btn-confirm-yes assign" onClick={() => handleDomainRequestDecision('assign')} disabled={domainRequestSelection.length === 0}>Assigner</button>
                             </div>
-                        </motion.div>
-                    </motion.div>
+                        </Motion.div>
+                    </Motion.div>
                 )}
             </AnimatePresence>
-        </motion.div>
+        </Motion.div>
     );
 };
 

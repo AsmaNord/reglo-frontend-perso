@@ -7,8 +7,6 @@ from django.core import mail
 from django.test import override_settings
 from rest_framework import status
 from rest_framework.test import APITestCase
-from rest_framework_simplejwt.tokens import RefreshToken
-from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken
 
 from apps.alerts.models import Notification, Task
 from apps.core.business_sectors import seed_business_sectors
@@ -58,7 +56,8 @@ class CoreFlowTests(APITestCase):
         response = self.client.post(
             reverse("api-signup"),
             {
-                "full_name": "Sara Manager",
+                "first_name": "Sara",
+                "last_name": "Manager",
                 "email": "manager@example.com",
                 "password": "StrongPass123",
                 "company_name": "Acme",
@@ -71,6 +70,8 @@ class CoreFlowTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         manager = User.objects.get(email="manager@example.com")
         self.assertEqual(manager.role, "MANAGER")
+        self.assertEqual(manager.first_name, "Sara")
+        self.assertEqual(manager.last_name, "Manager")
         self.assertFalse(manager.is_active)
         self.assertEqual(manager.company.verification_status, "PENDING")
         self.assertEqual(manager.company.registration_number, "RC-123")
@@ -215,7 +216,74 @@ class CoreFlowTests(APITestCase):
         self.assertEqual(company.verification_notes, "KYC complete")
         self.assertTrue(manager.is_active)
 
-    def test_admin_user_list_and_edit_use_real_users(self):
+    @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_admin_can_reject_pending_user_with_reason_and_email(self):
+        company = Company.objects.create(name="Refused Co", verification_status="PENDING")
+        manager = User.objects.create_user(
+            username="reject@example.com",
+            email="reject@example.com",
+            password="StrongPass123",
+            company=company,
+            role="MANAGER",
+            is_active=False,
+            is_pending=True,
+        )
+
+        self.authenticate(self.admin)
+        response = self.client.post(
+            reverse("reject-user", args=[manager.id]),
+            {"reason": "Informations incomplètes"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        manager.refresh_from_db()
+        company.refresh_from_db()
+        self.assertFalse(manager.is_active)
+        self.assertFalse(manager.is_pending)
+        self.assertEqual(company.verification_status, "REJECTED")
+        self.assertEqual(company.verification_notes, "Informations incomplètes")
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("Votre demande d'accès REGLO a été refusée", mail.outbox[0].body)
+        self.assertIn("Informations incomplètes", mail.outbox[0].body)
+
+    def test_admin_reject_requires_custom_text_for_other_reason(self):
+        company = Company.objects.create(name="Other Reason Co", verification_status="PENDING")
+        manager = User.objects.create_user(
+            username="other-reason@example.com",
+            email="other-reason@example.com",
+            password="StrongPass123",
+            company=company,
+            role="MANAGER",
+            is_active=False,
+            is_pending=True,
+        )
+
+        self.authenticate(self.admin)
+        response = self.client.post(
+            reverse("reject-user", args=[manager.id]),
+            {"reason": "Autre", "custom_reason": ""},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        manager.refresh_from_db()
+        company.refresh_from_db()
+        self.assertTrue(manager.is_pending)
+        self.assertEqual(company.verification_status, "PENDING")
+
+        response = self.client.post(
+            reverse("reject-user", args=[manager.id]),
+            {"reason": "Autre", "custom_reason": "Dossier illisible"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        company.refresh_from_db()
+        self.assertEqual(company.verification_status, "REJECTED")
+        self.assertEqual(company.verification_notes, "Dossier illisible")
+
+    def test_admin_user_list_detail_are_read_only(self):
         company = Company.objects.create(name="Client Co")
         user = User.objects.create_user(
             username="client@example.com",
@@ -231,6 +299,10 @@ class CoreFlowTests(APITestCase):
         self.assertEqual(list_response.status_code, status.HTTP_200_OK)
         self.assertIn(user.email, [item["email"] for item in list_response.data])
 
+        detail_response = self.client.get(reverse("admin-user-detail", args=[user.id]))
+        self.assertEqual(detail_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(detail_response.data["email"], "client@example.com")
+
         edit_response = self.client.patch(
             reverse("admin-user-detail", args=[user.id]),
             {
@@ -243,78 +315,51 @@ class CoreFlowTests(APITestCase):
             format="json",
         )
 
-        self.assertEqual(edit_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(edit_response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
         user.refresh_from_db()
-        self.assertEqual(user.first_name, "Nadia")
+        self.assertEqual(user.first_name, "")
         self.assertEqual(user.email, "client@example.com")
-        self.assertEqual(user.role, "ANALYSTE")
-        self.assertFalse(user.is_active)
-        self.assertFalse(user.is_pending)
-        self.assertEqual(edit_response.data["status"], "Bloqué")
+        self.assertEqual(user.role, "LECTEUR")
+        self.assertTrue(user.is_active)
 
-    def test_admin_user_role_cleanup_and_lecteur_domains(self):
+    def test_admin_cannot_edit_user_sensitive_fields_from_admin_detail(self):
         company = Company.objects.create(name="Client Co")
-        company.company_domains.add(self.company_domain)
         user = User.objects.create_user(
-            username="reader-edit@example.com",
-            email="reader-edit@example.com",
+            username="sensitive@example.com",
+            email="sensitive@example.com",
             password="StrongPass123",
             company=company,
-            role="ANALYSTE",
-            is_active=True,
-        )
-        user.assigned_company_domains.add(self.company_domain)
-
-        self.authenticate(self.admin)
-        bad_role = self.client.patch(
-            reverse("admin-user-detail", args=[user.id]),
-            {"role": "COLLABORATOR"},
-            format="json",
-        )
-        self.assertEqual(bad_role.status_code, status.HTTP_400_BAD_REQUEST)
-
-        response = self.client.patch(
-            reverse("admin-user-detail", args=[user.id]),
-            {"role": "LECTEUR", "assigned_company_domain_ids": [self.company_domain.id]},
-            format="json",
-        )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        user.refresh_from_db()
-        self.assertEqual(user.role, "LECTEUR")
-        self.assertEqual(user.assigned_company_domains.count(), 0)
-
-    def test_blocking_user_blacklists_refresh_and_prevents_login(self):
-        user = User.objects.create_user(
-            username="blocked@example.com",
-            email="blocked@example.com",
-            password="StrongPass123",
             role="LECTEUR",
             is_active=True,
         )
-        refresh = RefreshToken.for_user(user)
 
         self.authenticate(self.admin)
         response = self.client.patch(
             reverse("admin-user-detail", args=[user.id]),
-            {"is_active": False, "is_pending": False},
+            {
+                "first_name": "Modifié",
+                "last_name": "Interdit",
+                "role": "ANALYSTE",
+                "company_id": None,
+                "is_active": False,
+                "is_pending": False,
+            },
             format="json",
         )
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertTrue(
-            BlacklistedToken.objects.filter(token__jti=refresh["jti"]).exists()
-        )
+        self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+        user.refresh_from_db()
+        self.assertEqual(user.role, "LECTEUR")
+        self.assertEqual(user.company, company)
+        self.assertTrue(user.is_active)
 
-        self.client.force_authenticate(user=None)
-        login = self.client.post(
-            reverse("token_obtain_pair"),
-            {"email": "blocked@example.com", "password": "StrongPass123"},
-            format="json",
+    def test_admin_company_list_detail_are_read_only(self):
+        company = Company.objects.create(
+            name="New Company",
+            verification_status="PENDING",
+            subscription_status="INACTIVE",
         )
-        self.assertEqual(login.status_code, status.HTTP_401_UNAUTHORIZED)
-        self.assertIn("bloqué", str(login.data["detail"]))
-        self.assertIn("reglo.org@gmail.com", str(login.data["detail"]))
-
-    def test_admin_company_list_detail_create(self):
+        company.sectors.add(self.sector)
+        company.company_domains.add(self.company_domain)
         self.authenticate(self.admin)
         create_response = self.client.post(
             reverse("admin-company-list"),
@@ -327,23 +372,53 @@ class CoreFlowTests(APITestCase):
             },
             format="json",
         )
-        self.assertEqual(create_response.status_code, status.HTTP_201_CREATED)
-        company_id = create_response.data["id"]
-        company = Company.objects.get(id=company_id)
-        self.assertTrue(company.registration_number.startswith("REGLO-COMP-"))
+        self.assertEqual(create_response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
 
         list_response = self.client.get(reverse("admin-company-list"))
         self.assertEqual(list_response.status_code, status.HTTP_200_OK)
         self.assertIn("New Company", [item["name"] for item in list_response.data])
 
+        detail_response = self.client.get(reverse("admin-company-detail", args=[company.id]))
+        self.assertEqual(detail_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(detail_response.data["name"], "New Company")
+
         update_response = self.client.patch(
-            reverse("admin-company-detail", args=[company_id]),
+            reverse("admin-company-detail", args=[company.id]),
             {"name": "Updated Company", "subscription_status": "SUSPENDED"},
             format="json",
         )
-        self.assertEqual(update_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(update_response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
         company.refresh_from_db()
-        self.assertEqual(company.name, "Updated Company")
+        self.assertEqual(company.name, "New Company")
+        self.assertEqual(company.subscription_status, "INACTIVE")
+
+    def test_admin_cannot_edit_company_sensitive_fields_from_admin_detail(self):
+        company = Company.objects.create(name="Sensitive Co")
+        company.sectors.add(self.sector)
+        company.company_domains.add(self.company_domain)
+
+        self.authenticate(self.admin)
+        response = self.client.patch(
+            reverse("admin-company-detail", args=[company.id]),
+            {
+                "name": "Modifiée",
+                "registration_number": "RC-CHANGED",
+                "verification_status": "VERIFIED",
+                "subscription_status": "ACTIVE",
+                "sector_ids": [],
+                "company_domain_ids": [],
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED)
+        company.refresh_from_db()
+        self.assertEqual(company.name, "Sensitive Co")
+        self.assertNotEqual(company.registration_number, "RC-CHANGED")
+        self.assertEqual(company.verification_status, "PENDING")
+        self.assertEqual(company.subscription_status, "INACTIVE")
+        self.assertEqual(company.sectors.count(), 1)
+        self.assertEqual(company.company_domains.count(), 1)
 
     def test_admin_dashboard_returns_real_counts_and_activity(self):
         User.objects.create_user(
@@ -355,9 +430,10 @@ class CoreFlowTests(APITestCase):
             is_pending=True,
         )
         self.authenticate(self.admin)
+        company = Company.objects.create(name="Activity Co", verification_status="PENDING")
         self.client.post(
-            reverse("admin-company-list"),
-            {"name": "Activity Co"},
+            reverse("review-company-verification", args=[company.id]),
+            {"decision": "APPROVE"},
             format="json",
         )
 
@@ -471,7 +547,8 @@ class CoreFlowTests(APITestCase):
         accept_response = self.client.post(
             reverse("accept-invitation-token", args=[invitation.token]),
             {
-                "full_name": "Ali Collaborateur",
+                "first_name": "Ali",
+                "last_name": "Collaborateur",
                 "password": "CollabPass123",
             },
             format="json",
@@ -480,9 +557,13 @@ class CoreFlowTests(APITestCase):
         self.assertEqual(accept_response.status_code, status.HTTP_201_CREATED)
         collaborator = User.objects.get(email="collab@example.com")
         self.assertEqual(collaborator.role, "ANALYSTE")
+        self.assertEqual(collaborator.first_name, "Ali")
+        self.assertEqual(collaborator.last_name, "Collaborateur")
         self.assertEqual(collaborator.company, company)
         self.assertEqual(collaborator.assigned_domains.count(), 1)
         self.assertEqual(collaborator.assigned_company_domains.count(), 1)
+        self.assertIn("access", accept_response.data)
+        self.assertEqual(accept_response.data["role"], "ANALYSTE")
         invitation.refresh_from_db()
         self.assertEqual(invitation.status, "ACCEPTED")
 
@@ -1301,10 +1382,14 @@ class ManagerEndpointTests(APITestCase):
         self.client.force_authenticate(user=None)
         accept_response = self.client.post(
             reverse("accept-invitation-token", args=[invitation.token]),
-            {"full_name": "Accepted User", "password": "AcceptedPass123"},
+            {"first_name": "Accepted", "last_name": "User", "password": "AcceptedPass123"},
             format="json",
         )
         self.assertEqual(accept_response.status_code, status.HTTP_201_CREATED)
+        self.assertIn("access", accept_response.data)
+        accepted = User.objects.get(email="accepted@example.com")
+        self.assertEqual(accepted.first_name, "Accepted")
+        self.assertEqual(accepted.last_name, "User")
 
         self.authenticate()
         team_response = self.client.get(reverse("manager-team"))

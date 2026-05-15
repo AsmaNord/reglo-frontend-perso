@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, FileText, CheckSquare, Users, LineChart, LogOut, Search, Bell, Settings } from 'lucide-react';
+import { LayoutDashboard, FileText, CheckSquare, Users, LineChart, LogOut, Search, Bell, Settings, Menu } from 'lucide-react';
 import axiosInstance from '../api/axiosConfig';
 import './ManagerLayout.css';
 import regloLogo from "../assets/regloLogo.png"
@@ -21,11 +21,18 @@ const ManagerLayout = ({ children }) => {
     const [searchResults, setSearchResults] = useState([]);
     const [searchOpen, setSearchOpen] = useState(false);
     const [searchLoading, setSearchLoading] = useState(false);
+    const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+    const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
     const searchRef = useRef(null);
 
-    const handleLogout = () => {
+    const confirmLogout = () => {
         localStorage.clear();
         navigate('/login');
+    };
+
+    const requestLogout = () => {
+        setIsProfileOpen(false);
+        setIsLogoutConfirmOpen(true);
     };
 
     // ... useEffect s de recherche restent identiques ...
@@ -43,7 +50,7 @@ const ManagerLayout = ({ children }) => {
                 const response = await axiosInstance.get('manager/search/', { params: { q: query } });
                 setSearchResults(response.data.results || []);
                 setSearchOpen(true);
-            } catch (error) {
+            } catch {
                 setSearchResults([]);
             } finally {
                 setSearchLoading(false);
@@ -82,7 +89,7 @@ const ManagerLayout = ({ children }) => {
 
     // --- MODIFICATION : Menu dynamique ---
     const allMenuItems = [
-        { path: '/dashboard', icon: <LayoutDashboard size={20} />, label: 'Dashboard', roles: ['MANAGER', 'ANALYSTE', 'LECTEUR'] },
+        { path: '/dashboard', icon: <LayoutDashboard size={20} />, label: 'Tableau de bord', roles: ['MANAGER', 'ANALYSTE', 'LECTEUR'] },
         { path: '/regulations', icon: <FileText size={20} />, label: 'Veille Réglementaire', roles: ['MANAGER', 'ANALYSTE', 'LECTEUR'] },
         {
             path: '/tasks',
@@ -183,11 +190,8 @@ const ManagerLayout = ({ children }) => {
     const profileRef = useRef(null); // Pour fermer le menu si on clique ailleurs
 
     const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+    const dashboardPath = userRole === 'ADMIN' ? '/admin/dashboard' : '/dashboard';
 
-    // État pour le message de confirmation (Toast)
-    const [showToast, setShowToast] = useState(false);
-
-    const [isEditing, setIsEditing] = useState(false);
     const [formData, setFormData] = useState({
         first_name: user?.first_name || '',
         last_name: user?.last_name || '',
@@ -210,9 +214,7 @@ const ManagerLayout = ({ children }) => {
                 // On met à jour le localStorage avec la réponse du serveur
                 localStorage.setItem('user', JSON.stringify(response.data));
 
-                setShowToast(true);
                 setTimeout(() => {
-                    setShowToast(false);
                     setIsProfileModalOpen(false);
                 }, 2000);
             }
@@ -249,7 +251,7 @@ const ManagerLayout = ({ children }) => {
                         ...prev,
                         company_name: response.data.company_name || response.data.company?.name || 'Reglo'
                     }));
-                } catch (err) {
+                } catch {
                     console.error("Erreur de récupération du profil");
                     // Fallback si l'API échoue
                     setFormData(prev => ({
@@ -264,8 +266,14 @@ const ManagerLayout = ({ children }) => {
     }, [isProfileModalOpen]);
     return (
         <div className="manager-container">
-            <aside className="manager-sidebar">
-                <Link to={"/"}>
+            <button
+                type="button"
+                className={`mobile-sidebar-overlay ${isSidebarOpen ? 'open' : ''}`}
+                aria-label="Fermer le menu"
+                onClick={() => setIsSidebarOpen(false)}
+            />
+            <aside className={`manager-sidebar ${isSidebarOpen ? 'open' : ''}`}>
+                <Link to={dashboardPath} onClick={() => setIsSidebarOpen(false)}>
                     <div className="sidebar-header">
                         <div className='regloLogoContainer'>
                             <img src={regloLogo} alt="REGLO Logo" className='regloLogo' />
@@ -279,6 +287,7 @@ const ManagerLayout = ({ children }) => {
                             key={item.path}
                             to={item.path}
                             className={`nav-item ${location.pathname === item.path || location.pathname.startsWith(`${item.path}/`) ? 'active' : ''}`}
+                            onClick={() => setIsSidebarOpen(false)}
                         >
                             {item.icon}
                             <span>{item.label}</span>
@@ -292,11 +301,14 @@ const ManagerLayout = ({ children }) => {
 
             < div className="main-wrapper" >
                 <header className="main-header">
+                    <button type="button" className="mobile-menu-btn" onClick={() => setIsSidebarOpen(true)} aria-label="Ouvrir le menu">
+                        <Menu size={20} />
+                    </button>
                     <form className="search-bar" onSubmit={submitSearch} ref={searchRef}>
                         <Search size={18} />
                         <input
                             type="text"
-                            placeholder="Recherche globale (lois, décrets...)"
+                            placeholder="Recherche"
                             value={searchQuery}
                             onFocus={() => searchResults.length && setSearchOpen(true)}
                             onChange={(event) => setSearchQuery(event.target.value)}
@@ -381,14 +393,14 @@ const ManagerLayout = ({ children }) => {
                                         <strong>{user?.full_name || 'Utilisateur'}</strong>
                                         <span>{userRole.toLowerCase()}</span>
                                     </div>
-                                    <hr />
                                     <button className="dropdown-item" onClick={() => {
                                         setIsProfileOpen(false); // Ferme le dropdown
                                         setIsProfileModalOpen(true); // Ouvre la modale
                                     }}>
-                                        Mon Profil
+                                        Mon profil
                                     </button>
-                                    <button className="dropdown-item logout" onClick={handleLogout}>
+                                    <hr />
+                                    <button className="dropdown-item logout" onClick={requestLogout}>
                                         <LogOut size={16} />
                                         Se déconnecter
                                     </button>
@@ -408,7 +420,7 @@ const ManagerLayout = ({ children }) => {
                     {/* Ajout de la vérification motion pour éviter l'erreur si Framer Motion n'est pas importé dans ce fichier */}
                     <div className="modal-content" onClick={(e) => e.stopPropagation()}>
                         <div className="modal-header">
-                            <h3>Mon Profil Personnel</h3>
+                            <h3>Mon profil personnel</h3>
                             <button className="close-modal" onClick={() => setIsProfileModalOpen(false)}>×</button>
                         </div>
 
@@ -476,6 +488,17 @@ const ManagerLayout = ({ children }) => {
                                     </button>
                                 )}
                             </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+            {isLogoutConfirmOpen && (
+                <div className="modal-overlay">
+                    <div className="logout-confirm-modal">
+                        <h3>Voulez-vous vraiment vous déconnecter ?</h3>
+                        <div className="modal-actions">
+                            <button className="btn-secondary" onClick={() => setIsLogoutConfirmOpen(false)}>Annuler</button>
+                            <button className="btn-danger" onClick={confirmLogout}>Se déconnecter</button>
                         </div>
                     </div>
                 </div>

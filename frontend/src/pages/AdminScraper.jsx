@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Circle, Play, WifiOff, X, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Eye, Play, WifiOff, X, XCircle } from 'lucide-react';
 import axiosInstance from '../api/axiosConfig';
 
 const currentYear = new Date().getFullYear();
@@ -49,8 +49,8 @@ const AdminScraper = () => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [toast, setToast] = useState(null);
     const [lastRun, setLastRun] = useState(null);
-    const [sources, setSources] = useState([]);
     const [runs, setRuns] = useState([]);
+    const [selectedRun, setSelectedRun] = useState(null);
     const [formError, setFormError] = useState('');
     const [filters, setFilters] = useState({ year: '', status: '', result: '', language: '', issue_number: '', mode: 'manual' });
     const [form, setForm] = useState({
@@ -108,11 +108,6 @@ const AdminScraper = () => {
         setIsModalOpen(false);
     };
 
-    const loadSources = async () => {
-        const response = await axiosInstance.get('admin/scraper/sources/');
-        setSources(response.data || []);
-    };
-
     const loadRuns = async (nextFilters = filters) => {
         const params = Object.fromEntries(Object.entries(nextFilters).filter(([, value]) => value !== ''));
         const response = await axiosInstance.get('admin/scraper/runs/', { params });
@@ -120,7 +115,6 @@ const AdminScraper = () => {
     };
 
     useEffect(() => {
-        loadSources().catch(() => setSources([]));
         loadRuns().catch(() => setRuns([]));
         // The initial load intentionally runs once; filters call loadRuns through updateFilter.
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -161,7 +155,6 @@ const AdminScraper = () => {
         try {
             const response = await axiosInstance.post('admin/scraper/run/', payload);
             setLastRun(response.data);
-            await loadSources();
             await loadRuns();
             setToast(response.data.toast || {
                 status: response.data.status === 'success' ? 'success' : response.data.status,
@@ -192,7 +185,7 @@ const AdminScraper = () => {
     return (
         <div>
             <style>
-                {`@keyframes regloToastShrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }`}
+                {scraperCss}
             </style>
             {toast && (
                 <ImportToast toast={toast} onClose={() => setToast(null)} />
@@ -200,27 +193,9 @@ const AdminScraper = () => {
 
             <div style={headerStyle}>
                 <h2 style={{ color: '#243447', margin: 0 }}>Veille & Scraping</h2>
-                <button type="button" style={btnActionStyle} onClick={openModal}>
+                <button type="button" className="scraper-btn scraper-btn-primary" style={btnActionStyle} onClick={openModal}>
                     <Play size={16} /> Lancer le scraper
                 </button>
-            </div>
-
-            <div style={sourceSectionStyle}>
-                <h4 style={sectionTitleStyle}>Sources de données</h4>
-                {sources.length === 0 ? (
-                    <p style={emptyStyle}>Aucune source configurée.</p>
-                ) : (
-                    <div style={sourceListStyle}>
-                        {sources.map((source) => (
-                            <div key={source.id} style={sourceBadgeStyle}>
-                                <span>{source.name}</span>
-                                <span style={sourceStatusStyle(source.status)}>
-                                    <Circle size={8} fill="currentColor" /> {source.status}
-                                </span>
-                            </div>
-                        ))}
-                    </div>
-                )}
             </div>
 
             <div style={panelStyle}>
@@ -259,7 +234,8 @@ const AdminScraper = () => {
                     </select>
                     <input style={filterInputStyle} placeholder="Numéro" value={filters.issue_number} onChange={(e) => updateFilter('issue_number', e.target.value)} />
                 </div>
-                <table style={tableStyle}>
+                <div className="scraper-table-wrap">
+                    <table style={tableStyle} className="scraper-table">
                     <thead>
                         <tr>
                             <th style={thStyle}>Journal</th>
@@ -270,25 +246,32 @@ const AdminScraper = () => {
                             <th style={thStyle}>Erreur</th>
                             <th style={thStyle}>Démarré</th>
                             <th style={thStyle}>Terminé</th>
+                            <th style={{ ...thStyle, textAlign: 'right' }}>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
                         {runs.length === 0 ? (
-                            <tr><td colSpan="8" style={emptyCellStyle}>Aucun import ne correspond aux filtres.</td></tr>
+                            <tr><td colSpan="9" style={emptyCellStyle}>Aucun import ne correspond aux filtres.</td></tr>
                         ) : runs.map((run) => (
                             <tr key={run.id}>
-                                <td style={tdStyle}>{run.journal_year}/{run.journal_number || '-'}</td>
-                                <td style={tdStyle}>{run.language}</td>
-                                <td style={tdStyle}>{run.status} · {run.result}</td>
-                                <td style={tdStyle}>{run.parsed_record_count ?? '-'}</td>
-                                <td style={tdStyle}>{run.downloaded ? 'téléchargé' : run.already_exists ? 'déjà présent' : '-'}</td>
-                                <td style={tdStyle}>{run.error_type || '-'}</td>
-                                <td style={tdStyle}>{run.started_at ? new Date(run.started_at).toLocaleString('fr-FR') : '-'}</td>
-                                <td style={tdStyle}>{run.finished_at ? new Date(run.finished_at).toLocaleString('fr-FR') : '-'}</td>
+                                <td style={tdStyle} data-label="Journal">{run.journal_year}/{run.journal_number || '-'}</td>
+                                <td style={tdStyle} data-label="Langue" className="scraper-secondary">{run.language}</td>
+                                <td style={tdStyle} data-label="Statut">{run.status} · {run.result}</td>
+                                <td style={tdStyle} data-label="Textes">{run.parsed_record_count ?? '-'}</td>
+                                <td style={tdStyle} data-label="Téléchargement" className="scraper-secondary">{run.downloaded ? 'téléchargé' : run.already_exists ? 'déjà présent' : '-'}</td>
+                                <td style={tdStyle} data-label="Erreur" className="scraper-secondary">{run.error_type || '-'}</td>
+                                <td style={tdStyle} data-label="Démarré">{run.started_at ? new Date(run.started_at).toLocaleString('fr-FR') : '-'}</td>
+                                <td style={tdStyle} data-label="Terminé" className="scraper-secondary">{run.finished_at ? new Date(run.finished_at).toLocaleString('fr-FR') : '-'}</td>
+                                <td style={{ ...tdStyle, textAlign: 'right' }} data-label="Actions">
+                                    <button type="button" className="scraper-btn scraper-btn-info" style={detailsButtonStyle} onClick={() => setSelectedRun(run)}>
+                                        <Eye size={14} /> Voir détails
+                                    </button>
+                                </td>
                             </tr>
                         ))}
                     </tbody>
-                </table>
+                    </table>
+                </div>
             </div>
 
             {isModalOpen && (
@@ -358,14 +341,38 @@ const AdminScraper = () => {
                             {formError && <div style={formErrorStyle}>{formError}</div>}
 
                             <div style={actionsStyle}>
-                                <button type="button" style={secondaryButtonStyle} onClick={cancelImportModal}>
+                                <button type="button" className="scraper-btn scraper-btn-neutral" style={secondaryButtonStyle} onClick={cancelImportModal}>
                                     Annuler
                                 </button>
-                                <button type="submit" style={btnActionStyle} disabled={isSubmitting}>
+                                <button type="submit" className="scraper-btn scraper-btn-primary" style={btnActionStyle} disabled={isSubmitting}>
                                     {isSubmitting ? 'Import en cours...' : 'Importer'}
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+            )}
+
+            {selectedRun && (
+                <div style={modalBackdropStyle} onMouseDown={() => setSelectedRun(null)}>
+                    <div style={modalStyle} onMouseDown={(event) => event.stopPropagation()}>
+                        <div style={modalHeaderStyle}>
+                            <h3 style={{ margin: 0, color: '#243447' }}>Détails de l'import</h3>
+                            <button type="button" style={closeButtonStyle} onClick={() => setSelectedRun(null)}>×</button>
+                        </div>
+                        <div style={runDetailGridStyle}>
+                            <RunMetric label="Journal" value={`${selectedRun.journal_year}/${selectedRun.journal_number || '-'}`} />
+                            <RunMetric label="Langue" value={selectedRun.language} />
+                            <RunMetric label="Statut" value={`${selectedRun.status} · ${selectedRun.result}`} />
+                            <RunMetric label="Textes" value={selectedRun.parsed_record_count ?? '-'} />
+                            <RunMetric label="Téléchargement" value={selectedRun.downloaded ? 'Téléchargé' : selectedRun.already_exists ? 'Déjà présent' : '-'} />
+                            <RunMetric label="Erreur" value={selectedRun.error_type || selectedRun.error_message || '-'} />
+                            <RunMetric label="Démarré" value={selectedRun.started_at ? new Date(selectedRun.started_at).toLocaleString('fr-FR') : '-'} />
+                            <RunMetric label="Terminé" value={selectedRun.finished_at ? new Date(selectedRun.finished_at).toLocaleString('fr-FR') : '-'} />
+                        </div>
+                        <div style={actionsStyle}>
+                            <button type="button" className="scraper-btn scraper-btn-neutral" style={secondaryButtonStyle} onClick={() => setSelectedRun(null)}>Fermer</button>
+                        </div>
                     </div>
                 </div>
             )}
@@ -432,10 +439,55 @@ const toastVariantStyle = (type) => {
     return { backgroundColor: '#fdecea', borderColor: '#d93025', color: '#8c1d18' };
 };
 
+const scraperCss = `
+@keyframes regloToastShrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+.scraper-btn {
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+.scraper-btn:disabled { opacity: 0.7; cursor: not-allowed !important; }
+.scraper-btn-primary:not(:disabled):hover { background-color: #1d5d95 !important; }
+.scraper-btn-info:not(:disabled):hover { background-color: #eef6ff !important; border-color: #1d5d95 !important; color: #1d5d95 !important; }
+.scraper-btn-neutral:not(:disabled):hover { background-color: #e9edf3 !important; border-color: #b8c1cc !important; }
+@media (max-width: 760px) {
+    .scraper-table-wrap { background: transparent; overflow: visible; }
+    .scraper-table, .scraper-table tbody, .scraper-table tr, .scraper-table td { display: block !important; width: 100% !important; }
+    .scraper-table thead { display: none !important; }
+    .scraper-table tr { background: #fff; border: 1px solid #e5e9ef; border-radius: 8px; margin-bottom: 12px; overflow: hidden; }
+    .scraper-table td { border-top: 1px solid #edf1f5 !important; text-align: left !important; padding: 12px 14px !important; }
+    .scraper-table td:first-child { border-top: 0 !important; }
+    .scraper-table td::before { content: attr(data-label); display: block; margin-bottom: 5px; color: #667085; font-size: 11px; font-weight: 800; text-transform: uppercase; }
+    .scraper-table .scraper-secondary { display: none !important; }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+    .scraper-table th,
+    .scraper-table td { padding: 12px 10px !important; }
+    .scraper-table th:nth-child(4),
+    .scraper-table td:nth-child(4),
+    .scraper-table th:nth-child(5),
+    .scraper-table td:nth-child(5),
+    .scraper-table th:nth-child(6),
+    .scraper-table td:nth-child(6),
+    .scraper-table th:nth-child(8),
+    .scraper-table td:nth-child(8) { display: none; }
+}
+@media (min-width: 1101px) and (max-width: 1400px) {
+    .scraper-table th:nth-child(4),
+    .scraper-table td:nth-child(4),
+    .scraper-table th:nth-child(5),
+    .scraper-table td:nth-child(5),
+    .scraper-table th:nth-child(6),
+    .scraper-table td:nth-child(6),
+    .scraper-table th:nth-child(8),
+    .scraper-table td:nth-child(8) { display: none; }
+}
+`;
+
 const headerStyle = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: '14px',
     marginBottom: '30px',
 };
 
@@ -452,29 +504,6 @@ const btnActionStyle = {
     fontWeight: '700',
 };
 
-const sourceSectionStyle = { marginBottom: '28px' };
-const sectionTitleStyle = { color: '#667085', marginBottom: '12px' };
-const sourceListStyle = { display: 'flex', flexWrap: 'wrap', gap: '10px' };
-const sourceBadgeStyle = {
-    backgroundColor: 'white',
-    padding: '14px 18px',
-    borderRadius: '8px',
-    display: 'inline-flex',
-    gap: '14px',
-    alignItems: 'center',
-    boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
-};
-const sourceStatusStyle = (status) => ({
-    fontSize: '11px',
-    backgroundColor: status === 'error' ? '#fff1f0' : status === 'inactif' ? '#eef2f6' : '#eaf7ef',
-    color: status === 'error' ? '#b42318' : status === 'inactif' ? '#52616f' : '#1f7a4d',
-    padding: '3px 8px',
-    borderRadius: '10px',
-    fontWeight: '700',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '6px',
-});
 const panelStyle = {
     backgroundColor: 'white',
     borderRadius: '8px',
@@ -512,7 +541,8 @@ const metricValueStyle = { color: '#243447', fontSize: '16px' };
 const toastStyle = {
     position: 'fixed',
     top: '22px',
-    right: '22px',
+    left: '50%',
+    transform: 'translateX(-50%)',
     width: 'min(460px, calc(100vw - 44px))',
     border: '1px solid',
     borderRadius: '6px',
@@ -651,5 +681,20 @@ const secondaryButtonStyle = {
     cursor: 'pointer',
     fontWeight: '700',
 };
+const detailsButtonStyle = {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '6px',
+    border: '1px solid #246fb2',
+    color: '#246fb2',
+    backgroundColor: '#fff',
+    borderRadius: '6px',
+    padding: '8px 10px',
+    cursor: 'pointer',
+    fontWeight: 700,
+    minHeight: '36px',
+};
+const runDetailGridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1px', backgroundColor: '#eef2f6', borderRadius: '8px', overflow: 'hidden' };
 
 export default AdminScraper;

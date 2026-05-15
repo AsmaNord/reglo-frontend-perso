@@ -1,6 +1,7 @@
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.core.mail import send_mail
+from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.hashers import make_password
 from django.utils.crypto import get_random_string
@@ -15,6 +16,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
 
 from .models import (
@@ -183,6 +185,26 @@ def log_admin_activity(actor, activity_type, title, metadata=None):
     )
 
 
+def auth_response_data(user):
+    refresh = RefreshToken.for_user(user)
+    return {
+        "refresh": str(refresh),
+        "access": str(refresh.access_token),
+        "username": user.username,
+        "role": user.role,
+        "first_name": user.first_name,
+        "last_name": user.last_name,
+        "email": user.email,
+        "company_id": user.company_id,
+        "company_verification_status": (
+            user.company.verification_status if user.company else None
+        ),
+        "company_subscription_status": (
+            user.company.subscription_status if user.company else None
+        ),
+    }
+
+
 class AdminProfileView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -226,25 +248,6 @@ class AdminUserDetailView(APIView):
         user = get_object_or_404(User, id=user_id)
         return Response(AdminUserSerializer(user).data)
 
-    def patch(self, request, user_id):
-        denied = require_admin_response(request)
-        if denied:
-            return denied
-        user = get_object_or_404(User, id=user_id)
-        was_unblocked = user.is_active or user.is_pending
-        serializer = AdminUserSerializer(user, data=request.data, partial=True)
-        serializer.is_valid(raise_exception=True)
-        user = serializer.save()
-        if was_unblocked and not user.is_active and not user.is_pending:
-            blacklist_user_tokens(user)
-        log_admin_activity(
-            request.user,
-            "USER_MODIFIED",
-            f"Utilisateur modifié : {user.email}",
-            {"user_id": user.id, "email": user.email},
-        )
-        return Response(AdminUserSerializer(user).data)
-
 
 class AdminCompanyListCreateView(APIView):
     permission_classes = [IsAuthenticated]
@@ -265,25 +268,15 @@ class AdminCompanyListCreateView(APIView):
             companies = companies.filter(
                 models.Q(name__icontains=search)
                 | models.Q(registration_number__icontains=search)
+                | models.Q(sectors__name__icontains=search)
+                | models.Q(company_domains__label__icontains=search)
+                | models.Q(users__email__icontains=search, users__role="MANAGER")
+                | models.Q(users__first_name__icontains=search, users__role="MANAGER")
+                | models.Q(users__last_name__icontains=search, users__role="MANAGER")
+                | models.Q(subscription_status__icontains=search)
+                | models.Q(verification_status__icontains=search)
             )
-        return Response(AdminCompanySerializer(companies, many=True).data)
-
-    def post(self, request):
-        denied = require_admin_response(request)
-        if denied:
-            return denied
-        serializer = AdminCompanySerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        company = serializer.save()
-        log_admin_activity(
-            request.user,
-            "COMPANY_ADDED",
-            f"Entreprise ajoutée : {company.name}",
-            {"company_id": company.id},
-        )
-        return Response(
-            AdminCompanySerializer(company).data, status=status.HTTP_201_CREATED
-        )
+        return Response(AdminCompanySerializer(companies.distinct(), many=True).data)
 
 
 class AdminCompanyDetailView(APIView):
@@ -294,22 +287,6 @@ class AdminCompanyDetailView(APIView):
         if denied:
             return denied
         company = get_object_or_404(Company, id=company_id)
-        return Response(AdminCompanySerializer(company).data)
-
-    def patch(self, request, company_id):
-        denied = require_admin_response(request)
-        if denied:
-            return denied
-        company = get_object_or_404(Company, id=company_id)
-        serializer = AdminCompanySerializer(company, data=request.data, partial=True)
-        serializer.is_valid(raise_exception=True)
-        company = serializer.save()
-        log_admin_activity(
-            request.user,
-            "COMPANY_MODIFIED",
-            f"Entreprise modifiée : {company.name}",
-            {"company_id": company.id},
-        )
         return Response(AdminCompanySerializer(company).data)
 
 
@@ -384,6 +361,92 @@ class ApproveUserView(APIView):
 
         return Response(
             {"detail": f"L'utilisateur {user_to_approve.email} a été activé."},
+            status=status.HTTP_200_OK,
+        )
+
+
+REFUSAL_REASONS = {
+    "Informations incomplètes",
+    "Informations incorrectes",
+    "Identité ou entreprise non vérifiable",
+    "Documents ou justificatifs insuffisants",
+    "Demande non conforme aux critères REGLO",
+    "Autre",
+}
+
+
+class RejectUserView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, user_id):
+        if request.user.role != "ADMIN":
+            return Response(
+                {"detail": "Permission refusée."}, status=status.HTTP_403_FORBIDDEN
+            )
+
+        reason = str(request.data.get("reason") or "").strip()
+        custom_reason = str(request.data.get("custom_reason") or "").strip()
+        if reason not in REFUSAL_REASONS:
+            return Response(
+                {"reason": "Sélectionnez une raison de refus valide."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if reason == "Autre" and not custom_reason:
+            return Response(
+                {"custom_reason": "La raison personnalisée est obligatoire."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        final_reason = custom_reason if reason == "Autre" else reason
+        user_to_reject = get_object_or_404(User, id=user_id)
+        user_to_reject.is_active = False
+        user_to_reject.is_pending = False
+        user_to_reject.save(update_fields=["is_active", "is_pending"])
+
+        if user_to_reject.company:
+            user_to_reject.company.verification_status = "REJECTED"
+            user_to_reject.company.verification_notes = final_reason
+            user_to_reject.company.verified_at = None
+            user_to_reject.company.subscription_status = "INACTIVE"
+            user_to_reject.company.subscription_activated_at = None
+            user_to_reject.company.save(
+                update_fields=[
+                    "verification_status",
+                    "verification_notes",
+                    "verified_at",
+                    "subscription_status",
+                    "subscription_activated_at",
+                ]
+            )
+
+        send_mail(
+            "Demande d'accès REGLO refusée",
+            (
+                "Bonjour,\n\n"
+                "Votre demande d'accès REGLO a été refusée pour la raison suivante : "
+                f"{final_reason}.\n\n"
+                "Vous pouvez contacter l'administration REGLO si vous pensez qu'il s'agit d'une erreur.\n\n"
+                "Cordialement,\n"
+                "L'équipe REGLO"
+            ),
+            getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@reglo.local"),
+            [user_to_reject.email],
+            fail_silently=True,
+        )
+
+        log_admin_activity(
+            request.user,
+            "USER_REJECTED",
+            f"Utilisateur refusé : {user_to_reject.email}",
+            {
+                "user_id": user_to_reject.id,
+                "company_id": user_to_reject.company_id,
+                "reason": final_reason,
+            },
+        )
+
+        return Response(
+            {"detail": "Demande refusée.", "reason": final_reason},
             status=status.HTTP_200_OK,
         )
 
@@ -495,7 +558,7 @@ class InvitationAcceptView(APIView):
         )
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
-        return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
+        return Response(auth_response_data(user), status=status.HTTP_201_CREATED)
 
 
 class InvitationAcceptByTokenView(APIView):
@@ -508,7 +571,7 @@ class InvitationAcceptByTokenView(APIView):
         )
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
-        return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
+        return Response(auth_response_data(user), status=status.HTTP_201_CREATED)
 
 
 class MyTeamListView(APIView):
@@ -618,7 +681,11 @@ class PasswordResetConfirmView(APIView):
             user.set_password(serializer.validated_data["new_password"])
             user.save()
             return Response(
-                {"message": "Mot de passe réinitialisé avec succès"}, status=200
+                {
+                    "message": "Mot de passe réinitialisé avec succès",
+                    **auth_response_data(user),
+                },
+                status=200,
             )
         return Response(serializer.errors, status=400)
 

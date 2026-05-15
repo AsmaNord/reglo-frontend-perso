@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import axios from 'axios';
 import { useNavigate, Link } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { Mail, Lock, Eye, EyeOff, ArrowLeft } from 'lucide-react'; // npm install lucide-react
 import './Login.css';
 
@@ -76,7 +76,7 @@ function Login() {
                 <ArrowLeft size={18} /> Retour
             </Link>
 
-            <motion.div
+            <Motion.div
                 className="login-card"
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
@@ -90,14 +90,14 @@ function Login() {
 
                 <AnimatePresence>
                     {error && (
-                        <motion.div
+                        <Motion.div
                             className="error-message"
                             initial={{ opacity: 0, y: -10 }}
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0 }}
                         >
                             {renderError()}
-                        </motion.div>
+                        </Motion.div>
                     )}
                 </AnimatePresence>
 
@@ -141,7 +141,7 @@ function Login() {
                         <Link to="/forgot-password">Mot de passe oublié ?</Link>
                     </div>
 
-                    <motion.button
+                    <Motion.button
                         className={`submit-btn ${isLoading ? 'loading' : ''}`}
                         type="submit"
                         whileHover={{ translateY: -2 }}
@@ -149,13 +149,13 @@ function Login() {
                         disabled={isLoading}
                     >
                         {isLoading ? <div className="spinner"></div> : "Se connecter"}
-                    </motion.button>
+                    </Motion.button>
                 </form>
 
                 <div className="login-footer">
                     Nouveau sur Reglo ? <Link to="/signup">Créer un compte</Link>
                 </div>
-            </motion.div>
+            </Motion.div>
         </div>
     );
 }

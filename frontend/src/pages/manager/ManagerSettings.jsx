@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import axiosInstance from '../../api/axiosConfig';
 import './ManagerSettings.css';
 
@@ -12,6 +12,7 @@ const ManagerSettings = () => {
     const [isSaving, setIsSaving] = useState(false);
     const [impact, setImpact] = useState(null);
     const [impactUpdates, setImpactUpdates] = useState({});
+    const [showSavePrompt, setShowSavePrompt] = useState(false);
 
     const hydrateForm = (data) => {
         setSettings(data);
@@ -39,6 +40,17 @@ const ManagerSettings = () => {
     };
 
     useEffect(() => { fetchSettings(); }, []);
+
+    useEffect(() => {
+        let lastScrollY = window.scrollY;
+        const handleScroll = () => {
+            const currentScrollY = window.scrollY;
+            setShowSavePrompt(currentScrollY < lastScrollY);
+            lastScrollY = currentScrollY;
+        };
+        window.addEventListener('scroll', handleScroll, { passive: true });
+        return () => window.removeEventListener('scroll', handleScroll);
+    }, []);
 
     const toggleSelection = (key, id) => {
         setForm(prev => {
@@ -123,6 +135,15 @@ const ManagerSettings = () => {
         });
     };
 
+    const resetChanges = () => {
+        try {
+            setForm(JSON.parse(initialForm));
+            setError('');
+        } catch {
+            fetchSettings();
+        }
+    };
+
     const confirmImpactUpdates = async (modifierPlusTard = false) => {
         setIsSaving(true);
         try {
@@ -144,17 +165,17 @@ const ManagerSettings = () => {
 
     return (
         <div className="settings-container">
-            {/* Header Sticky pour l'action rapide */}
             <div className="settings-sticky-header">
                 <div className="header-content">
                     <div>
                         <h1>Paramètres du service</h1>
                         <p>Gérez la configuration de Reglo</p>
                     </div>
-                    <button 
-                        className={`settings-save-btn ${isDirty ? 'dirty' : ''}`} 
+                    <button
+                        className={`settings-save-btn settings-top-save ${isDirty ? 'dirty' : ''}`}
                         disabled={!isDirty || isSaving}
                         onClick={handleSave}
+                        type="button"
                     >
                         {isSaving ? 'Enregistrement...' : 'Enregistrer les modifications'}
                     </button>
@@ -162,12 +183,12 @@ const ManagerSettings = () => {
             </div>
 
             <AnimatePresence>
-                {message && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="settings-success">{message}</motion.div>}
-                {error && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="settings-error">{error}</motion.div>}
+                {message && <Motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="settings-success">{message}</Motion.div>}
+                {error && <Motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="settings-error">{error}</Motion.div>}
                 {(form.sector_ids || []).length === 0 && (
-                    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="settings-warning">
+                    <Motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="settings-warning">
                         Vous devez sélectionner au moins un secteur d'activité.
-                    </motion.div>
+                    </Motion.div>
                 )}
             </AnimatePresence>
 
@@ -179,7 +200,8 @@ const ManagerSettings = () => {
                         <input
                             type="text"
                             value={form.company_name}
-                            onChange={(e) => setForm(prev => ({ ...prev, company_name: e.target.value }))}
+                            readOnly
+                            className="settings-readonly-input"
                         />
                     </div>
                 </section>
@@ -202,7 +224,6 @@ const ManagerSettings = () => {
 
                 <section className="settings-section">
                     <h2 className="section-title">Domaines métier</h2>
-                    <p className="section-desc">Tous les domaines de l'entreprise sont disponibles. Les secteurs sélectionnés ajoutent automatiquement leurs domaines recommandés.</p>
                     <div className="tags-container">
                         {(settings.options?.company_domains || []).map(item => (
                             <button
@@ -218,21 +239,60 @@ const ManagerSettings = () => {
                 </section>
             </form>
 
+            <AnimatePresence>
+                {isDirty && showSavePrompt && !impact && (
+                    <Motion.div
+                        className="settings-save-prompt"
+                        initial={{ opacity: 0, y: 18 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: 18 }}
+                    >
+                        <span>Voulez-vous enregistrer les modifications ?</span>
+                        <div>
+                            <button type="button" className="settings-prompt-cancel" onClick={resetChanges} disabled={isSaving}>
+                                Annuler
+                            </button>
+                            <button type="button" className="settings-save-btn dirty" onClick={handleSave} disabled={isSaving}>
+                                {isSaving ? 'Enregistrement...' : 'Confirmer'}
+                            </button>
+                        </div>
+                    </Motion.div>
+                )}
+            </AnimatePresence>
+
             {impact && (
                 <div className="settings-modal-backdrop">
                     <div className="settings-impact-modal">
+                        <button
+                            type="button"
+                            className="settings-impact-close"
+                            onClick={() => {
+                                setImpact(null);
+                                setImpactUpdates({});
+                            }}
+                            aria-label="Annuler les changements de domaines"
+                        >
+                            ×
+                        </button>
                         <h3>Domaines des analystes à mettre à jour</h3>
-                        <p>Certains analystes ont des domaines qui seront retirés ou modifiés. Vous pouvez les ajuster maintenant ou le faire plus tard depuis Mon Équipe.</p>
                         <div className="impact-list">
                             {impact.map(analyst => (
                                 <div key={analyst.id} className="impact-item">
-                                    <div>
+                                    <div className="impact-user-head">
                                         <strong>{analyst.full_name || analyst.email}</strong>
                                         <span>{analyst.email}</span>
-                            </div>
-                            <p>Domaines retirés : {(analyst.removed_domains || []).map(domain => domain.label).join(', ') || 'Aucun'}</p>
-                            <p>Domaines disponibles après modification : {selectedCompanyDomainOptions.map(domain => domain.label).join(', ') || 'Aucun domaine sélectionné'}</p>
-                            <div className="tags-container compact">
+                                    </div>
+                                    <div className="impact-detail-grid">
+                                        <div>
+                                            <span>Domaines retirés</span>
+                                            <strong>{(analyst.removed_domains || []).map(domain => domain.label).join(', ') || 'Aucun'}</strong>
+                                        </div>
+                                        <div>
+                                            <span>Domaines disponibles</span>
+                                            <strong>{selectedCompanyDomainOptions.map(domain => domain.label).join(', ') || 'Aucun domaine sélectionné'}</strong>
+                                        </div>
+                                    </div>
+                                    <div className="tags-container compact">
                                         {selectedCompanyDomainOptions.map(domain => (
                                             <button
                                                 type="button"

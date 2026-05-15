@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import axios from 'axios';
 import Select from 'react-select';
-import { motion, AnimatePresence } from "framer-motion";
+import { motion as Motion, AnimatePresence } from "framer-motion";
 import { useNavigate, Link } from "react-router-dom";
 import { User, Mail, Lock, Eye, EyeOff, Building2, FileText, Briefcase, ArrowRight, ArrowLeft, AlertCircle } from "lucide-react";
 import "./Signup.css";
@@ -14,12 +14,13 @@ function Signup() {
     const navigate = useNavigate();
 
     const [formData, setFormData] = useState({
-        fullName: "", email: "", password: "", confirmPassword: "",
+        firstName: "", lastName: "", email: "", password: "", confirmPassword: "",
         companyName: "", registrationNumber: "", sectors: []
     });
 
     // Validation d'étape
-    const isStep1Valid = formData.fullName &&
+    const isStep1Valid = formData.firstName &&
+        formData.lastName &&
         formData.email.includes('@') &&
         formData.password.length >= 8 &&
         formData.password === formData.confirmPassword;
@@ -33,7 +34,7 @@ function Signup() {
             try {
                 const response = await axios.get('http://127.0.0.1:8000/api/core/sectors/');
                 setSectors(response.data.map(s => ({ value: s.id, label: s.name })));
-            } catch (err) { console.error(err); }
+            } catch (error) { console.error(error); }
         };
         fetchSectors();
     }, []);
@@ -48,14 +49,16 @@ function Signup() {
         setIsLoading(true);
         try {
             await axios.post('http://127.0.0.1:8000/api/core/signup/', {
-                full_name: formData.fullName,
+                first_name: formData.firstName,
+                last_name: formData.lastName,
                 email: formData.email,
                 password: formData.password,
                 company_name: formData.companyName,
+                registration_number: formData.registrationNumber,
                 sector_ids: formData.sectors
             });
             navigate('/waiting');
-        } catch (error) {
+        } catch {
             alert("Erreur lors de l'inscription.");
         } finally { setIsLoading(false); }
     };
@@ -123,7 +126,12 @@ function Signup() {
 
     return (
         <div className="signup-page">
-            <motion.div className="signup-card" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+            {step === 1 && (
+                <Link to="/login" className="signup-back-link">
+                    <ArrowLeft size={18} /> Retour à la connexion
+                </Link>
+            )}
+            <Motion.div className="signup-card" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
                 <div className="signup-header">
                     <div className="brand-badge">REGLO</div>
                     <h2>Inscription Manager</h2>
@@ -145,12 +153,20 @@ function Signup() {
                 <form onSubmit={handleSignup}>
                     <AnimatePresence mode="wait">
                         {step === 1 ? (
-                            <motion.div key="s1" initial={{ x: -10 }} animate={{ x: 0 }} exit={{ x: 10 }}>
+                            <Motion.div key="s1" initial={{ x: -10 }} animate={{ x: 0 }} exit={{ x: 10 }}>
                                 <div className="input-field">
-                                    <label>Nom complet <span className="req">*</span></label>
+                                    <label>Nom <span className="req">*</span></label>
                                     <div className="input-wrapper">
                                         <User className="icon" size={18} />
-                                        <input type="text" name="fullName" value={formData.fullName} onChange={handleChange} placeholder="Mouloud Belkacem" required />
+                                        <input type="text" name="lastName" value={formData.lastName} onChange={handleChange} placeholder="Belkacem" required />
+                                    </div>
+                                </div>
+
+                                <div className="input-field">
+                                    <label>Prénom <span className="req">*</span></label>
+                                    <div className="input-wrapper">
+                                        <User className="icon" size={18} />
+                                        <input type="text" name="firstName" value={formData.firstName} onChange={handleChange} placeholder="Mouloud" required />
                                     </div>
                                 </div>
 
@@ -184,9 +200,9 @@ function Signup() {
                                 <button type="button" className="main-btn" disabled={!isStep1Valid} onClick={() => setStep(2)}>
                                     Suivant <ArrowRight size={18} />
                                 </button>
-                            </motion.div>
+                            </Motion.div>
                         ) : (
-                            <motion.div key="s2" initial={{ x: 10 }} animate={{ x: 0 }}>
+                            <Motion.div key="s2" initial={{ x: 10 }} animate={{ x: 0 }}>
                                 <div className="input-field">
                                     <label>Société <span className="req">*</span></label>
                                     <div className="input-wrapper">
@@ -222,11 +238,11 @@ function Signup() {
                                         {isLoading ? "Envoi..." : "Créer mon compte"}
                                     </button>
                                 </div>
-                            </motion.div>
+                            </Motion.div>
                         )}
                     </AnimatePresence>
                 </form>
-            </motion.div>
+            </Motion.div>
         </div>
     );
 }

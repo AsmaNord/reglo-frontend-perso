@@ -25,14 +25,15 @@ const AdminDashboard = () => {
 
     return (
         <div>
+            <style>{dashboardCss}</style>
             <h2 style={titleStyle}>Tableau de bord</h2>
             {error && <p style={errorStyle}>{error}</p>}
 
-            <div style={gridStyle}>
+            <div style={gridStyle} className="admin-dashboard-grid">
                 {cards.map((card) => {
                     const Icon = card.icon;
                     return (
-                        <section key={card.label} style={cardStyle}>
+                        <section key={card.label} style={cardStyle} className="admin-dashboard-card">
                             <Icon size={24} color={card.color} />
                             <strong style={{ ...valueStyle, color: card.color }}>{card.value}</strong>
                             <span style={labelStyle}>{card.label}</span>
@@ -41,16 +42,16 @@ const AdminDashboard = () => {
                 })}
             </div>
 
-            <section style={panelStyle}>
+            <section style={panelStyle} className="admin-dashboard-panel">
                 <h3 style={panelTitleStyle}>Dernières activités admin/system</h3>
                 {(data?.activities || []).length === 0 ? (
                     <p style={emptyStyle}>Aucune activité récente.</p>
                 ) : (
                     <div style={activityListStyle}>
                         {data.activities.map((activity) => (
-                            <div key={activity.id} style={activityItemStyle}>
-                                <strong>{activity.title}</strong>
-                                <span>{activity.actor_email || 'Système'} · {new Date(activity.created_at).toLocaleString('fr-FR')}</span>
+                            <div key={activity.id} style={activityItemStyle(isAlertActivity(activity))}>
+                                <strong style={activityTitleStyle}>{activity.title}</strong>
+                                <span style={activityMetaStyle}>{activity.actor_email || 'Système'} · {new Date(activity.created_at).toLocaleString('fr-FR')}</span>
                             </div>
                         ))}
                     </div>
@@ -71,6 +72,42 @@ const panelStyle = { backgroundColor: '#fff', borderRadius: '8px', border: '1px 
 const panelTitleStyle = { margin: 0, padding: '18px 20px', borderBottom: '1px solid #edf1f5', color: '#243447' };
 const emptyStyle = { margin: 0, padding: '20px', color: '#667085' };
 const activityListStyle = { display: 'grid' };
-const activityItemStyle = { padding: '14px 20px', borderBottom: '1px solid #f0f3f6', display: 'grid', gap: '4px', color: '#243447', fontSize: '14px' };
+const isAlertActivity = (activity) => {
+    const type = String(activity.activity_type || '').toUpperCase();
+    const title = String(activity.title || '').toLowerCase();
+    return type.includes('ALERT') || title.includes('alerte');
+};
+const activityItemStyle = (alert) => ({
+    padding: '14px 20px',
+    borderBottom: '1px solid #f0f3f6',
+    borderLeft: alert ? '4px solid #b42318' : '4px solid transparent',
+    backgroundColor: alert ? '#fff7f7' : '#fff',
+    display: 'grid',
+    gap: '4px',
+    color: '#243447',
+    fontSize: '14px',
+});
+const activityTitleStyle = { lineHeight: 1.35 };
+const activityMetaStyle = { color: '#667085', fontSize: '13px' };
+const dashboardCss = `
+@media (max-width: 760px) {
+    .admin-dashboard-grid {
+        grid-template-columns: 1fr !important;
+        gap: 12px !important;
+        margin-bottom: 20px !important;
+    }
+    .admin-dashboard-card {
+        grid-template-columns: 32px auto 1fr;
+        align-items: center;
+        padding: 16px !important;
+    }
+    .admin-dashboard-card span {
+        font-size: 13px !important;
+    }
+    .admin-dashboard-panel {
+        border-radius: 10px !important;
+    }
+}
+`;
 
 export default AdminDashboard;

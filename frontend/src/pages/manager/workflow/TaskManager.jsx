@@ -1,11 +1,10 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import {
     Calendar,
     AlertCircle,
     CheckCircle2,
     ClipboardList,
-    MessageSquare,
     Send,
     X,
     Trash2,
@@ -21,15 +20,12 @@ const TaskManager = () => {
     const highlightId = queryParams.get('highlight');
     const highlightedRef = React.useRef(null);
     const [selectedTask, setSelectedTask] = useState(null);
-    const [showFeedbackField, setShowFeedbackField] = useState(false);
     const [feedbackText, setFeedbackText] = useState("");
     const [error, setError] = useState("");
     const [tasks, setTasks] = useState([]);
     const [collaborators, setCollaborators] = useState([]);
 
-    // 1. Récupération des infos utilisateur (Email + Rôle)
     const userRole = localStorage.getItem('user_role');
-    const userData = localStorage.getItem('user') ? JSON.parse(localStorage.getItem('user')) : null;
 
     const [filterStatus, setFilterStatus] = useState('ALL');
     const [filterMember, setFilterMember] = useState('ALL');
@@ -56,13 +52,14 @@ const TaskManager = () => {
                 try {
                     const response = await axiosInstance.get('manager/team/');
                     setCollaborators(response.data.members || []);
-                } catch (err) {
-                    console.error("Erreur collaborateurs", err);
+                } catch (error) {
+                    console.error("Erreur collaborateurs", error);
                 }
             }
         };
 
         fetchCollaborators();
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         fetchTasks();
     }, [fetchTasks, userRole]);
 
@@ -87,7 +84,7 @@ const TaskManager = () => {
             await axiosInstance.delete(`alerts/tasks/${deleteConfirm}/`);
             fetchTasks();
             setDeleteConfirm(null); // Fermer la modale
-        } catch (error) {
+        } catch {
             setError("Impossible de supprimer la tâche.");
             setDeleteConfirm(null);
         }
@@ -130,7 +127,6 @@ const TaskManager = () => {
 
     const closeModal = () => {
         setSelectedTask(null);
-        setShowFeedbackField(false);
         setFeedbackText("");
     };
 
@@ -176,47 +172,13 @@ const TaskManager = () => {
             await axiosInstance.patch(`alerts/tasks/${selectedTask.id}/`, payload);
             fetchTasks(); // Rafraîchir la liste
             closeModal();
-        } catch (err) {
+        } catch {
             setError("Erreur lors de la mise à jour de la tâche.");
         }
     };
 
-    // Nouvelle fonction pour sauvegarder sans soumettre au manager
-    const saveDraft = async () => {
-        try {
-            const payload = {
-                report: selectedTask.report,
-                status: 'in_progress' // Reste en cours pour l'analyste
-            };
-            await axiosInstance.patch(`alerts/tasks/${selectedTask.id}/`, payload);
-            alert("Brouillon enregistré !");
-            fetchTasks();
-        } catch (err) {
-            setError("Erreur lors de la sauvegarde du brouillon.");
-        }
-    };
-
-    // Dans votre modale, avant le textarea de l'analyste :
-    const renderHistory = () => {
-        // Si on a un feedback, on l'affiche comme un historique
-        if (!selectedTask.manager_feedback) return null;
-
-        return (
-            <div className="workflow-history">
-                <label style={{ fontWeight: 'bold', display: 'block', marginBottom: '10px' }}>
-                    <MessageSquare size={14} /> Historique des échanges
-                </label>
-                <div className="history-item">
-                    <span className="history-user">Manager</span>
-                    <span className="history-date">{selectedTask.reviewed_at ? new Date(selectedTask.reviewed_at).toLocaleDateString() : "Récemment"}</span>
-                    <span className="history-text">"{selectedTask.manager_feedback}"</span>
-                </div>
-            </div>
-        );
-    };
-
     return (
-        <motion.div className="task-container" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
+        <Motion.div className="task-container" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
             <div className="task-header">
                 <div>
                     <h1>{userRole === 'MANAGER' ? "Suivi du Travail" : "Mes Missions"}</h1>
@@ -232,7 +194,7 @@ const TaskManager = () => {
                     <div className="filter-item">
                         <span>Échéance</span>
                         <select value={filterUrgency} onChange={(e) => setFilterUrgency(e.target.value)}>
-                            <option value="ALL">Toutes</option>
+                            <option value="ALL">Toutes échéances</option>
                             <option value="URGENT">Moins de 48h</option>
                             <option value="OVERDUE">En retard</option>
                         </select>
@@ -241,7 +203,7 @@ const TaskManager = () => {
                     <div className="filter-item">
                         <span>Statut</span>
                         <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
-                            <option value="ALL">Tous</option>
+                            <option value="ALL">Tous statuts</option>
                             <option value="pending">En attente</option>
                             <option value="in_progress">En cours</option>
                             <option value="completed">À valider</option>
@@ -252,9 +214,9 @@ const TaskManager = () => {
 
                     {userRole === 'MANAGER' && (
                         <div className="filter-item">
-                            <span>Collaborateur</span>
+                            <span>Rôle</span>
                             <select value={filterMember} onChange={(e) => setFilterMember(e.target.value)}>
-                                <option value="ALL">Tout l'équipe</option>
+                                <option value="ALL">Toute l'équipe</option>
                                 {collaborators.map(collab => (
                                     <option key={collab.id} value={collab.id}>
                                         {collab.full_name || collab.email}
@@ -269,7 +231,7 @@ const TaskManager = () => {
                     <Search size={16} className="search-icon" />
                     <input
                         type="text"
-                        placeholder="Rechercher une mission..."
+                        placeholder="Recherche"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                     />
@@ -306,13 +268,13 @@ const TaskManager = () => {
                                             key={task.id}
                                             className={String(task.id) === highlightId ? 'highlighted-task' : ''}
                                         >
-                                            <td>
+                                            <td data-label="Titre">
                                                 <div className="td-task-info">
                                                     <strong>{task.title}</strong>
                                                     <small>{task.legal_text_title || "Réglementation"}</small>
                                                 </div>
                                             </td>
-                                            <td>
+                                            <td data-label="Assigné à">
                                                 <div className="reassign-wrapper" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                                     <User size={14} />
                                                     {userRole === 'MANAGER' ? (
@@ -333,17 +295,17 @@ const TaskManager = () => {
                                                     )}
                                                 </div>
                                             </td>
-                                            <td>
+                                            <td data-label="Échéance">
                                                 <span className={isOverdue ? 'text-red' : ''} style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
                                                     <Calendar size={14} /> {deadline || "-"}
                                                 </span>
                                             </td>
-                                            <td>
+                                            <td data-label="Statut">
                                                 <span className={`status-badge ${task.status}`}>
                                                     {statusLabel[task.status] || task.status}
                                                 </span>
                                             </td>
-                                            <td className="text-right">
+                                            <td className="text-right" data-label="Actions">
                                                 <div className="table-actions" style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
                                                     {userRole === 'ANALYSTE' && task.status !== 'validated' && (
                                                         <button onClick={() => setSelectedTask(task)} className="btn-icon-work" title="Travailler">
@@ -379,7 +341,7 @@ const TaskManager = () => {
             <AnimatePresence>
                 {deleteConfirm && (
                     <div className="modal-overlay">
-                        <motion.div
+                        <Motion.div
                             className="modal-confirm-content" 
                             initial={{ scale: 0.9, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
@@ -399,7 +361,7 @@ const TaskManager = () => {
                                     Supprimer
                                 </button>
                             </div>
-                        </motion.div>
+                        </Motion.div>
                     </div>
                 )}
             </AnimatePresence>
@@ -408,7 +370,7 @@ const TaskManager = () => {
             <AnimatePresence>
                 {selectedTask && (
                     <div className="modal-overlay">
-                        <motion.div
+                        <Motion.div
                             className="modal-content"
                             initial={{ scale: 0.9, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
@@ -517,11 +479,11 @@ const TaskManager = () => {
                                     </div>
                                 )}
                             </div>
-                        </motion.div>
+                        </Motion.div>
                     </div>
                 )}
             </AnimatePresence>
-        </motion.div>
+        </Motion.div>
     );
 };
 

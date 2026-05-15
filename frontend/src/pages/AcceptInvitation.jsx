@@ -1,29 +1,29 @@
 import React, { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import axiosInstance from '../api/axiosConfig';
 import './Login.css';
 
 const AcceptInvitation = () => {
     const { token } = useParams();
-    const [fullName, setFullName] = useState('');
+    const navigate = useNavigate();
+    const [lastName, setLastName] = useState('');
+    const [firstName, setFirstName] = useState('');
     const [password, setPassword] = useState('');
-    const [message, setMessage] = useState('');
     const [error, setError] = useState('');
     const [loading, setLoading] = useState(false);
 
     const handleSubmit = async (event) => {
         event.preventDefault();
         setLoading(true);
-        setMessage('');
         setError('');
         try {
-            await axiosInstance.post(`core/team/invitations/accept/${token}/`, {
-                full_name: fullName,
+            const response = await axiosInstance.post(`core/team/invitations/accept/${token}/`, {
+                first_name: firstName,
+                last_name: lastName,
                 password,
             });
-            setMessage('Invitation acceptée. Vous pouvez vous connecter.');
-            setFullName('');
-            setPassword('');
+            storeAuth(response.data);
+            navigate(response.data.role === 'ADMIN' ? '/admin/dashboard' : '/dashboard');
         } catch (err) {
             const data = err.response?.data || {};
             setError(data.detail || data.non_field_errors?.[0] || 'Invitation invalide ou expirée.');
@@ -39,14 +39,22 @@ const AcceptInvitation = () => {
                     <h2>Accepter l'invitation</h2>
                     <p>Créez votre accès collaborateur REGLO.</p>
                 </div>
-                {message && <p className="success-message">{message}</p>}
                 {error && <p className="error-message">{error}</p>}
                 <div className="input-field">
-                    <label>Nom complet</label>
+                    <label>Nom</label>
                     <input
                         type="text"
-                        value={fullName}
-                        onChange={(event) => setFullName(event.target.value)}
+                        value={lastName}
+                        onChange={(event) => setLastName(event.target.value)}
+                        required
+                    />
+                </div>
+                <div className="input-field">
+                    <label>Prénom</label>
+                    <input
+                        type="text"
+                        value={firstName}
+                        onChange={(event) => setFirstName(event.target.value)}
                         required
                     />
                 </div>
@@ -63,10 +71,21 @@ const AcceptInvitation = () => {
                 <button className="submit-btn" type="submit" disabled={loading}>
                     {loading ? 'Activation...' : "Créer mon accès"}
                 </button>
-                {message && <p className="login-footer"><Link to="/login">Se connecter</Link></p>}
             </form>
         </div>
     );
+};
+
+const storeAuth = (data) => {
+    if (!data?.access) return;
+    localStorage.setItem('token', data.access);
+    localStorage.setItem('refresh_token', data.refresh);
+    localStorage.setItem('user_role', data.role);
+    localStorage.setItem('user', JSON.stringify({
+        first_name: data.first_name,
+        last_name: data.last_name,
+        email: data.email,
+    }));
 };
 
 export default AcceptInvitation;

@@ -19,6 +19,11 @@
     z-index: 100;
 }
 
+.mobile-menu-btn,
+.mobile-sidebar-overlay {
+    display: none;
+}
+
 .sidebar-header {
     display: flex;
     align-items: center;
@@ -127,6 +132,13 @@
     border: 1px solid #eef2f0;
     color: #94a39b;
     position: relative;
+    min-width: 0;
+}
+
+.search-bar:focus-within,
+.search-bar:hover {
+    border-color: #cfe8da;
+    background: #fff;
 }
 
 .search-bar input {
@@ -188,6 +200,7 @@
     display: flex;
     align-items: center;
     gap: 20px;
+    flex: 0 0 auto;
 }
 
 .icon-btn {
@@ -200,6 +213,8 @@
 
 .icon-btn:hover {
     color: #2da464;
+    background: #f5fdf8;
+    border-radius: 8px;
 }
 
 .avatar {
@@ -216,6 +231,7 @@
 
 .content-area {
     padding: 40px;
+    min-width: 0;
 }
 
 .icon-btn {
@@ -462,8 +478,8 @@
 
 .profile-dropdown hr {
     border: 0;
-    border-top: 1.5px solid #f5fdf8;
-    margin: 4px 0;
+    border-top: 1.5px solid #e5ece8;
+    margin: 8px 0;
 }
 
 /* Items du menu */
@@ -490,14 +506,14 @@
 }
 
 .dropdown-item.logout {
-    color: #e53935;
+    color: #a94747;
     /* Functional Red */
     margin-top: 4px;
 }
 
 .dropdown-item.logout:hover {
-    background-color: #fff5f5;
-    color: #d32f2f;
+    background-color: #f8eeee;
+    color: #8f3d3d;
 }
 
 .modal-overlay {
@@ -610,8 +626,7 @@
 }
 
 .btn-primary-reglo:hover {
-    background-color: #2da464;
-    transform: translateY(-2px);
+    background-color: #0f5132;
 }
 
 .reglo-input {
@@ -648,6 +663,36 @@
 .btn-secondary:hover {
     background-color: #f9fafb;
     border-color: #d1d5db;
+}
+
+.btn-danger {
+    background: #b65b5b;
+    border: none;
+    color: #fff;
+    padding: 10px 20px;
+    border-radius: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    min-height: 42px;
+}
+
+.btn-danger:hover {
+    background: #9f3f3f;
+}
+
+.logout-confirm-modal {
+    background: white;
+    width: min(420px, calc(100vw - 32px));
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 20px 40px rgba(0, 26, 13, 0.15);
+}
+
+.logout-confirm-modal h3 {
+    color: #001a0d;
+    font-size: 18px;
+    line-height: 1.4;
+    margin: 0 0 22px;
 }
 
 /* Animation du Toast */
@@ -714,4 +759,110 @@
     color: rgb(200, 191, 194);
     font-size: 14px;
     text-align: center;
+}
+
+@media (max-width: 1100px) {
+    .manager-sidebar {
+        transform: translateX(-105%);
+        transition: transform 0.2s ease;
+        box-shadow: 18px 0 45px rgba(0, 26, 13, 0.24);
+    }
+
+    .manager-sidebar.open {
+        transform: translateX(0);
+    }
+
+    .mobile-sidebar-overlay.open {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 95;
+        background: rgba(0, 26, 13, 0.38);
+        border: none;
+        padding: 0;
+    }
+
+    .main-wrapper {
+        margin-left: 0;
+        width: 100%;
+    }
+
+    .main-header {
+        gap: 12px;
+        padding: 0 18px;
+    }
+
+    .mobile-menu-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 42px;
+        height: 42px;
+        border: 1px solid #e3ebe6;
+        border-radius: 12px;
+        background: #fff;
+        color: #001a0d;
+        cursor: pointer;
+        flex: 0 0 auto;
+    }
+
+    .search-bar {
+        width: min(100%, 460px);
+        flex: 1 1 auto;
+    }
+
+    .content-area {
+        padding: 24px 18px;
+    }
+}
+
+@media (max-width: 640px) {
+    .main-header {
+        height: auto;
+        min-height: 72px;
+        flex-wrap: wrap;
+        padding: 12px 14px;
+    }
+
+    .search-bar {
+        order: 3;
+        flex-basis: 100%;
+        width: 100%;
+    }
+
+    .header-actions {
+        margin-left: auto;
+    }
+
+    .notifications-dropdown,
+    .profile-dropdown {
+        right: 0;
+        width: min(320px, calc(100vw - 28px));
+    }
+
+    .modal-overlay {
+        padding: 16px;
+        align-items: center;
+        overflow-y: auto;
+    }
+
+    .modal-content {
+        padding: 24px 18px;
+        border-radius: 16px;
+        margin: 24px 0;
+    }
+
+    .modal-actions {
+        flex-direction: column-reverse;
+    }
+
+    .modal-actions button {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .userItem,
+    .notif-meta {
+        align-items: flex-start;
+    }
 }

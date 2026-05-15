@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import { motion as Motion } from 'framer-motion';
 import { TrendingUp, TrendingDown, CheckCircle2, Clock, AlertCircle, BarChart3, Award } from 'lucide-react';
 import axiosInstance from '../../api/axiosConfig';
 import './TeamPerformance.css';
@@ -35,7 +35,7 @@ const TeamPerformance = () => {
     );
 
     return (
-        <motion.div 
+        <Motion.div 
             className="perf-container"
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
@@ -68,7 +68,7 @@ const TeamPerformance = () => {
 
             <div className="perf-grid">
                 {stats.map((member, index) => (
-                    <motion.div 
+                    <Motion.div 
                         key={index} 
                         className="perf-card"
                         whileHover={{ y: -5 }}
@@ -90,12 +90,12 @@ const TeamPerformance = () => {
                                 <strong>{member.tasksDone} terminées</strong>
                             </div>
                             <div className="progress-bar-bg">
-                                <motion.div 
+                                <Motion.div 
                                     className="progress-bar-fill"
                                     initial={{ width: 0 }}
                                     animate={{ width: `${member.completion_percentage || member.performance || 0}%` }}
                                     transition={{ duration: 1, delay: 0.5 }}
-                                ></motion.div>
+                                ></Motion.div>
                             </div>
                         </div>
 
@@ -128,10 +128,10 @@ const TeamPerformance = () => {
                                 <Award size={14} /> Top Performeur
                             </div>
                         )}
-                    </motion.div>
+                    </Motion.div>
                 ))}
             </div>
-        </motion.div>
+        </Motion.div>
     );
 };
 

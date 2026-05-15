@@ -70,7 +70,7 @@ def _issue_code(year: int, issue_number: int, language: str) -> str:
 
 
 def _source() -> Source:
-    source = Source.objects.filter(name="joradp").order_by("id").first()
+    source = Source.objects.filter(name__iexact="joradp").order_by("id").first()
     if source:
         return source
 

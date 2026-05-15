@@ -5,6 +5,7 @@ import {
     CheckSquare,
     Gauge,
     LogOut,
+    Menu,
     Newspaper,
     User,
     Users,
@@ -20,6 +21,8 @@ const AdminLayout = ({ children }) => {
     const [profile, setProfile] = useState(null);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [isProfileOpen, setIsProfileOpen] = useState(false);
+    const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+    const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
 
     useEffect(() => {
         axiosInstance.get('core/admin/profile/')
@@ -37,9 +40,15 @@ const AdminLayout = ({ children }) => {
         return () => document.removeEventListener('mousedown', closeMenu);
     }, []);
 
-    const handleLogout = () => {
+    const confirmLogout = () => {
         localStorage.clear();
         navigate('/login');
+    };
+
+    const requestLogout = () => {
+        setIsMenuOpen(false);
+        setIsDrawerOpen(false);
+        setIsLogoutConfirmOpen(true);
     };
 
     const openProfile = () => {
@@ -50,17 +59,41 @@ const AdminLayout = ({ children }) => {
     const initials = (profile?.first_name?.[0] || profile?.email?.[0] || 'A').toUpperCase();
 
     return (
-        <div style={shellStyle}>
+        <div style={shellStyle} className="admin-shell">
             <style>
                 {`
                     .admin-nav-item:hover { background: #34495e; color: #ffffff; }
-                    .admin-dropdown-item:hover { background: #eef5fc; color: #246fb2; }
-                    .admin-dropdown-logout:hover { background: #fff1f0; color: #e74c3c; }
-                    .admin-sidebar-logout:hover { background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.28); }
+                    .admin-dropdown-item { transition: background-color 0.18s ease, color 0.18s ease; }
+                    .admin-dropdown-item:hover { background: #34495e !important; color: #ffffff !important; }
+                    .admin-dropdown-logout:hover { background: #f8eeee !important; color: #a94747 !important; }
+                    .admin-confirm-cancel:hover, .admin-modal-done:hover { background: #f5f8fb !important; color: #344054 !important; }
+                    .admin-confirm-logout:hover { background: #dc2626 !important; }
+                    .admin-mobile-menu { display: none; }
+                    .admin-mobile-overlay { display: none; }
+                    .admin-topbar { position: sticky; top: 0; z-index: 40; justify-content: flex-end !important; }
+                    .admin-name { display: none; }
+                    .admin-dropdown-separator { height: 1px; background: #edf1f5; margin: 8px 8px; }
+                    @media (max-width: 860px) {
+                        .admin-mobile-menu { display: inline-grid; place-items: center; }
+                        .admin-shell { display: block !important; }
+                        .admin-sidebar { position: fixed !important; top: 0 !important; left: 0 !important; z-index: 80 !important; transform: translateX(-105%); transition: transform 0.2s ease; box-shadow: 18px 0 45px rgba(15,23,42,0.22); }
+                        .admin-sidebar.open { transform: translateX(0); }
+                        .admin-mobile-overlay.open { display: block; position: fixed; inset: 0; background: rgba(15,23,42,0.38); z-index: 70; }
+                        .admin-topbar { justify-content: space-between !important; padding: 0 18px !important; }
+                        .admin-main { padding: 22px 16px !important; }
+                    }
                 `}
             </style>
 
-            <aside style={sidebarStyle}>
+            <button
+                type="button"
+                className={`admin-mobile-overlay ${isDrawerOpen ? 'open' : ''}`}
+                aria-label="Fermer le menu"
+                onClick={() => setIsDrawerOpen(false)}
+            />
+
+            <aside style={sidebarStyle} className={`admin-sidebar ${isDrawerOpen ? 'open' : ''}`}>
+                <Link to="/admin/dashboard" style={brandLinkStyle} onClick={() => setIsDrawerOpen(false)}>
                 <div style={brandStyle}>
                     <div style={brandCardStyle}>
                         <span style={brandLogoFrameStyle}>
@@ -70,28 +103,25 @@ const AdminLayout = ({ children }) => {
                     </div>
                     <span style={brandAccentStyle}>Administration</span>
                 </div>
+                </Link>
 
                 <nav style={navStyle}>
-                    <SidebarItem to="/admin/dashboard" label="Tableau de bord" icon={Gauge} active={location.pathname === '/admin/dashboard'} />
-                    <SidebarItem to="/admin/validation" label="Validations" icon={CheckSquare} active={location.pathname === '/admin/validation'} />
-                    <SidebarItem to="/admin/scraper" label="Veille & Scraping" icon={Newspaper} active={location.pathname === '/admin/scraper'} />
-                    <SidebarItem to="/admin/companies" label="Entreprises" icon={Building2} active={location.pathname === '/admin/companies'} />
-                    <SidebarItem to="/admin/users" label="Utilisateurs" icon={Users} active={location.pathname === '/admin/users'} />
+                    <SidebarItem to="/admin/dashboard" label="Tableau de bord" icon={Gauge} active={location.pathname === '/admin/dashboard'} onClick={() => setIsDrawerOpen(false)} />
+                    <SidebarItem to="/admin/validation" label="Validations" icon={CheckSquare} active={location.pathname === '/admin/validation'} onClick={() => setIsDrawerOpen(false)} />
+                    <SidebarItem to="/admin/scraper" label="Veille & Scraping" icon={Newspaper} active={location.pathname === '/admin/scraper'} onClick={() => setIsDrawerOpen(false)} />
+                    <SidebarItem to="/admin/companies" label="Entreprises" icon={Building2} active={location.pathname === '/admin/companies'} onClick={() => setIsDrawerOpen(false)} />
+                    <SidebarItem to="/admin/users" label="Utilisateurs" icon={Users} active={location.pathname === '/admin/users'} onClick={() => setIsDrawerOpen(false)} />
                 </nav>
-
-                <div style={sidebarFooterStyle}>
-                    <button type="button" className="admin-sidebar-logout" style={sidebarLogoutStyle} onClick={handleLogout}>
-                        <LogOut size={17} />
-                        Déconnexion
-                    </button>
-                </div>
             </aside>
 
             <div style={contentShellStyle}>
-                <header style={topbarStyle}>
+                <header style={topbarStyle} className="admin-topbar">
+                    <button type="button" className="admin-mobile-menu" style={mobileMenuButtonStyle} onClick={() => setIsDrawerOpen(true)} aria-label="Ouvrir le menu">
+                        <Menu size={20} />
+                    </button>
                     <div ref={menuRef} style={profileWrapStyle}>
                         <button type="button" style={avatarButtonStyle} onClick={() => setIsMenuOpen((value) => !value)}>
-                            <span style={adminNameStyle}>{profile?.full_name || 'Admin Reglo'}</span>
+                            <span className="admin-name" style={adminNameStyle}>{profile?.full_name || 'Admin Reglo'}</span>
                             <span style={avatarStyle}>{initials}</span>
                         </button>
 
@@ -103,9 +133,10 @@ const AdminLayout = ({ children }) => {
                                 </div>
                                 <button type="button" className="admin-dropdown-item" style={dropdownItemStyle} onClick={openProfile}>
                                     <User size={16} />
-                                    Mon Profil
+                                    Mon profil
                                 </button>
-                                <button type="button" className="admin-dropdown-item admin-dropdown-logout" style={dropdownItemStyle} onClick={handleLogout}>
+                                <div className="admin-dropdown-separator" />
+                                <button type="button" className="admin-dropdown-item admin-dropdown-logout" style={dropdownItemStyle} onClick={requestLogout}>
                                     <LogOut size={16} />
                                     Se déconnecter
                                 </button>
@@ -114,7 +145,7 @@ const AdminLayout = ({ children }) => {
                     </div>
                 </header>
 
-                <main style={mainStyle}>{children}</main>
+                <main style={mainStyle} className="admin-main">{children}</main>
             </div>
 
             {isProfileOpen && (
@@ -134,7 +165,19 @@ const AdminLayout = ({ children }) => {
                             <ReadOnlyField label="Équipe" value={profile?.company_name || 'Reglo Team'} />
                         </div>
                         <div style={profileModalActionsStyle}>
-                            <button type="button" style={modalDoneStyle} onClick={() => setIsProfileOpen(false)}>Fermer</button>
+                            <button type="button" className="admin-modal-done" style={modalDoneStyle} onClick={() => setIsProfileOpen(false)}>Fermer</button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {isLogoutConfirmOpen && (
+                <div style={modalBackdropStyle}>
+                    <div style={confirmModalStyle}>
+                        <h3 style={confirmTitleStyle}>Voulez-vous vraiment vous déconnecter ?</h3>
+                        <div style={confirmActionsStyle}>
+                            <button type="button" className="admin-confirm-cancel" style={confirmCancelStyle} onClick={() => setIsLogoutConfirmOpen(false)}>Annuler</button>
+                            <button type="button" className="admin-confirm-logout" style={confirmLogoutStyle} onClick={confirmLogout}>Se déconnecter</button>
                         </div>
                     </div>
                 </div>
@@ -143,11 +186,12 @@ const AdminLayout = ({ children }) => {
     );
 };
 
-const SidebarItem = ({ to, label, icon, active }) => (
+const SidebarItem = ({ to, label, icon, active, onClick }) => (
     <Link
         to={to}
         className="admin-nav-item"
         style={{ ...navItemStyle, ...(active ? navItemActiveStyle : {}) }}
+        onClick={onClick}
     >
         {React.createElement(icon, { size: 18 })}
         {label}
@@ -171,6 +215,7 @@ const displayRole = (role) => {
 
 const shellStyle = { display: 'flex', minHeight: '100vh', backgroundColor: '#f5f7f9' };
 const sidebarStyle = { width: '260px', height: '100vh', position: 'sticky', top: 0, backgroundColor: '#263544', color: 'white', display: 'flex', flexDirection: 'column', flexShrink: 0 };
+const brandLinkStyle = { color: 'inherit', textDecoration: 'none' };
 const brandStyle = { padding: '28px 14px 18px', borderBottom: '1px solid rgba(255,255,255,0.08)' };
 const brandCardStyle = { height: '58px', backgroundColor: '#f5fbf8', borderRadius: '10px', display: 'grid', gridTemplateColumns: '48px 1fr 24px', alignItems: 'center', color: '#0b1f18', overflow: 'hidden' };
 const brandLogoFrameStyle = { width: '38px', height: '38px', marginLeft: '18px', display: 'grid', placeItems: 'center', overflow: 'hidden' };
@@ -180,10 +225,9 @@ const brandAccentStyle = { display: 'block', color: '#7bb9f1', fontSize: '12px',
 const navStyle = { flex: 1, padding: '18px 12px' };
 const navItemStyle = { display: 'flex', alignItems: 'center', gap: '12px', padding: '12px 14px', color: '#e7edf3', textDecoration: 'none', borderRadius: '6px', fontSize: '14px', fontWeight: 650, marginBottom: '4px' };
 const navItemActiveStyle = { backgroundColor: '#31475c', color: '#ffffff' };
-const sidebarFooterStyle = { padding: '18px 14px', borderTop: '1px solid rgba(255,255,255,0.08)', marginTop: 'auto' };
-const sidebarLogoutStyle = { width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', border: '1px solid rgba(255,255,255,0.16)', backgroundColor: 'rgba(255,255,255,0.06)', color: '#fff', borderRadius: '6px', padding: '10px 12px', cursor: 'pointer', fontWeight: 750 };
 const contentShellStyle = { flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 };
 const topbarStyle = { height: '68px', backgroundColor: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'flex-end', padding: '0 34px', borderBottom: '1px solid #e5e9ef' };
+const mobileMenuButtonStyle = { width: '42px', height: '42px', border: '1px solid #d8dee6', borderRadius: '8px', backgroundColor: '#fff', color: '#243447', cursor: 'pointer' };
 const profileWrapStyle = { position: 'relative' };
 const avatarButtonStyle = { border: 'none', backgroundColor: 'transparent', display: 'flex', alignItems: 'center', gap: '12px', cursor: 'pointer', padding: '4px' };
 const adminNameStyle = { color: '#243447', fontWeight: 700, fontSize: '14px' };
@@ -201,5 +245,10 @@ const readFieldStyle = { display: 'grid', gap: '7px', color: '#246fb2', fontWeig
 const readInputStyle = { height: '40px', border: '1px solid #dfe8f2', borderRadius: '10px', backgroundColor: '#f5f9fd', padding: '0 14px', color: '#0b1f14' };
 const profileModalActionsStyle = { display: 'flex', justifyContent: 'flex-end', marginTop: '28px' };
 const modalDoneStyle = { border: 'none', backgroundColor: 'transparent', color: '#52616f', cursor: 'pointer', fontWeight: 750, padding: '8px 12px' };
+const confirmModalStyle = { width: 'min(420px, 100%)', backgroundColor: '#fff', borderRadius: '16px', boxShadow: '0 24px 70px rgba(15,23,42,0.28)', padding: '28px 24px' };
+const confirmTitleStyle = { margin: '0 0 24px', color: '#111827', fontSize: '18px', lineHeight: 1.35, fontWeight: 800 };
+const confirmActionsStyle = { display: 'grid', gap: '12px' };
+const confirmCancelStyle = { border: 'none', backgroundColor: 'transparent', color: '#66706b', borderRadius: '8px', padding: '10px 14px', cursor: 'pointer', fontWeight: 800, minHeight: '42px', width: '100%' };
+const confirmLogoutStyle = { border: 'none', backgroundColor: '#ef4444', color: '#fff', borderRadius: '6px', padding: '12px 14px', cursor: 'pointer', fontWeight: 800, minHeight: '42px', width: '100%' };
 
 export default AdminLayout;

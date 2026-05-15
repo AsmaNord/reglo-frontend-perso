@@ -491,3 +491,110 @@
     align-items: center;
     opacity: 0.7;
 }
+
+@media (max-width: 760px) {
+    .detail-container {
+        max-width: 100%;
+        padding: 0;
+        overflow-x: hidden;
+    }
+
+    .detail-nav {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 10px;
+        margin-bottom: 16px;
+    }
+
+    .detail-header {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        align-items: stretch;
+    }
+
+    .detail-header h1 {
+        font-size: 24px;
+        line-height: 1.28;
+        letter-spacing: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .detail-header p,
+    .section-body p {
+        font-size: 14px;
+        line-height: 1.65;
+        overflow-wrap: anywhere;
+    }
+
+    .header-quick-actions {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .header-quick-actions button,
+    .pdf-download-btn {
+        min-height: 42px;
+        width: 100%;
+        gap: 8px;
+        font-size: 13px;
+    }
+
+    .analysis-toolbar,
+    .analysis-toolbar.unified {
+        flex-direction: column;
+        gap: 10px;
+        padding: 12px;
+        margin-bottom: 0;
+    }
+
+    .segmented-control {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .segment-btn {
+        justify-content: center;
+        padding: 10px;
+    }
+
+    .section-card {
+        padding: 18px;
+        border-radius: 12px;
+    }
+
+    .section-card-header,
+    .section-badges,
+    .assign-footer {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .section-badges {
+        justify-content: flex-start;
+    }
+
+    .assign-footer {
+        gap: 12px;
+        padding: 14px;
+    }
+
+    .assign-field {
+        min-width: 0;
+        width: 100%;
+    }
+
+    .assign-field select,
+    .assign-field input,
+    .confirm-btn {
+        width: 100%;
+    }
+
+    .confirm-btn {
+        margin-left: 0;
+        justify-content: center;
+    }
+}

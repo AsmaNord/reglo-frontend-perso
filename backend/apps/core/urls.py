@@ -16,6 +16,7 @@ from .views import (
     LoginView,
     PendingUsersListView,
     ApproveUserView,
+    RejectUserView,
     PendingCompanyVerificationListView,
     SubscriptionActivationView,
     TeamInvitationListCreateView,
@@ -73,6 +74,7 @@ urlpatterns = [
     ),
     path("pending-users/", PendingUsersListView.as_view(), name="pending-users"),
     path("approve-user/<int:user_id>/", ApproveUserView.as_view(), name="approve-user"),
+    path("reject-user/<int:user_id>/", RejectUserView.as_view(), name="reject-user"),
     path(
         "companies/pending-verifications/",
         PendingCompanyVerificationListView.as_view(),

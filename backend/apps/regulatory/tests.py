@@ -865,3 +865,41 @@ class AdminScraperImportTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(len(response.data["results"]), 1)
         self.assertEqual(response.data["results"][0]["journal_number"], 35)
+
+    def test_admin_scraper_sources_returns_clear_joradp_state(self):
+        user = User.objects.create_user(
+            username="admin-source",
+            email="admin-source@example.com",
+            password="pass",
+            role="ADMIN",
+            is_active=True,
+        )
+        Source.objects.create(
+            name="JORADP",
+            base_url="https://www.joradp.dz",
+            source_type="PDF",
+        )
+        Source.objects.create(
+            name="joradp",
+            base_url="https://www.joradp.dz",
+            source_type="PDF",
+        )
+        ScraperRun.objects.create(
+            year=2026,
+            language="fr",
+            issue_number=35,
+            mode="manual",
+            status="unknown",
+            result="ssl_error",
+            error_message="Erreur SSL",
+        )
+        client = APIClient()
+        client.force_authenticate(user=user)
+
+        response = client.get(reverse("admin-scraper-sources"))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]["name"], "JORADP")
+        self.assertEqual(response.data[0]["status"], "à vérifier")
+        self.assertEqual(response.data[0]["last_error"], "Erreur SSL")

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion as Motion } from 'framer-motion';
 import { FileText, AlertTriangle, CheckCircle, Users } from 'lucide-react';
 import axiosInstance from '../api/axiosConfig';
 import './Dashboard.css';
@@ -35,7 +35,7 @@ function Dashboard() {
     ];
 
     return (
-        <motion.div 
+        <Motion.div 
             className="dashboard-content"
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -48,7 +48,7 @@ function Dashboard() {
 
             <div className="stats-grid">
                 {stats.map((stat, index) => (
-                    <motion.div 
+                    <Motion.div 
                         key={index} 
                         className="stat-card"
                         whileHover={{ translateY: -5 }}
@@ -61,14 +61,13 @@ function Dashboard() {
                             <p className="stat-label">{stat.label}</p>
                             <span className="stat-trend">{stat.trend}</span>
                         </div>
-                    </motion.div>
+                    </Motion.div>
                 ))}
             </div>
 
             <div className="activity-section">
                 <div className="section-header">
                     <h3>Dernières actions</h3>
-                    <Link to="/regulations" className="text-btn">Voir tout</Link>
                 </div>
                 {summary.latest_activity?.length ? (
                     <div className="empty-activity">
@@ -92,7 +91,7 @@ function Dashboard() {
                     </div>
                 )}
             </div>
-        </motion.div>
+        </Motion.div>
     );
 }
 

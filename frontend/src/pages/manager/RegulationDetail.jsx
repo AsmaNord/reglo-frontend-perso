@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 // J'ai ajouté Share2, Printer, et FileDown
 import { ArrowLeft, Search, AlertTriangle, UserPlus, Calendar, CheckCircle2, ShieldCheck, Share2, Printer, FileDown, X } from 'lucide-react';
 import axiosInstance from '../../api/axiosConfig';
@@ -197,7 +197,7 @@ const RegulationDetail = () => {
     }
 
     return (
-        <motion.div
+        <Motion.div
             className="detail-container"
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
@@ -205,7 +205,7 @@ const RegulationDetail = () => {
             {/* --- TOAST NOTIFICATIONS --- */}
             <AnimatePresence>
                 {message && (
-                    <motion.div 
+                    <Motion.div 
                         className="toast-message success"
                         initial={{ opacity: 0, y: 50, x: '-50%' }}
                         animate={{ opacity: 1, y: 0, x: '-50%' }}
@@ -214,10 +214,10 @@ const RegulationDetail = () => {
                         <CheckCircle2 size={18} />
                         <span>{message}</span>
                         <button onClick={() => setMessage('')}><X size={14} /></button>
-                    </motion.div>
+                    </Motion.div>
                 )}
                 {error && (
-                    <motion.div 
+                    <Motion.div 
                         className="toast-message error"
                         initial={{ opacity: 0, y: 50, x: '-50%' }}
                         animate={{ opacity: 1, y: 0, x: '-50%' }}
@@ -226,7 +226,7 @@ const RegulationDetail = () => {
                         <AlertTriangle size={18} />
                         <span>{error}</span>
                         <button onClick={() => setError('')}><X size={14} /></button>
-                    </motion.div>
+                    </Motion.div>
                 )}
             </AnimatePresence>
 
@@ -264,6 +264,7 @@ const RegulationDetail = () => {
                 <div className="header-quick-actions">
                     <button onClick={() => window.print()} title="Imprimer">
                         <Printer size={18} />
+                        <span>Imprimer</span>
                     </button>
                     <PDFDownloadLink
                         document={<RegulationsPDF data={legalText} sections={sections} />}
@@ -289,7 +290,7 @@ const RegulationDetail = () => {
                         <Search size={18} />
                         <input
                             type="text"
-                            placeholder="Rechercher un mot-clé dans les articles..."
+                            placeholder="Recherche"
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
                     </div>
@@ -321,7 +322,7 @@ const RegulationDetail = () => {
                         const canAssign = collaborators.filter(c => c.role === 'ANALYSTE').length > 0;
 
                         return (
-                            <motion.div
+                            <Motion.div
                                 key={section.id}
                                 className={`section-card ${isCritical(section.content) ? 'critical' : ''}`}
                                 layout
@@ -391,12 +392,12 @@ const RegulationDetail = () => {
                                         )}
                                     </div>
                                 )}
-                            </motion.div>
+                            </Motion.div>
                         );
                     })}
                 </AnimatePresence>
             </div>
-        </motion.div>
+        </Motion.div>
     );
 };
 

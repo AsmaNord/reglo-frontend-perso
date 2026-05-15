@@ -1,0 +1,97 @@
+* {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+}
+
+img,
+svg {
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+@media (max-width: 760px) {
+  .team-table-wrapper,
+  .regulation-table-wrapper,
+  .settings-table-wrapper,
+  .task-content {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .team-table,
+  .regulation-table {
+    min-width: 720px;
+  }
+
+  .team-header,
+  .task-header,
+  .settings-sticky-header,
+  .section-header,
+  .filters-left-side,
+  .task-filters-bar,
+  .toolbar,
+  .filter-bar {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .task-filters-bar,
+  .filters-left-side,
+  .settings-sticky-header .header-content {
+    align-items: stretch;
+  }
+
+  .filter-search-wrapper,
+  .search-wrapper,
+  .team-search,
+  .settings-save-btn {
+    width: 100%;
+    max-width: none;
+  }
+
+  .settings-container,
+  .task-container,
+  .team-container {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .settings-section,
+  .activity-section,
+  .welcome-section,
+  .stat-card {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 560px) {
+  .stats-grid,
+  .settings-form,
+  .profile-info-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .tag-button,
+  .btn-primary-reglo,
+  .btn-secondary,
+  .btn-danger,
+  .main-btn,
+  .submit-btn,
+  .forgot-submit {
+    min-height: 44px;
+  }
+}

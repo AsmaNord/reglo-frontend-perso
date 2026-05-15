@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { FileText, Eye, Archive, Calendar, Tag, Search, Send, X } from 'lucide-react';
 import axiosInstance from '../../api/axiosConfig'; 
 import './RegulationList.css';
@@ -145,7 +145,7 @@ const RegulationList = () => {
     }
 
     return (
-        <motion.div
+        <Motion.div
             className="reg-list-container"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -185,7 +185,7 @@ const RegulationList = () => {
                             <Search size={16} className="search-icon" />
                             <input 
                                 type="search" 
-                                placeholder="Chercher dans cette liste..." 
+                                placeholder="Recherche" 
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
                             />
@@ -227,7 +227,7 @@ const RegulationList = () => {
                     <tbody>
                         <AnimatePresence>
                             {regulations.map((reg) => (
-                                <motion.tr
+                                <Motion.tr
                                     key={reg.id}
                                     className={highlightedIds.has(reg.legal_text_id) || highlightedIds.has(reg.match_id) ? 'reg-row-highlight' : ''}
                                     initial={{ opacity: 0, y: 10 }}
@@ -235,12 +235,12 @@ const RegulationList = () => {
                                     exit={{ opacity: 0, scale: 0.95 }}
                                     layout
                                 >
-                                    <td>
+                                    <td data-label="Statut">
                                         <span className={`status-badge ${reg.status.toLowerCase()}`}>
                                             {reg.status === 'NEW' ? 'Nouveau' : reg.status === 'READ' ? 'Lu' : 'Archivé'}
                                         </span>
                                     </td>
-                                    <td className="title-cell">
+                                    <td className="title-cell" data-label="Titre">
                                         <div className="doc-info">
                                             <FileText className="doc-icon" />
                                             <div className="text-wrapper">
@@ -251,17 +251,17 @@ const RegulationList = () => {
                                             </div>
                                         </div>
                                     </td>
-                                    <td>
+                                    <td data-label="Domaine">
                                         <div className="tag-sector">
                                             <Tag size={12} /> {formatLabel(reg.sector || (reg.matched_domains || [])[0])}
                                         </div>
                                     </td>
-                                    <td>
+                                    <td data-label="Date">
                                         <div className="date-cell">
                                             <Calendar size={14} /> {reg.publication_date || reg.text_date || "-"}
                                         </div>
                                     </td>
-                                    <td className="text-right">
+                                    <td className="text-right" data-label="Actions">
                                         <div className="action-btns">
                                             <button
                                                 className="btn-icon view"
@@ -279,7 +279,7 @@ const RegulationList = () => {
                                             </button>
                                         </div>
                                     </td>
-                                </motion.tr>
+                                </Motion.tr>
                             ))}
                         </AnimatePresence>
                     </tbody>
@@ -315,7 +315,7 @@ const RegulationList = () => {
                     </div>
                 </div>
             )}
-        </motion.div>
+        </Motion.div>
     );
 };
 

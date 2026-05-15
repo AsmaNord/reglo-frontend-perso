@@ -143,23 +143,31 @@ class AdminScraperSourceListView(APIView):
         if denied:
             return denied
         sources = []
-        for source in Source.objects.order_by("name"):
+        seen_names = set()
+        for source in Source.objects.order_by("name", "id"):
+            normalized_name = source.name.lower()
+            if normalized_name in seen_names:
+                continue
+            seen_names.add(normalized_name)
             last_run = ScraperRun.objects.order_by("-started_at").first()
             run_has_error = bool(
                 last_run
                 and last_run.status in {"failed", "unknown"}
                 and last_run.result not in {"missing"}
             )
+            status_label = "inactif"
+            if source.is_active and run_has_error:
+                status_label = "à vérifier"
+            elif source.is_active:
+                status_label = "actif"
             sources.append(
                 {
                     "id": source.id,
-                    "name": source.name,
+                    "name": source.name.upper() if normalized_name == "joradp" else source.name,
                     "base_url": source.base_url,
                     "source_type": source.source_type,
                     "is_active": source.is_active,
-                    "status": "error"
-                    if run_has_error
-                    else ("actif" if source.is_active else "inactif"),
+                    "status": status_label,
                     "last_error": last_run.error_message if run_has_error else "",
                     "created_at": source.created_at,
                 }
