@@ -1,15 +1,17 @@
 import React, { useState, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, RefreshControl, ActivityIndicator, Alert } from 'react-native';
-import { FileText, Search, Filter, ChevronRight, Clock, Bookmark, Archive } from 'lucide-react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, TextInput, RefreshControl, ActivityIndicator, Alert, ScrollView } from 'react-native';
+import { FileText, Search, ChevronRight, Clock, Bookmark, Archive, Tag } from 'lucide-react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import api from '../api/client';
 
 export default function RegulationsScreen({ navigation }) {
   const [texts, setTexts] = useState([]);
+  const [domainFilters, setDomainFilters] = useState([]); // Pour stocker les domaines de l'API
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
+  const [domainFilter, setDomainFilter] = useState('ALL'); // Filtre domaine actuel
 
   const filters = [
     { key: 'all', label: 'Tous' },
@@ -19,7 +21,7 @@ export default function RegulationsScreen({ navigation }) {
   ];
 
   useFocusEffect(
-    useCallback(() => { fetchTexts(); }, [filter, search])
+    useCallback(() => { fetchTexts(); }, [filter, search, domainFilter])
   );
 
   const fetchTexts = async () => {
@@ -27,10 +29,14 @@ export default function RegulationsScreen({ navigation }) {
       let path = '/manager/legal-texts/';
       const params = [];
       if (filter !== 'all') params.push(`status=${filter}`);
+      if (domainFilter !== 'ALL') params.push(`company_domain=${domainFilter}`);
       if (search.trim()) params.push(`search=${encodeURIComponent(search.trim())}`);
       if (params.length) path += '?' + params.join('&');
+      
       const data = await api.get(path);
-      setTexts(Array.isArray(data) ? data : data?.results || []);
+      setTexts(data?.results || []);
+      // Mise à jour de la liste des domaines depuis l'API
+      if (data?.filters) setDomainFilters(data.filters);
     } catch {
       // silent
     } finally {
@@ -83,7 +89,6 @@ export default function RegulationsScreen({ navigation }) {
 
   return (
     <View style={styles.container}>
-      {/* Nouveau Header Interne avec Titre de page */}
       <View style={styles.header}>
         <Text style={styles.pageTitle}>Veille Réglementaire</Text>
       </View>
@@ -111,6 +116,27 @@ export default function RegulationsScreen({ navigation }) {
         ))}
       </View>
 
+      {/* NOUVEAU : Filtre par domaine (Scroll horizontal) */}
+      <View style={styles.domainRow}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.domainScroll}>
+          <TouchableOpacity
+            style={[styles.domainChip, domainFilter === 'ALL' && styles.domainChipActive]}
+            onPress={() => setDomainFilter('ALL')}
+          >
+            <Text style={[styles.domainText, domainFilter === 'ALL' && styles.domainTextActive]}>Tous domaines</Text>
+          </TouchableOpacity>
+          {domainFilters.map((d) => (
+            <TouchableOpacity
+              key={d.key}
+              style={[styles.domainChip, domainFilter === d.key && styles.domainChipActive]}
+              onPress={() => setDomainFilter(d.key)}
+            >
+              <Text style={[styles.domainText, domainFilter === d.key && styles.domainTextActive]}>{d.label}</Text>
+            </TouchableOpacity>
+          ))}
+        </ScrollView>
+      </View>
+
       {loading ? (
         <ActivityIndicator size="large" color="#2da464" style={{ marginTop: 50 }} />
       ) : (
@@ -134,10 +160,8 @@ export default function RegulationsScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#fcfdfc' },
-  // Nouveaux styles pour le titre interne
   header: { paddingHorizontal: 20, marginTop: 20 },
   pageTitle: { fontSize: 28, fontWeight: '900', color: '#001a0d', letterSpacing: -1 },
-  
   searchContainer: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: '#fff',
     margin: 20, marginBottom: 10, paddingHorizontal: 15,
@@ -149,6 +173,15 @@ const styles = StyleSheet.create({
   filterChipActive: { backgroundColor: '#001a0d', borderColor: '#001a0d' },
   filterText: { fontSize: 13, fontWeight: '600', color: '#66706b' },
   filterTextActive: { color: '#fff' },
+
+  // Nouveaux styles pour les domaines
+  domainRow: { marginTop: 10, marginBottom: 5 },
+  domainScroll: { paddingHorizontal: 20, gap: 8 },
+  domainChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 10, backgroundColor: '#fff', borderWidth: 1, borderColor: '#eef2f0' },
+  domainChipActive: { backgroundColor: '#d4f5e2', borderColor: '#2da464' },
+  domainText: { fontSize: 12, color: '#66706b' },
+  domainTextActive: { color: '#004d26', fontWeight: '700' },
+
   card: { backgroundColor: '#fff', borderRadius: 20, padding: 18, marginBottom: 12, borderWidth: 1, borderColor: '#eef2f0', position: 'relative' },
   cardHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   statusDot: { width: 10, height: 10, borderRadius: 5, marginTop: 5 },
