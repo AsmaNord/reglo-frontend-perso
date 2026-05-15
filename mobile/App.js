@@ -9,7 +9,7 @@ import SignupScreen from './src/screens/SignupScreen';
 import ForgotPasswordScreen from './src/screens/ForgotPasswordScreen';
 import ManagerTabNavigator from './src/navigation/ManagerTabNavigator';
 import RegulationDetailScreen from './src/screens/RegulationDetailScreen';
-import TaskDetailScreen from './src/screens/TaskDetailScreen';
+import TaskDetailScreen from './src/screens/TaskDetailScreen'; // Ce fichier doit être celui que nous avons modifié
 import SettingsScreen from './src/screens/SettingsScreen';
 
 const AuthStack = createStackNavigator();
