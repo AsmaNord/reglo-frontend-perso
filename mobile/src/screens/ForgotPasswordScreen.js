@@ -1,7 +1,22 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View, TextInput, TouchableOpacity, Alert, ActivityIndicator, SafeAreaView } from 'react-native';
+import {
+  StyleSheet,
+  Text,
+  View,
+  TextInput,
+  TouchableOpacity,
+  Alert,
+  ActivityIndicator,
+  SafeAreaView,
+  Image,
+  KeyboardAvoidingView, 
+  Platform,
+  ScrollView
+} from 'react-native';
 import { Mail, ChevronLeft, Send } from 'lucide-react-native';
 import api from '../api/client';
+
+import regloLogo from '../../assets/regloLogo.png';
 
 export default function ForgotPasswordScreen({ navigation }) {
   const [email, setEmail] = useState('');
@@ -23,49 +38,109 @@ export default function ForgotPasswordScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.container}>
-      <View style={styles.inner}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <ChevronLeft size={24} color="#001a0d" />
-        </TouchableOpacity>
-        <View style={styles.header}>
-          <Text style={styles.logo}>REGLO</Text>
-          <Text style={styles.title}>Mot de passe oublié</Text>
-          <Text style={styles.subtitle}>Recevez un lien de réinitialisation par email</Text>
-        </View>
-        <View style={styles.card}>
-          <View style={styles.inputContainer}>
-            <Mail size={20} color="#94a39b" style={styles.icon} />
-            <TextInput style={styles.input} placeholder="Email professionnel" placeholderTextColor="#94a39b" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
+      {/* 👈 On enveloppe le tout pour remonter l'écran quand le clavier apparaît */}
+      <KeyboardAvoidingView 
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'} 
+        style={{ flex: 1 }}
+      >
+        <ScrollView contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled">
+          <View style={styles.inner}>
+            <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+              <ChevronLeft size={24} color="#032114" />
+            </TouchableOpacity>
+
+            {/* HEADER IDENTIQUE AU LOGIN SCREEN AVEC AJUSTEMENTS DE MARQUE */}
+            <View style={styles.header}>
+              <View style={styles.logoContainer}>
+                <Image source={regloLogo} style={styles.brandIcon} resizeMode="contain" />
+                <Text style={styles.brandText}>REGLO</Text>
+              </View>
+              <Text style={styles.title}>Mot de passe oublié</Text>
+              <Text style={styles.subtitle}>Recevez un lien de réinitialisation par email</Text>
+            </View>
+
+            <View style={styles.card}>
+              {/* CHAMP EMAIL AVEC LE LABEL DEMANDÉ */}
+              <View>
+                <Text style={styles.label}>Adresse e-mail</Text>
+                <View style={styles.inputContainer}>
+                  <Mail size={18} color="#94a39b" style={styles.icon} />
+                  <TextInput
+                    style={styles.input}
+                    placeholder="exemple@entreprise.dz"
+                    placeholderTextColor="#94a39b"
+                    value={email}
+                    onChangeText={setEmail}
+                    autoCapitalize="none"
+                    keyboardType="email-address"
+                  />
+                </View>
+              </View>
+
+              <TouchableOpacity style={[styles.button, loading && styles.buttonDisabled]} onPress={handleReset} disabled={loading}>
+                {loading ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <>
+                    <Text style={styles.buttonText}>Envoyer le lien</Text>
+                    <Send size={18} color="#fff" />
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
           </View>
-          <TouchableOpacity style={[styles.button, loading && styles.buttonDisabled]} onPress={handleReset} disabled={loading}>
-            {loading ? <ActivityIndicator color="#fff" /> : <><Text style={styles.buttonText}>Envoyer</Text><Send size={20} color="#fff" /></>}
-          </TouchableOpacity>
-        </View>
-      </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fcfdfc' },
+  container: { flex: 1, backgroundColor: '#ffffff' },
   inner: { flex: 1, padding: 25, justifyContent: 'center' },
   backBtn: { position: 'absolute', top: 20, left: 20, zIndex: 10, padding: 10 },
-  header: { alignItems: 'center', marginBottom: 30 },
-  logo: { fontSize: 32, fontWeight: '900', color: '#001a0d', letterSpacing: -2 },
-  title: { fontSize: 20, fontWeight: '700', color: '#001a0d', marginTop: 10 },
-  subtitle: { fontSize: 14, color: '#66706b', marginTop: 8, textAlign: 'center' },
-  card: { gap: 15 },
+  header: { alignItems: 'center', marginBottom: 35 },
+  logoContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+    marginBottom: 5,
+  },
+  brandIcon: {
+    width: 120,
+    height: 120,
+    marginTop: 20,
+    marginLeft: -50,
+  },
+  brandText: {
+    fontSize: 36,
+    fontWeight: '900',
+    color: '#165e3b',
+    letterSpacing: -1,
+    marginLeft: -35,
+  },
+  title: { fontSize: 24, fontWeight: '700', color: '#032114', marginBottom: 8 },
+  subtitle: { fontSize: 15, color: '#66706b', fontWeight: '400', textAlign: 'center' },
+  card: { gap: 16 },
+  label: {
+    fontSize: 14,
+    fontWeight: '500',
+    color: '#032114',
+    marginBottom: 8,
+  },
   inputContainer: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: '#f8faf9',
-    borderRadius: 14, borderWidth: 1.5, borderColor: '#eef2f0', paddingHorizontal: 15,
+    flexDirection: 'row', alignItems: 'center', backgroundColor: '#ffffff',
+    borderRadius: 10, borderWidth: 1.5, borderColor: '#eef2f0', paddingHorizontal: 15,
   },
   icon: { marginRight: 10 },
-  input: { flex: 1, paddingVertical: 15, fontSize: 16, color: '#001a0d' },
+  input: { flex: 1, paddingVertical: 14, fontSize: 15, color: '#032114' },
   button: {
-    backgroundColor: '#001a0d', padding: 18, borderRadius: 14,
+    backgroundColor: '#032114', padding: 15, borderRadius: 10,
     flexDirection: 'row', justifyContent: 'center', alignItems: 'center',
-    gap: 10, marginTop: 10,
+    gap: 10, 
+    marginTop: 15,
   },
   buttonDisabled: { opacity: 0.7 },
-  buttonText: { color: '#fff', fontWeight: 'bold', fontSize: 18 },
+  buttonText: { color: '#fff', fontWeight: '600', fontSize: 16 },
 });
