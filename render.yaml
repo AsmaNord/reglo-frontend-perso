@@ -1,0 +1,26 @@
+services:
+  # Configuration du Backend Django
+  - type: web
+    name: reglo-backend
+    runtime: python
+    buildCommand: |
+      pip install -r backend/requirements.txt
+      python backend/manage.py collectstatic --noinput
+      python backend/manage.py migrate
+    startCommand: gunicorn --chdir backend config.wsgi:application
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: reglo-db
+          property: connectionString
+      - key: DJANGO_SETTINGS_MODULE
+        value: config.settings
+      - key: DB_PASSWORD
+        sync: false # On la rempliras directement sur l'interface Render
+
+databases:
+  # Configuration de la base de données PostgreSQL
+  - name: reglo-db
+    databaseName: reglo_db
+    user: esma_user
+    plan: free # Version gratuite pour le PFE / MVP
