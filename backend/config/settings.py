@@ -40,7 +40,7 @@ ALLOWED_HOSTS = [
     "192.168.68.66",
     "10.226.91.127",
     "0.0.0.0",
-    ".render.com",
+    "reglo-backend.onrender.com",
 ]
 
 # Application definition
