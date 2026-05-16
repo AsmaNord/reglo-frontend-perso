@@ -21,7 +21,7 @@ import {
   SlidersHorizontal,
   X
 } from 'lucide-react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useRoute } from '@react-navigation/native'; // <--- Ajout de useRoute
 import api from '../api/client';
 import { useAuth } from '../context/AuthContext';
 
@@ -42,6 +42,7 @@ const URGENCY_OPTIONS = [
 
 export default function TasksScreen({ navigation }) {
   const { user } = useAuth();
+  const route = useRoute(); // <--- Accès aux paramètres de navigation envoyés au clic
   const userRole = user?.role || 'ANALYSTE';
   const isManager = userRole === 'MANAGER';
 
@@ -49,6 +50,9 @@ export default function TasksScreen({ navigation }) {
   const [collaborators, setCollaborators] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+
+  // Variable de stockage pour l'ID à surligner
+  const highlightTaskId = route.params?.highlightTaskId;
 
   // État pour afficher/masquer le panneau de filtrage
   const [showFilterPanel, setShowFilterPanel] = useState(false);
@@ -59,6 +63,17 @@ export default function TasksScreen({ navigation }) {
   const [filterMember, setFilterMember] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState("");
 
+  // Effet pour effacer l'effet jaune après 3 secondes
+  useEffect(() => {
+    if (highlightTaskId) {
+      const timer = setTimeout(() => {
+        // Efface le paramètre dans la navigation pour arrêter le surbrillance
+        navigation.setParams({ highlightTaskId: undefined });
+      }, 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [highlightTaskId]);
+
   const fetchTasks = async () => {
     try {
       const responseData = await api.get('/alerts/tasks/');
@@ -66,7 +81,7 @@ export default function TasksScreen({ navigation }) {
       setTasks(finalTasks);
     } catch (err) {
       console.error("Erreur fetchTasks:", err);
-    } finally { // <--- Correction faite ici (le mot complet !)
+    } finally {
       setLoading(false);
       setRefreshing(false);
     }
@@ -166,10 +181,14 @@ export default function TasksScreen({ navigation }) {
     const deadlineStr = item.due_date ? item.due_date.split('T')[0] : "";
     const isOverdue = deadlineStr && deadlineStr < todayStr && item.status !== "validated";
 
+    // Vérification si cette carte est la cible de la notification
+    const isHighlighted = String(item.id) === String(highlightTaskId);
+
     return (
       <View style={styles.cardContainer}>
         <TouchableOpacity
-          style={styles.card}
+          // Application dynamique du fond jaune si isHighlighted est vrai
+          style={[styles.card, isHighlighted && styles.cardHighlighted]}
           onPress={() => navigation.navigate('TaskDetail', { 
             taskId: item.id, 
             task: item,
@@ -372,6 +391,10 @@ const styles = StyleSheet.create({
   listContent: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 40 },
   cardContainer: { flexDirection: 'row', alignItems: 'center', marginBottom: 10, gap: 8 },
   card: { flex: 1, backgroundColor: '#fff', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#eef2f0', position: 'relative' },
+  
+  // Style ajouté pour la surbrillance jaune
+  cardHighlighted: { backgroundColor: '#fef08a', borderColor: '#eab308', borderWidth: 1.5 }, 
+  
   cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 20 },
   cardTitle: { flex: 1, fontSize: 14, fontWeight: '700', color: '#001a0d' },
   cardDesc: { fontSize: 12, color: '#66706b', marginTop: 4, marginLeft: 24 },

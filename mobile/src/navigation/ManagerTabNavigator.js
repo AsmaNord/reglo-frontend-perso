@@ -17,10 +17,13 @@ import { searchService } from '../api/searchService';
 
 const Tab = createBottomTabNavigator();
 
-function NotificationBell({ onNotifPress }) {
+function NotificationBell() {
   const [unread, setUnread] = useState(0);
   const [visible, setVisible] = useState(false);
   const [notifications, setNotifications] = useState([]);
+  
+  // Récupération de l'objet de navigation pour le changement d'écran
+  const navigation = useNavigation();
 
   useEffect(() => {
     fetchUnread();
@@ -51,6 +54,30 @@ function NotificationBell({ onNotifPress }) {
     } catch { }
   };
 
+  // Gestion du clic et redirection (Synchronisé avec la logique Web de ManagerLayout.jsx)
+  const handleNotificationClick = async (item) => {
+    // 1. On marque la notification comme lue sur le serveur si nécessaire
+    if (!item.is_read) {
+      await markRead(item.id);
+    }
+
+    // 2. On ferme le volet/modal des notifications
+    setVisible(false);
+
+    // 3. Extraction des métadonnées
+    const metadata = item.metadata || {};
+
+    // 4. Redirection selon la structure et le type de notification
+    if (item.task) {
+      // Redirige vers l'onglet 'Tâches' en passant l'ID pour le highlighter jaune
+      navigation.navigate('Tâches', { highlightTaskId: item.task });
+    } else if (item.notification_type === 'NEW_JOURNAL') {
+      navigation.navigate('Veille', { issueCode: metadata.issue_code });
+    } else if (item.notification_type === 'DOMAIN_REQUEST') {
+      navigation.navigate('Équipe');
+    }
+  };
+
   return (
     <>
       <TouchableOpacity onPress={openNotifs} style={{ position: 'relative', marginRight: 8, padding: 5 }}>
@@ -74,7 +101,8 @@ function NotificationBell({ onNotifPress }) {
               renderItem={({ item }) => (
                 <TouchableOpacity
                   style={[stylesNotif.item, !item.is_read && stylesNotif.unread]}
-                  onPress={() => markRead(item.id)}
+                  // Utilisation de la nouvelle fonction de redirection globale au clic
+                  onPress={() => handleNotificationClick(item)}
                 >
                   <Text style={stylesNotif.notifText}>{item.message}</Text>
                   <Text style={stylesNotif.notifTime}>{item.created_at ? item.created_at.split('T')[0] : ''}</Text>
@@ -232,7 +260,6 @@ function GlobalSearch({ visible, onClose }) {
                 style={{ padding: 15, borderBottomWidth: 1, borderBottomColor: '#f8faf9' }}
                 onPress={() => {
                   onClose();
-                  // CORRECTION : Utiliser matchId et passer l'item complet pour la cohérence avec RegulationDetailScreen
                   navigation.navigate('RegulationDetail', { matchId: item.match_id, item });
                 }}
               >
