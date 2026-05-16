@@ -24,3 +24,6 @@ rpds-py==0.30.0
 sqlparse==0.5.3
 typing_extensions==4.15.0
 uritemplate==4.2.0
+gunicorn==26.0.0
+dj-database-url==2.1.0
+whitenoise==6.6.0
