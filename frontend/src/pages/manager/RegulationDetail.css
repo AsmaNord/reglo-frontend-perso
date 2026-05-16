@@ -598,3 +598,45 @@
         justify-content: center;
     }
 }
+
+/* Style du Tooltip d'analyse des articles (Orienté vers le bas) */
+.article-search-tooltip-container .article-tooltip-text {
+    visibility: hidden;
+    width: 260px;
+    background-color: #1f293
+    color: #ffffff;
+    text-align: center;
+    border-radius: 6px;
+    padding: 8px 12px;
+    position: absolute;
+    z-index: 110;
+    top: 140%; 
+    left: 0; 
+    opacity: 0;
+    transition: opacity 0.2s ease-in-out;
+    font-size: 11px;
+    line-height: 1.4;
+    white-space: normal;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+}
+
+/* Flèche du Tooltip pointant vers le haut */
+.article-search-tooltip-container .article-tooltip-text::after {
+    content: "";
+    position: absolute;
+    bottom: 100%;
+    left: 14px; 
+    border-width: 5px;
+    border-style: solid;
+    border-color: transparent transparent #1f2937 transparent;
+}
+
+/* Événements de survol */
+.article-search-tooltip-container:hover .article-tooltip-text {
+    visibility: visible;
+    opacity: 1;
+}
+
+.article-search-tooltip-container:hover .article-tooltip-icon {
+    color: #059669 !important; 
+}

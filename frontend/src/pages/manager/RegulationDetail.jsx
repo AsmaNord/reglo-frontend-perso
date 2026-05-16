@@ -1,8 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
-// J'ai ajouté Share2, Printer, et FileDown
-import { ArrowLeft, Search, AlertTriangle, UserPlus, Calendar, CheckCircle2, ShieldCheck, Share2, Printer, FileDown, X } from 'lucide-react';
+import { ArrowLeft, Search, HelpCircle, AlertTriangle, UserPlus, Calendar, CheckCircle2, ShieldCheck, Share2, Printer, FileDown, X } from 'lucide-react';
 import axiosInstance from '../../api/axiosConfig';
 import './RegulationDetail.css';
 
@@ -22,7 +21,6 @@ const RegulationDetail = () => {
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
 
-    // Timer pour effacer le toast message automatiquement
     useEffect(() => {
         if (message || error) {
             const timer = setTimeout(() => {
@@ -202,7 +200,6 @@ const RegulationDetail = () => {
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
         >
-            {/* --- TOAST NOTIFICATIONS --- */}
             <AnimatePresence>
                 {message && (
                     <Motion.div 
@@ -260,7 +257,6 @@ const RegulationDetail = () => {
                     </div>
                 </div>
 
-                {/* Actions Rapides */}
                 <div className="header-quick-actions">
                     <button onClick={() => window.print()} title="Imprimer">
                         <Printer size={18} />
@@ -282,20 +278,29 @@ const RegulationDetail = () => {
                 </div>
             </header>
 
-            {/* --- AMÉLIORATION 2 : Barre d'analyse unifiée --- */}
             <div className="analysis-section-container">
                 <h3 className="analysis-title">Analyser les sections</h3>
                 <div className="analysis-toolbar unified">
-                    <div className="search-box">
+                    
+                    {/* Structure de recherche modifiée avec Tooltip */}
+                    <div className="search-box" style={{ position: 'relative' }}>
                         <Search size={18} />
                         <input
                             type="text"
-                            placeholder="Recherche"
+                            placeholder="Rechercher dans les articles..."
                             onChange={(e) => setSearchTerm(e.target.value)}
+                            style={{ paddingRight: '40px' }}
                         />
+                        
+                        {/* Tooltip pour la recherche d'articles */}
+                        <div className="article-search-tooltip-container" style={{ position: 'absolute', right: '14px', top: '50%', transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', zIndex: 99 }}>
+                            <HelpCircle size={16} className="article-tooltip-icon" style={{ color: '#9ca3af', cursor: 'pointer' }} />
+                            <div className="article-tooltip-text">
+                                Filtre et recherche des termes ou mots-clés spécifiques au sein de chaque article de ce décret exécutif.
+                            </div>
+                        </div>
                     </div>
 
-                    {/* Segmented Control pour le filtrage */}
                     <div className="segmented-control">
                         <button 
                             className={`segment-btn ${!filterCritique ? 'active all' : ''}`}
@@ -312,7 +317,6 @@ const RegulationDetail = () => {
                     </div>
                 </div>
             </div>
-            {/* ----------------------------------------------- */}
 
             <div className="sections-list">
                 <AnimatePresence>
@@ -351,7 +355,6 @@ const RegulationDetail = () => {
                                                 {assignmentLabel(assignedTask)}
                                             </div>
                                         ) : canAssign ? (
-                                            // --- AMÉLIORATION 3 : Champs d'assignation épurés ---
                                             <>
                                                 <div className="assign-field">
                                                     <label>Responsable</label>

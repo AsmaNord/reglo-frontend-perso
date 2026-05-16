@@ -152,7 +152,11 @@ function Signup() {
 
                 <div className="signup-card">
                     <div className="signup-header">
-                        <img src={regloLogo} alt="REGLO Logo" className="brand-logo-img" />
+                        {/* TON HEADER EXACT QUE TU AIMES ET AS VALIDÉ */}
+                        <div className="logo-container-web" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '20px' }}>
+                            <img src={regloLogo} alt="REGLO Logo" className="brand-logo-img" style={{ height: '80px', width: 'auto', marginTop: '30px' }} />
+                            <span className="brand-logo-text" style={{ fontSize: '28px', fontWeight: '900', marginRight: '40px', marginLeft: '-15px', color: '#04341f', letterSpacing: '-0.5px' }}>REGLO</span>
+                        </div>
                         <h2>Inscription Manager</h2>
                         <p>Complétez les deux étapes pour créer votre espace.</p>
                     </div>

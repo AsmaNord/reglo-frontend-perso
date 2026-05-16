@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, FileText, CheckSquare, Users, LineChart, LogOut, Search, Bell, Settings, Menu } from 'lucide-react';
+import { LayoutDashboard, FileText, CheckSquare, Users, LineChart, LogOut, Search, HelpCircle, Bell, Settings, Menu } from 'lucide-react';
 import axiosInstance from '../api/axiosConfig';
 import './ManagerLayout.css';
 import regloLogo from "../assets/regloLogo.png"
@@ -13,7 +13,6 @@ const ManagerLayout = ({ children }) => {
     const location = useLocation();
 
     // ---  Récupération des données utilisateur ---
-    // On récupère l'objet complet pour l'avatar ET le rôle pour le menu
     const user = JSON.parse(localStorage.getItem('user')) || {};
     const userRole = localStorage.getItem('user_role') || 'LECTEUR';
 
@@ -34,8 +33,6 @@ const ManagerLayout = ({ children }) => {
         setIsProfileOpen(false);
         setIsLogoutConfirmOpen(true);
     };
-
-    // ... useEffect s de recherche restent identiques ...
 
     useEffect(() => {
         const query = searchQuery.trim();
@@ -63,11 +60,9 @@ const ManagerLayout = ({ children }) => {
 
     useEffect(() => {
         const handleClick = (event) => {
-            // Ferme la recherche si on clique ailleurs
             if (searchRef.current && !searchRef.current.contains(event.target)) {
                 setSearchOpen(false);
             }
-            // Ferme les notifications si on clique ailleurs
             if (notifRef.current && !notifRef.current.contains(event.target)) {
                 setIsNotifOpen(false);
             }
@@ -87,7 +82,6 @@ const ManagerLayout = ({ children }) => {
         navigate(`/regulations?q=${encodeURIComponent(query)}`);
     };
 
-    // --- MODIFICATION : Menu dynamique ---
     const allMenuItems = [
         { path: '/dashboard', icon: <LayoutDashboard size={20} />, label: 'Tableau de bord', roles: ['MANAGER', 'ANALYSTE', 'LECTEUR'] },
         { path: '/regulations', icon: <FileText size={20} />, label: 'Veille Réglementaire', roles: ['MANAGER', 'ANALYSTE', 'LECTEUR'] },
@@ -102,70 +96,51 @@ const ManagerLayout = ({ children }) => {
         { path: '/manager/settings', icon: <Settings size={20} />, label: 'Paramètres', roles: ['MANAGER'] },
     ];
 
-    // On filtre pour ne garder que ce qui correspond au rôle de l'utilisateur
     const menuItems = allMenuItems.filter(item => item.roles.includes(userRole));
 
     const [unreadCount, setUnreadCount] = useState(0);
     useEffect(() => {
         const fetchUnreadCount = async () => {
-            console.log("Tentative de récupération des notifications...");
             try {
                 const response = await notificationService.getUnreadCount();
-                console.log("Réponse reçue du serveur :", response.data);
                 setUnreadCount(response.data.unread_count);
             } catch (error) {
                 console.error("Erreur API détaillée :", error.response || error);
             }
         };
-
         fetchUnreadCount();
     }, []);
 
-    // 1. On déclare les états pour stocker les données et l'affichage
     const [notifications, setNotifications] = useState([]);
     const [isNotifOpen, setIsNotifOpen] = useState(false);
 
-    // 2. On prépare la fonction qui va ouvrir/fermer le menu
     const toggleNotifications = async () => {
-        // Inverse l'état (ouvert -> fermé / fermé -> ouvert)
         const nextState = !isNotifOpen;
         setIsNotifOpen(nextState);
-
-        // Si on est en train d'ouvrir le menu, on charge les données
         if (nextState) {
             try {
-                console.log("Chargement de la liste des notifications...");
                 const response = await notificationService.getNotifications();
                 setNotifications(response.data);
-                console.log("Données reçues :", response.data);
             } catch (error) {
                 console.error("Erreur lors du chargement des notifications :", error);
             }
         }
     };
+
     const markAsRead = async (id) => {
-        console.log("Clic détecté sur la notification ID :", id);
         try {
             await notificationService.markAsRead(id);
-
-            // Mise à jour locale de la liste pour enlever le style "unread" immédiatement
-            setNotifications(notifications.map(n =>
-                n.id === id ? { ...n, is_read: true } : n
-            ));
-
-            // On décrémente le compteur global
+            setNotifications(notifications.map(n => n.id === id ? { ...n, is_read: true } : n));
             setUnreadCount(prev => Math.max(0, prev - 1));
         } catch (error) {
             console.error("Erreur lors du marquage comme lu", error);
         }
     };
+
     const handleNotificationClick = async (notif) => {
-        // 1. Si elle n'est pas lue, on informe le serveur
         if (!notif.is_read) {
             await markAsRead(notif.id);
         }
-
-        // 2. Dans tous les cas (lue ou non), on redirige l'utilisateur
         const metadata = notif.metadata || {};
         const highlightIds = metadata.highlight_legal_text_ids || metadata.highlight_match_ids || [];
         if (notif.notification_type === 'NEW_JOURNAL') {
@@ -175,7 +150,7 @@ const ManagerLayout = ({ children }) => {
             setIsNotifOpen(false);
             navigate(`/regulations?${params.toString()}`);
         } else if (notif.task) {
-            setIsNotifOpen(false); // On ferme le menu après le clic
+            setIsNotifOpen(false);
             navigate(`/tasks?highlight=${notif.task}`);
         } else if (notif.notification_type === 'DOMAIN_REQUEST') {
             setIsNotifOpen(false);
@@ -187,8 +162,7 @@ const ManagerLayout = ({ children }) => {
     };
 
     const [isProfileOpen, setIsProfileOpen] = useState(false);
-    const profileRef = useRef(null); // Pour fermer le menu si on clique ailleurs
-
+    const profileRef = useRef(null);
     const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
     const dashboardPath = userRole === 'ADMIN' ? '/admin/dashboard' : '/dashboard';
 
@@ -209,11 +183,8 @@ const ManagerLayout = ({ children }) => {
                 first_name: formData.first_name,
                 last_name: formData.last_name
             });
-
             if (response.status === 200) {
-                // On met à jour le localStorage avec la réponse du serveur
                 localStorage.setItem('user', JSON.stringify(response.data));
-
                 setTimeout(() => {
                     setIsProfileModalOpen(false);
                 }, 2000);
@@ -223,37 +194,26 @@ const ManagerLayout = ({ children }) => {
         }
     };
 
-    // On vérifie si les champs actuels sont différents de ce qu'il y a dans le localStorage
-    const isDirty =
-        formData.first_name !== (user?.first_name || '') ||
-        formData.last_name !== (user?.last_name || '');
-
+    const isDirty = formData.first_name !== (user?.first_name || '') || formData.last_name !== (user?.last_name || '');
     
     useEffect(() => {
         const fetchProfileData = async () => {
             if (isProfileModalOpen) {
-                // 1. Récupération des données locales pour un affichage immédiat
                 const currentUser = JSON.parse(localStorage.getItem('user')) || {};
-
                 setFormData({
                     first_name: currentUser.first_name || '',
                     last_name: currentUser.last_name || '',
                     email: currentUser.email || '',
-                    company_name: 'Chargement...' // État temporaire pendant l'appel API
+                    company_name: 'Chargement...'
                 });
-
                 try {
-                    // 2. Appel API sur un endpoint accessible à TOUS (Manager, Analyste, etc.)
                     const response = await axiosInstance.get('core/me/');
-
-                    // 3. Mise à jour avec le vrai nom de l'entreprise renvoyé par le backend
                     setFormData(prev => ({
                         ...prev,
                         company_name: response.data.company_name || response.data.company?.name || 'Reglo'
                     }));
                 } catch {
                     console.error("Erreur de récupération du profil");
-                    // Fallback si l'API échoue
                     setFormData(prev => ({
                         ...prev,
                         company_name: currentUser.company_name || 'Reglo'
@@ -261,9 +221,9 @@ const ManagerLayout = ({ children }) => {
                 }
             }
         };
-
         fetchProfileData();
     }, [isProfileModalOpen]);
+
     return (
         <div className="manager-container">
             <button
@@ -294,25 +254,34 @@ const ManagerLayout = ({ children }) => {
                         </Link>
                     ))}
                 </nav>
-
                 <p className='copyRights'>REGLO v1.0.0</p>
                 <p className='copyRights'> © 2026 Univ. Oran 1</p>
             </aside >
 
-            < div className="main-wrapper" >
+            <div className="main-wrapper" >
                 <header className="main-header">
                     <button type="button" className="mobile-menu-btn" onClick={() => setIsSidebarOpen(true)} aria-label="Ouvrir le menu">
                         <Menu size={20} />
                     </button>
-                    <form className="search-bar" onSubmit={submitSearch} ref={searchRef}>
+                    <form className="search-bar" onSubmit={submitSearch} ref={searchRef} style={{ position: 'relative' }}>
                         <Search size={18} />
                         <input
                             type="text"
-                            placeholder="Recherche"
+                            placeholder="Rechercher un texte juridique..."
                             value={searchQuery}
                             onFocus={() => searchResults.length && setSearchOpen(true)}
                             onChange={(event) => setSearchQuery(event.target.value)}
+                            style={{ paddingRight: '40px' }}
                         />
+                        
+                        {/* Tooltip réajusté pour s'ouvrir vers le bas */}
+                        <div className="search-info-tooltip-container" style={{ position: 'absolute', right: '14px', top: '50%', transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', zIndex: 99 }}>
+                            <HelpCircle size={16} className="tooltip-icon" style={{ color: '#9ca3af', cursor: 'pointer' }} />
+                            <div className="tooltip-text">
+                                Recherche globale dans tous les décrets, lois et arrêtés du JORADP.
+                            </div>
+                        </div>
+
                         {searchOpen && searchQuery.trim().length >= 2 && (
                             <div className="global-search-results">
                                 {searchLoading && <div className="global-search-empty">Recherche...</div>}
@@ -360,11 +329,8 @@ const ManagerLayout = ({ children }) => {
                                                 onClick={() => handleNotificationClick(notif)}
                                             >
                                                 <div className="notif-content">
-                                                    {/* On affiche le message envoyé par Django */}
                                                     <p className="notif-message">{notif.message}</p>
-
                                                     <div className="notif-meta">
-                                                        {/* Temps relatif : "il y a 20 minutes" */}
                                                         <span className="notif-date">
                                                             {formatDistanceToNow(new Date(notif.created_at), {
                                                                 addSuffix: true,
@@ -394,8 +360,8 @@ const ManagerLayout = ({ children }) => {
                                         <span>{userRole.toLowerCase()}</span>
                                     </div>
                                     <button className="dropdown-item" onClick={() => {
-                                        setIsProfileOpen(false); // Ferme le dropdown
-                                        setIsProfileModalOpen(true); // Ouvre la modale
+                                        setIsProfileOpen(false);
+                                        setIsProfileModalOpen(true);
                                     }}>
                                         Mon profil
                                     </button>
@@ -414,16 +380,14 @@ const ManagerLayout = ({ children }) => {
                     {children}
                 </main>
             </div >
-            {/* Modale de Profil */}
+            
             {isProfileModalOpen && (
                 <div className="modal-overlay" onClick={() => setIsProfileModalOpen(false)}>
-                    {/* Ajout de la vérification motion pour éviter l'erreur si Framer Motion n'est pas importé dans ce fichier */}
                     <div className="modal-content" onClick={(e) => e.stopPropagation()}>
                         <div className="modal-header">
                             <h3>Mon profil personnel</h3>
                             <button className="close-modal" onClick={() => setIsProfileModalOpen(false)}>×</button>
                         </div>
-
                         <div className="modal-body">
                             <div className="profile-info-grid">
                                 <div className="info-group">
@@ -436,7 +400,6 @@ const ManagerLayout = ({ children }) => {
                                         onChange={handleInputChange}
                                     />
                                 </div>
-
                                 <div className="info-group">
                                     <label className="reglo-label">Nom</label>
                                     <input
@@ -447,8 +410,6 @@ const ManagerLayout = ({ children }) => {
                                         onChange={handleInputChange}
                                     />
                                 </div>
-
-                                {/* Entreprise : Utilise la donnée récupérée dynamiquement */}
                                 <div className="info-group full-width">
                                     <label className="reglo-label">Entreprise</label>
                                     <input
@@ -458,7 +419,6 @@ const ManagerLayout = ({ children }) => {
                                         disabled
                                     />
                                 </div>
-
                                 <div className="info-group">
                                     <label className="reglo-label muted">Email (Identifiant)</label>
                                     <input
@@ -468,7 +428,6 @@ const ManagerLayout = ({ children }) => {
                                         disabled
                                     />
                                 </div>
-
                                 <div className="info-group">
                                     <label className="reglo-label">Rôle actuel</label>
                                     <div className="role-container">
@@ -476,12 +435,10 @@ const ManagerLayout = ({ children }) => {
                                     </div>
                                 </div>
                             </div>
-
                             <div className="modal-actions">
                                 <button className="btn-secondary" onClick={() => setIsProfileModalOpen(false)}>
                                     {isDirty ? 'Annuler' : 'Fermer'}
                                 </button>
-
                                 {isDirty && (
                                     <button className="btn-primary-reglo" onClick={handleSave}>
                                         Enregistrer les changements

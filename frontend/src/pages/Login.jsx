@@ -101,7 +101,11 @@ function Login() {
                     transition={{ duration: 0.5 }}
                 >
                     <div className="login-header">
-                        <img src={regloLogo} alt="REGLO Logo" className="brand-logo-img" />
+                        {/* CONTENEUR DU LOGO AJUSTÉ POUR INTEGRER LE TEXTE COMME SUR MOBILE */}
+                        <div className="logo-container-web" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '20px' }}>
+                            <img src={regloLogo} alt="REGLO Logo" className="brand-logo-img" style={{ height: '80px', width: 'auto', marginTop: '30px' }} />
+                            <span className="brand-logo-text" style={{ fontSize: '28px', fontWeight: '900', marginRight: '40px', marginLeft: '-15px', color: '#04341f', letterSpacing: '-0.5px' }}>REGLO</span>
+                        </div>
                         <h2>Connexion</h2>
                         <p>Accédez à votre veille réglementaire Reglo</p>
                     </div>

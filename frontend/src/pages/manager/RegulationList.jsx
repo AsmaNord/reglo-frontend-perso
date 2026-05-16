@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
-import { FileText, Eye, Archive, Calendar, Tag, Search, Send, X } from 'lucide-react';
+import { FileText, Eye, Archive, Calendar, Tag, Search, HelpCircle, Send, X } from 'lucide-react';
 import axiosInstance from '../../api/axiosConfig'; 
 import './RegulationList.css';
 
@@ -34,7 +34,6 @@ const RegulationList = () => {
         { key: 'ARCHIVED', label: 'Archivé' },
     ];
 
-    // L'appel API écoute maintenant searchParams (mis à jour au 'Entrée') au lieu de searchTerm
     useEffect(() => {
         const fetchRegs = async () => {
             try {
@@ -58,7 +57,7 @@ const RegulationList = () => {
             }
         };
         fetchRegs();
-    }, [statusFilter, domainFilter, searchParams]); // Changement ici : searchParams au lieu de searchTerm
+    }, [statusFilter, domainFilter, searchParams]);
 
     useEffect(() => {
         setSearchTerm(searchParams.get('q') || '');
@@ -181,14 +180,23 @@ const RegulationList = () => {
                             ))}
                         </select>
 
-                        <form className="search-wrapper" onSubmit={handleSearchSubmit}>
+                        <form className="search-wrapper" onSubmit={handleSearchSubmit} style={{ position: 'relative' }}>
                             <Search size={16} className="search-icon" />
                             <input 
                                 type="search" 
-                                placeholder="Recherche" 
+                                placeholder="Rechercher pertinente" 
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
+                                style={{ paddingRight: '40px' }}
                             />
+                            
+                            {/* Structure Tooltip pour la page Liste */}
+                            <div className="list-search-tooltip-container" style={{ position: 'absolute', right: '14px', top: '50%', transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', zIndex: 99 }}>
+                                <HelpCircle size={16} className="list-tooltip-icon" style={{ color: '#9ca3af', cursor: 'pointer' }} />
+                                <div className="list-tooltip-text">
+                                    Filtre les décrets pertinents par rapport aux domaines d'activité de votre entreprise.
+                                </div>
+                            </div>
                         </form>
                     </div>
                 </div>

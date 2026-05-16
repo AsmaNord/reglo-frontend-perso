@@ -4,6 +4,9 @@ import { ArrowLeft, Mail, Send } from 'lucide-react';
 import axiosInstance from '../api/axiosConfig';
 import './ForgotPassword.css';
 
+// Importation du logo depuis les assets
+import regloLogo from '../assets/regloLogo.png';
+
 const ForgotPassword = () => {
   const [email, setEmail] = useState('');
   const [message, setMessage] = useState('');
@@ -27,14 +30,21 @@ const ForgotPassword = () => {
   };
 
   return (
-    <div className="forgot-page">
-      <Link to="/login" className="forgot-back-link">
-        <ArrowLeft size={18} /> Retour à la connexion
-      </Link>
+    // Conteneur aligné au centre sans l'image de fond globale pour garder le formulaire épuré
+    <div className="forgot-page" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '100vh', backgroundColor: '#ffffff', padding: '20px' }}>
+      
+      <section className="forgot-card" style={{ width: '100%', maxWidth: '480px', position: 'relative' }}>
+        
+        <Link to="/login" className="forgot-back-link" style={{ position: 'absolute', top: '-40px', left: '0', display: 'flex', alignItems: 'center', gap: '5px', textDecoration: 'none' }}>
+          <ArrowLeft size={18} /> Retour à la connexion
+        </Link>
 
-      <section className="forgot-card">
-        <div className="forgot-logo">R</div>
         <div className="forgot-header">
+          {/* TON HEADER EXACT QUE TU AIMES ET AS VALIDÉ */}
+          <div className="logo-container-web" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '20px' }}>
+              <img src={regloLogo} alt="REGLO Logo" className="brand-logo-img" style={{ height: '80px', width: 'auto', marginTop: '30px' }} />
+              <span className="brand-logo-text" style={{ fontSize: '28px', fontWeight: '900', marginRight: '40px', marginLeft: '-15px', color: '#04341f', letterSpacing: '-0.5px' }}>REGLO</span>
+          </div>
           <h1>Mot de passe oublié</h1>
           <p>Entrez votre adresse e-mail pour recevoir un lien de réinitialisation.</p>
         </div>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { 
   StyleSheet, 
   Text, 
@@ -13,7 +13,7 @@ import {
   Platform,
   Image 
 } from 'react-native';
-import { Mail, Lock, User, Building2, FileText, ChevronLeft, ChevronRight, LogIn } from 'lucide-react-native';
+import { Mail, Lock, User, Building2, FileText, ChevronLeft, ChevronRight, LogIn, Check } from 'lucide-react-native';
 import api from '../api/client';
 
 import regloLogo from '../../assets/regloLogo.png';
@@ -21,7 +21,8 @@ import regloLogo from '../../assets/regloLogo.png';
 export default function SignupScreen({ navigation }) {
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(false);
-  
+  const [sectors, setSectors] = useState([]); // Liste globale des secteurs de l'API
+
   // Étape 1 : Profil
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -29,9 +30,24 @@ export default function SignupScreen({ navigation }) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
 
-  // Étape 2 : Entreprise
+  // Étape 2 : Entreprise & Secteurs
   const [companyName, setCompanyName] = useState('');
   const [registrationNumber, setRegistrationNumber] = useState('');
+  const [selectedSectors, setSelectedSectors] = useState([]); // Tableau d'IDs sélectionnés
+
+  // Récupération des secteurs depuis l'API Django au montage du composant
+  useEffect(() => {
+    const fetchSectors = async () => {
+      try {
+        const response = await api.get('/core/sectors/');
+        // On s'adapte au format de réponse de ton API Django
+        setSectors(response.data || response); 
+      } catch (error) { 
+        console.error("Erreur lors de la récupération des secteurs :", error); 
+      }
+    };
+    fetchSectors();
+  }, []);
 
   const handleNext = () => {
     if (!firstName || !lastName || !email || !password || !confirmPassword) {
@@ -49,9 +65,22 @@ export default function SignupScreen({ navigation }) {
     setStep(2);
   };
 
+  // Gestion de la sélection multiple des secteurs
+  const toggleSector = (id) => {
+    if (selectedSectors.includes(id)) {
+      setSelectedSectors(selectedSectors.filter(sectorId => sectorId !== id));
+    } else {
+      setSelectedSectors([...selectedSectors, id]);
+    }
+  };
+
   const handleSignup = async () => {
     if (!companyName || !registrationNumber) {
       Alert.alert('Champs requis', 'Veuillez remplir toutes les informations sur l\'entreprise');
+      return;
+    }
+    if (selectedSectors.length === 0) {
+      Alert.alert('Secteurs requis', 'Veuillez choisir au moins un secteur de veille');
       return;
     }
     setLoading(true);
@@ -63,7 +92,7 @@ export default function SignupScreen({ navigation }) {
         last_name: lastName,
         company_name: companyName, 
         registration_number: registrationNumber,
-        sector: null, // Reste inchangé pour l'instant
+        sector_ids: selectedSectors, // Envoyé exactement comme sur le Web !
       });
       Alert.alert(
         'Inscription réussie',
@@ -173,6 +202,29 @@ export default function SignupScreen({ navigation }) {
                   </View>
                 </View>
 
+                {/* SECTEURS DE VEILLE */}
+                <View>
+                  <Text style={styles.label}>Secteurs de veille *</Text>
+                  <View style={styles.sectorsContainer}>
+                    {sectors.map((sector) => {
+                      const isSelected = selectedSectors.includes(sector.id);
+                      return (
+                        <TouchableOpacity
+                          key={sector.id}
+                          style={[styles.sectorBadge, isSelected && styles.sectorBadgeSelected]}
+                          onPress={() => toggleSector(sector.id)}
+                          activeOpacity={0.7}
+                        >
+                          <Text style={[styles.sectorText, isSelected && styles.sectorTextSelected]}>
+                            {sector.name}
+                          </Text>
+                          {isSelected && <Check size={14} color="#032114" style={{ marginLeft: 4 }} />}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+
                 <TouchableOpacity style={[styles.button, loading && styles.buttonDisabled]} onPress={handleSignup} disabled={loading}>
                   {loading ? <ActivityIndicator color="#fff" /> : <><Text style={styles.buttonText}>Créer mon compte</Text><LogIn size={20} color="#fff" /></>}
                 </TouchableOpacity>
@@ -225,6 +277,35 @@ const styles = StyleSheet.create({
   },
   icon: { marginRight: 10 },
   input: { flex: 1, paddingVertical: 14, fontSize: 15, color: '#032114' },
+  sectorsContainer: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 4,
+  },
+  sectorBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
+    borderRadius: 20,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  sectorBadgeSelected: {
+    backgroundColor: '#d4f5e2',
+    borderColor: '#2da464',
+  },
+  sectorText: {
+    fontSize: 13,
+    color: '#001a0d',
+    fontWeight: '500',
+  },
+  sectorTextSelected: {
+    color: '#002316',
+    fontWeight: '600',
+  },
   errorText: { color: '#dc2626', fontSize: 13, marginTop: 4, fontWeight: '500' },
   button: {
     backgroundColor: '#032114', padding: 15, borderRadius: 10,

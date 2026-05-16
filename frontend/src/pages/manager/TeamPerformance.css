@@ -286,3 +286,45 @@
         align-items: center;
     }
 }
+
+/* Style dédié à la bulle d'aide de la recherche de liste */
+.list-search-tooltip-container .list-tooltip-text {
+    visibility: hidden;
+    width: 260px;
+    background-color: #1f2937; /* Même couleur sombre pro */
+    color: #ffffff;
+    text-align: center;
+    border-radius: 6px;
+    padding: 8px 12px;
+    position: absolute;
+    z-index: 110;
+    top: 140%; /* S'ouvre vers le bas */
+    right: 0; /* Aligné sur le bord droit de la barre de recherche */
+    opacity: 0;
+    transition: opacity 0.2s ease-in-out;
+    font-size: 11px;
+    line-height: 1.4;
+    white-space: normal; /* Permet le retour à la ligne propre */
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+}
+
+/* Flèche du Tooltip pointant vers le haut */
+.list-search-tooltip-container .list-tooltip-text::after {
+    content: "";
+    position: absolute;
+    bottom: 100%;
+    right: 14px;
+    border-width: 5px;
+    border-style: solid;
+    border-color: transparent transparent #1f2937 transparent;
+}
+
+/* Actions au survol */
+.list-search-tooltip-container:hover .list-tooltip-text {
+    visibility: visible;
+    opacity: 1;
+}
+
+.list-search-tooltip-container:hover .list-tooltip-icon {
+    color: #059669 !important; /* Changement de couleur dynamique au hover */
+}

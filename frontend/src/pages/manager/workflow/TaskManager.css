@@ -792,3 +792,45 @@
         display: none;
     }
 }
+
+/* Style du Tooltip d'explication de la recherche de tâches */
+.task-search-tooltip-container .task-tooltip-text {
+    visibility: hidden;
+    width: 260px;
+    background-color: #1f2937; 
+    color: #ffffff;
+    text-align: center;
+    border-radius: 6px;
+    padding: 8px 12px;
+    position: absolute;
+    z-index: 110;
+    top: 140%; 
+    right: 0; 
+    opacity: 0;
+    transition: opacity 0.2s ease-in-out;
+    font-size: 11px;
+    line-height: 1.4;
+    white-space: normal;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+}
+
+/* Flèche du Tooltip pointant vers le haut de la boîte de recherche */
+.task-search-tooltip-container .task-tooltip-text::after {
+    content: "";
+    position: absolute;
+    bottom: 100%;
+    right: 14px; 
+    border-width: 5px;
+    border-style: solid;
+    border-color: transparent transparent #1f2937 transparent;
+}
+
+/* Événements de survol pour l'affichage */
+.task-search-tooltip-container:hover .task-tooltip-text {
+    visibility: visible;
+    opacity: 1;
+}
+
+.task-search-tooltip-container:hover .task-tooltip-icon {
+    color: #059669 !important; 
+}

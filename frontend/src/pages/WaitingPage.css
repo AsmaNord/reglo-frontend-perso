@@ -1,0 +1,179 @@
+.waiting-page-container {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #f9fafb; /* Fond clair de l'application */
+    padding: 20px;
+    position: relative;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+/* Bouton pour revenir à la racine (placé en haut à gauche) */
+.back-root-btn {
+    position: absolute;
+    top: 30px;
+    left: 30px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+    border: none;
+    color: #4b5563;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: color 0.2s;
+}
+
+.back-root-btn:hover {
+    color: #059669; /* Vert REGLO au survol */
+}
+
+/* Carte centrale */
+.waiting-card {
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 40px 30px;
+    max-width: 480px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 10px 15px -3px rgba(0, 0, 0, 0.05);
+}
+
+/* Zone d'icônes empilées */
+.waiting-icon-wrapper {
+    position: relative;
+    width: 80px;
+    height: 80px;
+    background-color: #f0fdf4; /* Fond vert très clair */
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 24px auto;
+}
+
+.waiting-icon-wrapper .icon-clock {
+    color: #059669; /* Émeraude REGLO */
+}
+
+.waiting-icon-wrapper .icon-shield-sub {
+    position: absolute;
+    bottom: 4px;
+    right: 4px;
+    background: #ffffff;
+    border-radius: 50%;
+    color: #10b981;
+}
+
+.waiting-card h2 {
+    color: #1f2937;
+    font-size: 22px;
+    font-weight: 600;
+    margin-bottom: 16px;
+}
+
+.waiting-description {
+    color: #4b5563;
+    font-size: 15px;
+    line-height: 1.6;
+    margin-bottom: 20px;
+}
+
+.brand-text {
+    color: #059669;
+    font-weight: 700;
+}
+
+/* Encart informatif gris clair */
+.waiting-notice {
+    background-color: #f3f4f6;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 28px;
+}
+
+.waiting-notice p {
+    color: #374151;
+    font-size: 13.5px;
+    line-height: 1.5;
+    margin: 0;
+}
+
+/* Boutons d'action */
+.waiting-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: center;
+}
+
+.btn-reglo-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #059669; /* Vert REGLO */
+    color: #ffffff;
+    padding: 12px 24px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 500;
+    text-decoration: none;
+    width: 100%;
+    box-sizing: border-box;
+    transition: background-color 0.2s, transform 0.1s;
+}
+
+.btn-reglo-primary:hover {
+    background-color: #047857;
+}
+
+.btn-reglo-primary:active {
+    transform: scale(0.98);
+}
+
+.btn-reglo-link {
+    background: transparent;
+    border: none;
+    color: #6b7280;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    text-decoration: none;
+    padding: 6px 12px;
+    transition: color 0.2s;
+}
+
+.btn-reglo-link:hover {
+    color: #ef4444; 
+}
+
+/* Zone d'icônes d'attente ajustée sous le logo */
+.waiting-icon-wrapper {
+    position: relative;
+    width: 64px;
+    height: 64px;
+    background-color: #f0fdf4;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 10px auto 24px auto;
+}
+
+.waiting-icon-wrapper .icon-clock {
+    color: #059669; 
+}
+
+.waiting-icon-wrapper .icon-shield-sub {
+    position: absolute;
+    bottom: 2px;
+    right: 2px;
+    background: #ffffff;
+    border-radius: 50%;
+    color: #10b981;
+}

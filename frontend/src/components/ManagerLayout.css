@@ -866,3 +866,44 @@
         align-items: flex-start;
     }
 }
+
+/* Gestion de la bulle d'aide (Tooltip orienté vers le bas) */
+.search-info-tooltip-container .tooltip-text {
+    visibility: hidden;
+    width: 250px;
+    background-color: #1f2937; /* Gris foncé */
+    color: #ffffff;
+    text-align: center;
+    border-radius: 6px;
+    padding: 8px 12px;
+    position: absolute;
+    z-index: 110;
+    top: 140%; /* Se déploie proprement vers le bas */
+    right: 0;
+    opacity: 0;
+    transition: opacity 0.2s ease-in-out;
+    font-size: 11px;
+    line-height: 1.4;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+}
+
+/* Flèche pointant vers le haut */
+.search-info-tooltip-container .tooltip-text::after {
+    content: "";
+    position: absolute;
+    bottom: 100%; /* Placé en haut du bloc de texte */
+    right: 14px;
+    border-width: 5px;
+    border-style: solid;
+    border-color: transparent transparent #1f2937 transparent; /* Flèche inversée */
+}
+
+/* Affichage au survol */
+.search-info-tooltip-container:hover .tooltip-text {
+    visibility: visible;
+    opacity: 1;
+}
+
+.search-info-tooltip-container:hover .tooltip-icon {
+    color: #059669 !important; /* Vert émeraude discret */
+}

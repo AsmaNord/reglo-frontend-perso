@@ -9,7 +9,8 @@ import {
     X,
     Trash2,
     User,
-    Search
+    Search,
+    HelpCircle
 } from 'lucide-react';
 import axiosInstance from '../../../api/axiosConfig';
 import './TaskManager.css';
@@ -36,7 +37,6 @@ const TaskManager = () => {
     // 2. Fonction pour charger les tâches
     const fetchTasks = useCallback(async () => {
         try {
-            // Utilisation de la route neutre /api/alerts/tasks/
             const response = await axiosInstance.get('alerts/tasks/');
             setTasks(response.data);
         } catch (error) {
@@ -59,23 +59,21 @@ const TaskManager = () => {
         };
 
         fetchCollaborators();
-        // eslint-disable-next-line react-hooks/set-state-in-effect
         fetchTasks();
     }, [fetchTasks, userRole]);
 
     useEffect(() => {
-        // On vérifie si on a un ID et si la référence à l'élément existe dans le DOM
         if (highlightId && highlightedRef.current) {
             const timer = setTimeout(() => {
                 highlightedRef.current.scrollIntoView({
                     behavior: 'smooth',
                     block: 'center'
                 });
-            }, 600); // Un délai un peu plus long pour laisser l'animation de Framer Motion se finir
+            }, 600);
 
             return () => clearTimeout(timer);
         }
-    }, [highlightId, tasks]); // Se déclenche quand l'ID change ou quand les tâches sont chargées
+    }, [highlightId, tasks]);
 
     // 4. Fonctions d'actions
     const confirmDelete = async () => {
@@ -83,34 +81,23 @@ const TaskManager = () => {
         try {
             await axiosInstance.delete(`alerts/tasks/${deleteConfirm}/`);
             fetchTasks();
-            setDeleteConfirm(null); // Fermer la modale
+            setDeleteConfirm(null);
         } catch {
             setError("Impossible de supprimer la tâche.");
             setDeleteConfirm(null);
         }
     };
 
-    /*const handleReassign = async (taskId, newMemberId) => {
-        try {
-            await axiosInstance.patch(`alerts/tasks/${taskId}/`, { assigned_to: newMemberId });
-            fetchTasks();
-        } catch (error) {
-            setError("Erreur lors de la réassignation.");
-        }
-    };*/
-
     const handleReassign = async (taskId, newMemberId) => {
         try {
-            // On convertit newMemberId en nombre pour éviter l'erreur de type
             const payload = {
                 assigned_to: parseInt(newMemberId, 10)
             };
 
             await axiosInstance.patch(`alerts/tasks/${taskId}/`, payload);
             fetchTasks();
-            // Optionnel : ajouter une petite notification de succès
         } catch (error) {
-            console.error("Erreur réassignation:", error.response?.data); // Regarde ceci dans la console
+            console.error("Erreur réassignation:", error.response?.data);
             setError("Erreur lors de la réassignation : " + JSON.stringify(error.response?.data));
         }
     };
@@ -132,18 +119,13 @@ const TaskManager = () => {
 
     // 5. LOGIQUE DE FILTRAGE DYNAMIQUE
     const filteredTasks = (Array.isArray(tasks) ? tasks : []).filter(task => {
-        // Filtre par Statut
         const matchStatus = filterStatus === 'ALL' || task.status === filterStatus;
-
-        // Filtre par Collaborateur (si Manager)
         const matchMember = filterMember === 'ALL' || String(task.assigned_to) === String(filterMember);
 
-        // Filtre par Recherche (Titre de la tâche ou titre du texte juridique)
         const searchLower = searchQuery.toLowerCase();
         const matchSearch = searchQuery === "" ||
             task.title.toLowerCase().includes(searchLower) ||
             (task.legal_text_title && task.legal_text_title.toLowerCase().includes(searchLower));
-
 
         const taskDate = task.due_date ? new Date(task.due_date) : null;
         const now = new Date();
@@ -163,14 +145,12 @@ const TaskManager = () => {
         try {
             const payload = {
                 status: newStatus,
-                // Si c'est l'analyste, il envoie son rapport
                 ...(userRole === 'ANALYSTE' && { report: selectedTask.report }),
-                // Si c'est le manager, il envoie son feedback
                 ...(userRole === 'MANAGER' && { manager_feedback: feedbackText })
             };
 
             await axiosInstance.patch(`alerts/tasks/${selectedTask.id}/`, payload);
-            fetchTasks(); // Rafraîchir la liste
+            fetchTasks();
             closeModal();
         } catch {
             setError("Erreur lors de la mise à jour de la tâche.");
@@ -182,7 +162,7 @@ const TaskManager = () => {
             <div className="task-header">
                 <div>
                     <h1>{userRole === 'MANAGER' ? "Suivi du Travail" : "Mes Missions"}</h1>
-                    <p>{userRole === 'MANAGER' ? "Supervisez l'avancement." : "Gérez vos tâches de conformité."}</p>
+                    <p>{userRole === 'MANAGER' ? "Supervisez l'avancement." : "Gérences vos tâches de conformité."}</p>
                 </div>
             </div>
 
@@ -227,14 +207,23 @@ const TaskManager = () => {
                     )}
                 </div>
 
-                <div className="filter-search-wrapper">
+                {/* MODIFICATION : Recherche avec Tooltip d'explication intégré */}
+                <div className="filter-search-wrapper" style={{ position: 'relative' }}>
                     <Search size={16} className="search-icon" />
                     <input
                         type="text"
-                        placeholder="Recherche"
+                        placeholder="Rechercher une tâche ou un décret..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
+                        style={{ paddingRight: '40px' }}
                     />
+                    
+                    <div className="task-search-tooltip-container" style={{ position: 'absolute', right: '14px', top: '50%', transform: 'translateY(-50%)', display: 'flex', alignItems: 'center', zIndex: 99 }}>
+                        <HelpCircle size={16} className="task-tooltip-icon" style={{ color: '#9ca3af', cursor: 'pointer' }} />
+                        <div className="task-tooltip-text">
+                            Filtre instantanément la liste ci-dessous en saisissant le libellé d'un article ou le titre d'un décret réglementaire.
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -385,7 +374,6 @@ const TaskManager = () => {
                             </div>
 
                             <div className="modal-body">
-                                {/* Section Infos */}
                                 <div className="task-info-section">
                                     <div className="info-item">
                                         <span className="info-label">Article :</span>
@@ -399,10 +387,7 @@ const TaskManager = () => {
 
                                 <hr className="modal-divider" />
 
-                                {/* Section Action */}
                                 <div className="work-section">
-
-                                    {/* TITRE ET SAUVEGARDE (Plus ergonomique) */}
                                     {userRole === 'ANALYSTE' && selectedTask.status !== 'validated' && (
                                         <div className="input-header-row">
                                             <label className="main-label">
@@ -414,7 +399,6 @@ const TaskManager = () => {
                                         </div>
                                     )}
 
-                                    {/* ZONE DE SAISIE (Uniquement pour celui qui doit travailler) */}
                                     {((userRole === 'ANALYSTE' && selectedTask.status !== 'validated') ||
                                         (userRole === 'MANAGER' && selectedTask.status === 'completed')) && (
                                             <textarea
@@ -428,11 +412,9 @@ const TaskManager = () => {
                                             />
                                         )}
 
-                                    {/* LE FIL D'ARIANE (Fusion des historiques) */}
                                     <div className="collaboration-history">
                                         <h4 className="history-section-title">Historique des échanges</h4>
 
-                                        {/* On affiche le Feedback du Manager s'il existe */}
                                         {selectedTask.manager_feedback && (
                                             <div className="history-block manager-thread">
                                                 <span className="history-badge">Manager</span>
@@ -440,7 +422,6 @@ const TaskManager = () => {
                                             </div>
                                         )}
 
-                                        {/* On affiche les archives du Rapport juste en dessous */}
                                         {selectedTask.report?.includes('---') && (
                                             <div className="history-block analyst-thread">
                                                 <span className="history-badge">Analyste (Archives)</span>
@@ -456,7 +437,6 @@ const TaskManager = () => {
                             <div className="modal-footer">
                                 <button className="btn-secondary" onClick={closeModal}>Fermer</button>
 
-                                {/* Actions Analyste */}
                                 {userRole === 'ANALYSTE' && selectedTask.status !== 'validated' && (
                                     <button
                                         className="btn-primary"
@@ -467,7 +447,6 @@ const TaskManager = () => {
                                     </button>
                                 )}
 
-                                {/* Actions Manager */}
                                 {userRole === 'MANAGER' && selectedTask.status === 'completed' && (
                                     <div className="manager-actions" style={{ display: 'flex', gap: '10px' }}>
                                         <button className="btn-outline-red" onClick={() => handleUpdateTask('rejected')}>
