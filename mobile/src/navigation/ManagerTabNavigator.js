@@ -277,8 +277,11 @@ function GlobalSearch({ visible, onClose }) {
 export default function ManagerTabNavigator() {
   const { userRole } = useAuth();
   const isManager = userRole === 'MANAGER';
-  const insets = useSafeAreaInsets();
   
+  // MODIFICATION : On vérifie si l'utilisateur n'est PAS un simple LECTEUR
+  const canAccessTasks = userRole !== 'LECTEUR';
+  
+  const insets = useSafeAreaInsets();
   const [isSearchVisible, setIsSearchVisible] = useState(false);
 
   return (
@@ -343,7 +346,10 @@ export default function ManagerTabNavigator() {
     >
       <Tab.Screen name="Dashboard" component={HomeScreen} />
       <Tab.Screen name="Veille" component={RegulationsScreen} />
-      <Tab.Screen name="Tâches" component={TasksScreen} />
+      
+      {/* MODIFICATION : On affiche l'écran Tâches seulement si l'utilisateur y a droit */}
+      {canAccessTasks && <Tab.Screen name="Tâches" component={TasksScreen} />}
+      
       {isManager && <Tab.Screen name="Équipe" component={TeamScreen} />}
       {isManager && <Tab.Screen name="Stats" component={PerformanceScreen} />}
     </Tab.Navigator>

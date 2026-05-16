@@ -2,7 +2,11 @@ import { useState } from 'react';
 import axios from 'axios';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion as Motion, AnimatePresence } from 'framer-motion';
-import { Mail, Lock, Eye, EyeOff, ArrowLeft } from 'lucide-react'; // npm install lucide-react
+import { Mail, Lock, Eye, EyeOff, ArrowLeft } from 'lucide-react';
+
+// Importation de l'image de fond et du logo depuis les assets
+import abstractBg from '../assets/abstract-green-background.jpg';
+import regloLogo from '../assets/regloLogo.png';
 import './Login.css';
 
 function Login() {
@@ -13,6 +17,7 @@ function Login() {
     const [error, setError] = useState('');
 
     const navigate = useNavigate();
+    
     const renderError = () => {
         if (!error) return null;
         if (error.includes('reglo.org@gmail.com')) {
@@ -45,7 +50,6 @@ function Login() {
             localStorage.setItem('refresh_token', response.data.refresh);
             localStorage.setItem('user_role', response.data.role);
 
-            // On crée l'objet 'user' que ManagerLayout attend
             localStorage.setItem('user', JSON.stringify({
                 first_name: response.data.first_name,
                 last_name: response.data.last_name,
@@ -57,10 +61,8 @@ function Login() {
             if (role === 'ADMIN') {
                 navigate('/admin/dashboard');
             } else if (['MANAGER', 'ANALYSTE', 'LECTEUR'].includes(role)) {
-                // Si le rôle est dans la liste, on va au dashboard
                 navigate('/dashboard');
             } else {
-                // Cas de secours (ex: utilisateur sans rôle ou rôle inconnu)
                 navigate('/');
             }
         } catch (err) {
@@ -71,91 +73,108 @@ function Login() {
     };
 
     return (
-        <div className="login-page">
-            <Link to="/" className="back-link">
-                <ArrowLeft size={18} /> Retour
-            </Link>
+        <div className="login-container">
+            {/* CÔTÉ GAUCHE : Visuel & Image */}
+            <div className="login-visual-side" style={{ backgroundImage: `url(${abstractBg})` }}>
+                <div className="visual-overlay"></div>
+                <Motion.div 
+                    className="visual-content"
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.6, delay: 0.2 }}
+                >
+                    <h1>Le futur de la veille réglementaire</h1>
+                    <p>Simplifiez votre conformité en Algérie. Automatisez votre monitoring légal et réduisez vos risques.</p>
+                </Motion.div>
+            </div>
 
-            <Motion.div
-                className="login-card"
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.4 }}
-            >
-                <div className="login-header">
-                    <div className="brand-logo">R</div>
-                    <h2>Connexion</h2>
-                    <p>Accédez à votre veille réglementaire Reglo</p>
-                </div>
+            {/* CÔTÉ DROIT : Formulaire */}
+            <div className="login-form-side">
+                <Link to="/" className="back-link">
+                    <ArrowLeft size={18} /> Retour
+                </Link>
 
-                <AnimatePresence>
-                    {error && (
-                        <Motion.div
-                            className="error-message"
-                            initial={{ opacity: 0, y: -10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            exit={{ opacity: 0 }}
-                        >
-                            {renderError()}
-                        </Motion.div>
-                    )}
-                </AnimatePresence>
-
-                <form className="login-form" onSubmit={handleLogin}>
-                    <div className="input-field">
-                        <label>Email professionnel</label>
-                        <div className="input-wrapper">
-                            <Mail className="input-icon" size={18} />
-                            <input
-                                type="email"
-                                placeholder="exemple@entreprise.dz"
-                                value={email}
-                                onChange={(e) => setEmail(e.target.value)}
-                                required
-                            />
-                        </div>
+                <Motion.div
+                    className="login-card"
+                    initial={{ opacity: 0, y: 15 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5 }}
+                >
+                    <div className="login-header">
+                        <img src={regloLogo} alt="REGLO Logo" className="brand-logo-img" />
+                        <h2>Connexion</h2>
+                        <p>Accédez à votre veille réglementaire Reglo</p>
                     </div>
 
-                    <div className="input-field">
-                        <label>Mot de passe</label>
-                        <div className="input-wrapper">
-                            <Lock className="input-icon" size={18} />
-                            <input
-                                type={showPassword ? "text" : "password"}
-                                placeholder="••••••••"
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                                required
-                            />
-                            <button
-                                type="button"
-                                className="toggle-password"
-                                onClick={() => setShowPassword(!showPassword)}
+                    <AnimatePresence>
+                        {error && (
+                            <Motion.div
+                                className="error-message"
+                                initial={{ opacity: 0, y: -10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0 }}
                             >
-                                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                            </button>
+                                {renderError()}
+                            </Motion.div>
+                        )}
+                    </AnimatePresence>
+
+                    <form className="login-form" onSubmit={handleLogin}>
+                        <div className="input-field">
+                            <label>Email professionnel</label>
+                            <div className="input-wrapper">
+                                <Mail className="input-icon" size={18} />
+                                <input
+                                    type="email"
+                                    placeholder="exemple@entreprise.dz"
+                                    value={email}
+                                    onChange={(e) => setEmail(e.target.value)}
+                                    required
+                                />
+                            </div>
                         </div>
+
+                        <div className="input-field">
+                            <label>Mot de passe</label>
+                            <div className="input-wrapper">
+                                <Lock className="input-icon" size={18} />
+                                <input
+                                    type={showPassword ? "text" : "password"}
+                                    placeholder="••••••••"
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
+                                    required
+                                />
+                                <button
+                                    type="button"
+                                    className="toggle-password"
+                                    onClick={() => setShowPassword(!showPassword)}
+                                >
+                                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                                </button>
+                            </div>
+                        </div>
+
+                        <div className="form-options">
+                            <Link to="/forgot-password">Mot de passe oublié ?</Link>
+                        </div>
+
+                        <Motion.button
+                            className={`submit-btn ${isLoading ? 'loading' : ''}`}
+                            type="submit"
+                            whileHover={{ translateY: -2 }}
+                            whileTap={{ scale: 0.98 }}
+                            disabled={isLoading}
+                        >
+                            {isLoading ? <div className="spinner"></div> : "Se connecter"}
+                        </Motion.button>
+                    </form>
+
+                    <div className="login-footer">
+                        Nouveau sur Reglo ? <Link to="/signup">Créer un compte</Link>
                     </div>
-
-                    <div className="form-options">
-                        <Link to="/forgot-password">Mot de passe oublié ?</Link>
-                    </div>
-
-                    <Motion.button
-                        className={`submit-btn ${isLoading ? 'loading' : ''}`}
-                        type="submit"
-                        whileHover={{ translateY: -2 }}
-                        whileTap={{ scale: 0.98 }}
-                        disabled={isLoading}
-                    >
-                        {isLoading ? <div className="spinner"></div> : "Se connecter"}
-                    </Motion.button>
-                </form>
-
-                <div className="login-footer">
-                    Nouveau sur Reglo ? <Link to="/signup">Créer un compte</Link>
-                </div>
-            </Motion.div>
+                </Motion.div>
+            </div>
         </div>
     );
 }

@@ -1,0 +1,305 @@
+/* ==========================================================================
+   CONTENEUR PRINCIPAL (SPLIT-SCREEN INTERFACE)
+   ========================================================================== */
+.login-container {
+    display: flex;
+    min-height: 100vh;
+    width: 100vw;
+    background-color: #ffffff;
+    overflow: hidden;
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Hanken Grotesk', sans-serif;
+}
+
+/* ==========================================================================
+   CÔTÉ GAUCHE : FORMULAIRE
+   ========================================================================== */
+.login-form-side {
+    flex: 0.9; 
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    padding: 2.5rem;
+    background-color: #ffffff;
+}
+
+/* Lien Retour */
+.back-link {
+    position: absolute;
+    top: 2rem;
+    left: 2.5rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: #64748b;
+    text-decoration: none;
+    font-size: 0.9rem;
+    font-weight: 500;
+    transition: color 0.2s ease;
+}
+
+.back-link:hover {
+    color: #002316;
+}
+
+/* Carte conteneur interne */
+.login-card {
+    width: 100%;
+    max-width: 440px;
+    background: transparent;
+    padding: 0;
+    margin: 0;
+}
+
+/* En-tête */
+.login-header {
+    text-align: center;
+    margin-bottom: 2rem;
+}
+
+.brand-logo-img {
+    height: 60px;
+    width: auto;
+    object-fit: contain;
+    margin-bottom: 1rem;
+}
+
+.login-header h2 {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 0.5rem;
+    letter-spacing: -0.02em;
+}
+
+.login-header p {
+    color: #64748b;
+    font-size: 0.95rem;
+}
+
+/* ==========================================================================
+   DISPOSITION DES INPUTS & CONFIGURATION
+   ========================================================================== */
+.login-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+/* Mise en ligne de Nom et Prénom */
+.input-row {
+    display: flex;
+    gap: 16px;
+    width: 100%;
+}
+
+.input-row .input-field {
+    flex: 1;
+}
+
+.input-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    width: 100%;
+}
+
+.input-field label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #334155;
+}
+
+/* Gestion de la couleur rouge pour l'astérisque obligatoire */
+.required-asterisk {
+    color: #dc2626 !important;
+    margin-left: 2px;
+}
+
+.input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+}
+
+.input-icon {
+    position: absolute;
+    left: 1rem;
+    color: #94a3b8;
+    pointer-events: none;
+}
+
+.input-wrapper input {
+    width: 100%;
+    padding: 0.75rem 1rem 0.75rem 2.75rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    color: #0f172a;
+    background-color: #f8fafc;
+    transition: all 0.2s ease;
+    box-sizing: border-box;
+}
+
+.input-wrapper input:focus {
+    outline: none;
+    border-color: #002316;
+    background-color: #ffffff;
+    box-shadow: 0 0 0 3px rgba(0, 35, 22, 0.08);
+}
+
+/* Style de l'œil unique (Premier champ) */
+.toggle-password {
+    position: absolute;
+    right: 1rem;
+    background: none;
+    border: none;
+    color: #94a3b8;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    padding: 0;
+}
+
+.toggle-password:hover {
+    color: #64748b;
+}
+
+/* Bouton d'activation */
+.submit-btn {
+    width: 100%;
+    padding: 0.85rem;
+    background-color: #002316; 
+    color: #ffffff;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.2s ease;
+    margin-top: 0.5rem;
+}
+
+.submit-btn:hover {
+    background-color: #003622;
+}
+
+.submit-btn:disabled {
+    background-color: #94a3b8;
+    cursor: not-allowed;
+    opacity: 0.8;
+}
+
+/* Spinner */
+.spinner {
+    width: 20px;
+    height: 20px;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-top-color: white;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Alerte d'erreur de type Login (Bloc rouge en haut) */
+.error-message {
+    background-color: #fef2f2;
+    border: 1px solid #fee2e2;
+    color: #991b1b;
+    padding: 0.75rem 1rem;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    margin-bottom: 0.5rem;
+    line-height: 1.4;
+    text-align: left;
+    font-weight: 500;
+}
+
+/* ==========================================================================
+   CÔTÉ DROIT : DESIGN PREMIUM VERT
+   ========================================================================== */
+.login-visual-side {
+    flex: 1.1; 
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    background-color: #001f13;
+    padding: 4rem;
+}
+
+.visual-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(0, 35, 22, 0.94) 0%, rgba(0, 15, 10, 0.96) 100%);
+    z-index: 1;
+}
+
+.visual-content {
+    position: relative;
+    z-index: 2;
+    color: #ffffff;
+    max-width: 460px;
+    text-align: left;
+}
+
+.visual-content h1 {
+    font-size: 2.4rem;
+    font-weight: 700;
+    margin-bottom: 1.2rem;
+    line-height: 1.3;
+}
+
+.visual-content p {
+    font-size: 1.05rem;
+    color: #cbd5e1;
+    line-height: 1.6;
+}
+
+/* ==========================================================================
+   RESPONSIVE
+   ========================================================================== */
+@media (max-width: 1024px) {
+    .login-visual-side {
+        padding: 2.5rem;
+    }
+    .visual-content h1 {
+        font-size: 2rem;
+    }
+}
+
+@media (max-width: 850px) {
+    .login-visual-side {
+        display: none; 
+    }
+    .login-form-side {
+        flex: 1;
+        background-color: #f8fafc;
+    }
+    .login-card {
+        background: #ffffff;
+        padding: 2.5rem;
+        border-radius: 12px;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+    }
+    .back-link {
+        left: 2rem;
+    }
+}
+
+@media (max-width: 480px) {
+    .input-row {
+        flex-direction: column;
+        gap: 1.25rem;
+    }
+}
