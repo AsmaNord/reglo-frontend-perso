@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Archive, BellRing, Filter, LayoutDashboard, Menu, X } from "lucide-react";
+import { Archive, BellRing, Filter, LayoutDashboard, Menu, X, ShieldAlert, FileCheck, Users } from "lucide-react";
 import { motion as Motion, useScroll, useInView, AnimatePresence } from "framer-motion";
 import './Home.css';
 import regloLogo from '../assets/regloLogo.png'
@@ -36,9 +36,9 @@ function useReveal(threshold = 0.15) {
 
 const NAV_LINKS = [
   { id: "home", label: "Accueil", href: "#home" },
-  { id: "solution", label: "Solution", href: "#solution" },
+  { id: "solution", label: "Pourquoi REGLO ?", href: "#solution" },
   { id: "features", label: "Fonctionnalités", href: "#features" },
-  { id: "pricing", label: "Tarification", href: "#pricing" },
+  { id: "pricing", label: "Offres", href: "#pricing" },
 ];
 
 // ─── COMPOSANTS ──────────────────────────────────────────────────────────────
@@ -121,7 +121,7 @@ function Navbar() {
             <li key={l.label}><a href={l.href} className={`nav-link ${activeSection === l.id ? "active" : ""}`} style={{ fontSize: 14, fontWeight: 500, color: C.dark80 }}>{l.label}</a></li>
           ))}
         </ul>
-        <Motion.a href="/login" className="pill-btn desktop-client" whileHover={{ scale: 1.05 }} style={{ backgroundColor: C.dark, color: C.light, borderRadius: 8, padding: "8px 24px", fontSize: 14, fontWeight: 600 }}>Espace client</Motion.a>
+        <Motion.a href="/login" className="pill-btn desktop-client" whileHover={{ scale: 1.05 }} style={{ backgroundColor: C.dark, color: C.light, borderRadius: 8, padding: "8px 24px", fontSize: 14, fontWeight: 600 }}>Accéder à la démo</Motion.a>
         <button
           type="button"
           className="mobile-menu-toggle"
@@ -160,28 +160,31 @@ function Navbar() {
 
 function HeroSection() {
   const stats = [
-    { metric: "100%", label: "Conformité JORA", sub: "Textes officiels indexés" },
-    { metric: "24/7", label: "Veille Active", sub: "Surveillance automatisée" },
-    { metric: "-70%", label: "Temps de recherche", sub: "Moins de recherche manuelle" },
+    { metric: "100%", label: "Sources Officielles", sub: "JORA & Ministères indexés" },
+    { metric: "Zéro", label: "Oubli Réglementaire", sub: "Alertes immédiates ciblées" },
+    { metric: "-70%", label: "Temps de Veille", sub: "Recherche juridique automatisée" },
   ];
 
   return (
     <section id="home" className="container-wide" style={{ padding: "164px 36px 144px", display: "flex", flexDirection: "column", alignItems: "center", gap: 72, scrollMarginTop: 120 }}>
       <Motion.div variants={stagger(0.12)} initial="hidden" animate="show" style={{ textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 28 }}>
         <Motion.div variants={stagger(0.08)}>
-          <Motion.h1 variants={fadeUp} style={{ fontSize: "clamp(36px,5vw,60px)", fontWeight: 500, color: C.dark }}>Le futur de la</Motion.h1>
-          <Motion.h1 variants={fadeUp} style={{ fontSize: "clamp(36px,5vw,60px)", fontWeight: 400, fontStyle: "italic", fontFamily: "'Libre Caslon Text', serif", color: C.dark }}>Veille Réglementaire</Motion.h1>
+          <Motion.h1 variants={fadeUp} style={{ fontSize: "clamp(36px,5vw,60px)", fontWeight: 500, color: C.dark }}>Maîtrisez votre</Motion.h1>
+          <Motion.h1 variants={fadeUp} style={{ fontSize: "clamp(36px,5vw,60px)", fontWeight: 400, fontStyle: "italic", fontFamily: "'Libre Caslon Text', serif", color: C.green }}>Conformité en Algérie</Motion.h1>
         </Motion.div>
-        <Motion.p variants={fadeUp} style={{ fontSize: 16, color: C.dark80, maxWidth: 450 }}>
-          REGLO simplifie la gestion juridique en Algérie. Automatisez votre monitoring légal et réduisez vos risques de non-conformité.
+        <Motion.p variants={fadeUp} style={{ fontSize: 16, color: C.dark80, maxWidth: 600 }}>
+          Ne subissez plus les changements légaux. REGLO centralise, filtre et automatise votre veille juridique et fiscale pour protéger votre entreprise des risques de non-conformité.
         </Motion.p>
-        <Motion.a href="/login" variants={fadeUp} className="pill-btn" style={{ backgroundColor: C.dark, color: C.light, borderRadius: 8, padding: "12px 32px", fontSize: 15, fontWeight: 600 }}>Découvrir la plateforme</Motion.a>
+        <div style={{ display: "flex", gap: 16, flexWrap: "wrap", justifyContent: "center" }}>
+          <Motion.a href="/login" variants={fadeUp} className="pill-btn" style={{ backgroundColor: C.dark, color: C.light, borderRadius: 8, padding: "12px 32px", fontSize: 15, fontWeight: 600 }}>Essayer gratuitement</Motion.a>
+          <Motion.a href="#pricing" variants={fadeUp} className="pill-btn" style={{ backgroundColor: "transparent", color: C.dark, border: `1px solid ${C.dark10}`, borderRadius: 8, padding: "12px 32px", fontSize: 15, fontWeight: 600 }}>Voir les solutions</Motion.a>
+        </div>
       </Motion.div>
       <Motion.div className="hero-cards" variants={stagger(0.1)} initial="hidden" animate="show" style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 24, width: "100%" }}>
         {stats.map((s) => (
           <Motion.div key={s.label} variants={fadeUp} className="card-lift hero-stat-card">
-            <div className="stat-metric">{s.metric}</div>
-            <div className="stat-label">{s.label}</div>
+            <div className="stat-metric" style={{ color: C.green }}>{s.metric}</div>
+            <div className="stat-label" style={{ fontWeight: 600 }}>{s.label}</div>
             <div className="stat-sub">{s.sub}</div>
           </Motion.div>
         ))}
@@ -193,26 +196,25 @@ function HeroSection() {
 function SolutionSection() {
   const [ref, inView] = useReveal();
   const steps = [
-    { title: "Centraliser la veille", desc: "Tous vos textes, secteurs et favoris au même endroit." },
-    { title: "Qualifier l'impact", desc: "Repérez rapidement les changements à traiter en priorité." },
-    { title: "Suivre la conformité", desc: "Gardez une trace claire des décisions et obligations." },
+    { title: "Centralisez le Journal Officiel", desc: "Accédez instantanément aux derniers décrets et textes du JORA sans perdre de temps en recherches manuelles." },
+    { title: "Filtrez par impact business", desc: "Isolez uniquement les lois, taxes et obligations qui concernent directement votre secteur d'activité." },
+    { title: "Pilotez en équipe", desc: "Assignez les actions de mise en conformité à vos collaborateurs et suivez l'avancement en temps réel." },
   ];
 
   return (
     <section id="solution" className="section-padding" style={{ backgroundColor: C.offWhite, scrollMarginTop: 120 }}>
       <Motion.div ref={ref} className="container-wide" variants={stagger(0.1)} initial="hidden" animate={inView ? "show" : "hidden"} style={{ display: "flex", flexDirection: "column", gap: 80 }}>
         <Motion.div variants={fadeUp} style={{ textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 16 }}>
-          <h2 style={{ fontSize: "clamp(28px,3.5vw,44px)", fontWeight: 500 }}>Solution <span style={{ fontStyle: "italic", fontFamily: "'Libre Caslon Text', serif" }}>REGLO</span></h2>
-          <p style={{ color: C.dark80 }}>Une méthode simple pour passer de la veille à l'action.</p>
-          <a href="#pricing" className="pill-btn solution-cta">Voir les plans</a>
+          <h2 style={{ fontSize: "clamp(28px,3.5vw,44px)", fontWeight: 500 }}>La méthode <span style={{ fontStyle: "italic", fontFamily: "'Libre Caslon Text', serif" }}>REGLO</span></h2>
+          <p style={{ color: C.dark80, maxWidth: 600 }}>Transformez la contrainte réglementaire en un avantage stratégique grâce à un flux de travail fluide et automatisé.</p>
         </Motion.div>
         <Motion.div variants={stagger(0.08)} className="solution-steps-grid">
           {steps.map((step, index) => (
             <Motion.div key={step.title} variants={fadeUp} className="card-lift solution-step-card">
-              <div className="solution-step-number">{index + 1}</div>
+              <div className="solution-step-number" style={{ backgroundColor: C.celadon, color: C.green }}>{index + 1}</div>
               <div>
-                <h3 className="solution-step-title">{step.title}</h3>
-                <p className="solution-step-desc">{step.desc}</p>
+                <h3 className="solution-step-title" style={{ fontSize: 18, fontWeight: 600, marginBottom: 8 }}>{step.title}</h3>
+                <p className="solution-step-desc" style={{ color: C.dark80, fontSize: 14, lineHeight: "1.5" }}>{step.desc}</p>
               </div>
             </Motion.div>
           ))}
@@ -225,27 +227,27 @@ function SolutionSection() {
 function MarketingSection() {
   const [ref, inView] = useReveal();
   const features = [
-    { title: "Filtrage intelligent", desc: "Ne recevez que les décrets et lois qui impactent directement votre secteur.", icon: Filter },
-    { title: "Archive Numérique", desc: "Retrouvez n'importe quel texte historique en quelques secondes avec notre moteur.", icon: Archive },
-    { title: "Tableaux de Bord", desc: "Suivez votre état de conformité en temps réel grâce à nos indicateurs visuels.", icon: LayoutDashboard },
-    { title: "Alertes Collaboratives", desc: "Partagez les mises à jour avec votre équipe juridique instantanément.", icon: BellRing },
+    { title: "Filtres Sectoriels Intelligents", desc: "Éliminez le bruit visuel. Ne recevez que les textes de lois applicables à vos industries, finances ou ressources humaines.", icon: Filter },
+    { title: "Moteur de Recherche Historique", desc: "Retrouvez un décret ou un arrêté ministériel algérien en quelques secondes via notre moteur de recherche sémantique indexé.", icon: Archive },
+    { title: "Tableaux de Bord de Conformité", desc: "Visualisez d'un coup d'œil votre niveau de risque et l'état d'avancement des plans d'action juridiques de votre entreprise.", icon: LayoutDashboard },
+    { title: "Alertes Instantanées par Email", desc: "Soyez notifié dès la parution d'un texte critique contenant vos mots-clés stratégiques pour réagir avant vos concurrents.", icon: BellRing },
   ];
 
   return (
     <section id="features" className="section-padding" style={{ scrollMarginTop: 120 }}>
       <Motion.div ref={ref} className="container-wide" variants={stagger(0.1)} initial="hidden" animate={inView ? "show" : "hidden"} style={{ display: "flex", flexDirection: "column", gap: 80 }}>
         <div style={{ textAlign: "center", display: "flex", flexDirection: "column", gap: 16 }}>
-          <h2 style={{ fontSize: "clamp(28px,3.5vw,44px)", fontWeight: 500 }}>Fonctionnalités <span style={{ fontStyle: "italic", fontFamily: "'Libre Caslon Text', serif" }}>Clés</span></h2>
-          <p style={{ color: C.dark80 }}>Une boîte à outils complète pour votre département juridique.</p>
+          <h2 style={{ fontSize: "clamp(28px,3.5vw,44px)", fontWeight: 500 }}>Une plateforme pensée pour les <span style={{ fontStyle: "italic", fontFamily: "'Libre Caslon Text', serif" }}>Professionnels</span></h2>
+          <p style={{ color: C.dark80, maxWidth: 600, margin: "0 auto" }}>Tous les outils nécessaires pour sécuriser vos prises de décision et moderniser votre département juridique ou fiscal.</p>
         </div>
         <div className="features-grid" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24 }}>
           {features.map((f) => {
             const Icon = f.icon;
             return (
               <Motion.div key={f.title} variants={fadeUp} className="card-lift" style={{ background: C.light, border: `1px solid ${C.dark10}`, padding: 32, borderRadius: 20 }}>
-                <div className="feature-icon"><Icon size={21} strokeWidth={2.2} /></div>
-                <h3 style={{ marginBottom: 8 }}>{f.title}</h3>
-                <p style={{ color: C.dark80, fontSize: 14 }}>{f.desc}</p>
+                <div className="feature-icon" style={{ color: C.green, marginBottom: 16 }}><Icon size={24} strokeWidth={2.2} /></div>
+                <h3 style={{ marginBottom: 12, fontSize: 18, fontWeight: 600 }}>{f.title}</h3>
+                <p style={{ color: C.dark80, fontSize: 14, lineHeight: "1.6" }}>{f.desc}</p>
               </Motion.div>
             );
           })}
@@ -280,51 +282,73 @@ function InfoModal({ title, children, onClose }) {
 
 function PricingSection() {
   const plans = [
-    { name: "Starter", price: "Gratuit", desc: "Pour découvrir REGLO à petite échelle.", features: ["Recherche simple JORA", "3 alertes mots-clés", "Accès Web"], popupIntro: "Starter vous permet de tester les bases de REGLO sans engagement.", popupBestFor: "Idéal pour un utilisateur seul qui veut explorer les textes officiels et créer quelques alertes.", popupNextStep: "Connectez-vous pour commencer avec un accès de démonstration." },
-    { name: "Pro", price: "0 DZD", desc: "Pour une équipe qui veut structurer sa veille.", features: ["Alertes illimitées", "Analyse d'impact", "Support prioritaire", "Accès à l'application mobile"], popupIntro: "Accompagnement REGLO pour adapter les alertes à votre activité.", popupBestFor: "Idéal pour une PME, un service juridique ou une équipe conformité qui veut gagner du temps sans configuration lourde.", popupNextStep: "Contactez-nous avec votre secteur d'activité et le nombre d'utilisateurs souhaité. Nous vous guidons vers la bonne configuration.", popular: true },
-    { name: "Entreprise", price: "0 DZD", desc: "Pour les organisations avec plusieurs équipes.", features: ["Multi-utilisateurs", "Connexion avec outils internes", "Audit de conformité", "Conseiller dédié"], popupIntro: "Une solution sur mesure adaptées à votre organisation et vos équipes.", popupBestFor: "Idéal pour les groupes, directions multi-sites ou structures qui ont besoin d'un accompagnement dédié.", popupNextStep: "Planifiez un échange pour définir le périmètre, les accès, les responsabilités et le niveau d'accompagnement attendu." },
+    { 
+      name: "Starter", 
+      price: "Démonstration", 
+      desc: "Idéal pour découvrir l'interface et tester notre moteur de recherche.", 
+      features: ["Recherche simple JORA", "Inviter 2 collaborateurs", "Accès complet aux archives"], 
+      popupIntro: "L'accès Starter vous permet de valider la puissance de REGLO pour vos besoins quotidiens.", 
+      popupBestFor: "Parfait pour un juriste indépendant ou une start-up souhaitant automatiser ses premières recherches.", 
+      popupNextStep: "Créez votre compte en quelques clics pour démarrer le test gratuit.",
+      btnText: "Démarrer l'essai"
+    },
+    { 
+      name: "Corporate", 
+      price: "Sur Mesure", 
+      desc: "Destiné aux PME et services juridiques exigeants.", 
+      features: ["Alertes intelligentes illimitées", "Filtrage multicritères par secteur", "Analyse d'impact réglementaire", "Support client prioritaire"], 
+      popupIntro: "Bénéficiez d'une configuration personnalisée selon la taille et le secteur de votre entreprise.", 
+      popupBestFor: "Idéal pour les Responsables Juridiques, DRH et DAF qui gèrent des équipes et doivent garantir une conformité sans faille.", 
+      popupNextStep: "Contactez notre équipe projet pour obtenir une démonstration personnalisée et adapter l'outil à votre entreprise.", 
+      popular: true,
+      btnText: "Demander une Démo"
+    },
+    { 
+      name: "Institutionnel & Groupe", 
+      price: "Grand Compte", 
+      desc: "Conçu pour les grandes structures et organisations multi-filiales.", 
+      features: ["Gestion multi-utilisateurs", "Intégration API avec vos outils", "Rapports d'audit de conformité", "Conseiller dédié & Onboarding"], 
+      popupIntro: "Une infrastructure dédiée pour monitorer le risque légal à grande échelle.", 
+      popupBestFor: "Idéal pour les holdings, groupes industriels, banques ou institutions publiques ayant des flux réglementaires massifs.", 
+      popupNextStep: "Planifiez un échange technique pour cadrer vos besoins d'intégration et déployer la solution.",
+      btnText: "Contacter l'équipe"
+    },
   ];
   const [selectedPlan, setSelectedPlan] = useState(null);
 
   return (
     <section id="pricing" className="section-padding container-wide" style={{ scrollMarginTop: 120 }}>
       <div style={{ textAlign: "center", marginBottom: 60 }}>
-        <h2 style={{ fontSize: "clamp(28px,3.5vw,44px)", fontWeight: 500 }}>Tarification <span style={{ fontStyle: "italic", fontFamily: "'Libre Caslon Text', serif" }}>adaptée</span></h2>
-        <p style={{ color: C.dark80, marginTop: 12 }}>Les paiements ne sont pas encore activés dans ce prototype.</p>
+        <h2 style={{ fontSize: "clamp(28px,3.5vw,44px)", fontWeight: 500 }}>Des solutions adaptées à vos <span style={{ fontStyle: "italic", fontFamily: "'Libre Caslon Text', serif" }}>ambitions</span></h2>
+        <p style={{ color: C.dark80, marginTop: 12, maxWidth: 600, margin: "12px auto 0" }}>Plateforme en phase de pré-lancement. Découvrez nos offres exclusives réservées aux premiers utilisateurs de notre prototype.</p>
       </div>
       <div className="pricing-grid" style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", gap: 24 }}>
         {plans.map((p) => (
           <Motion.div key={p.name} whileHover={{ y: -5 }} style={{ background: p.popular ? C.dark : C.light, color: p.popular ? C.light : C.dark, border: `1px solid ${C.dark10}`, padding: 32, borderRadius: 20, display: "flex", flexDirection: "column", gap: 20 }}>
-            <p style={{ fontWeight: 600, color: C.green }}>{p.name}</p>
-            <div style={{ fontSize: 32, fontWeight: 700 }}>{p.price}</div>
-            <p style={{ fontSize: 14, opacity: 0.8 }}>{p.desc}</p>
-            <button type="button" onClick={() => setSelectedPlan(p)} style={{ background: C.green, color: C.light, padding: "12px", borderRadius: 8, fontWeight: 600 }}>Choisir ce plan</button>
-            <ul style={{ listStyle: "none", fontSize: 14, display: "flex", flexDirection: "column", gap: 10 }}>
-              {p.features.map(f => <li key={f}>✓ {f}</li>)}
+            <p style={{ fontWeight: 600, color: p.popular ? C.yellow : C.green, fontSize: 14, uppercase: "true" }}>{p.name}</p>
+            <div style={{ fontSize: 28, fontWeight: 700 }}>{p.price}</div>
+            <p style={{ fontSize: 14, opacity: 0.8, minHeight: 42 }}>{p.desc}</p>
+            <button type="button" onClick={() => setSelectedPlan(p)} style={{ background: p.popular ? C.green : C.dark, color: C.light, padding: "12px", borderRadius: 8, fontWeight: 600, border: "none", cursor: "pointer" }}>{p.btnText}</button>
+            <ul style={{ listStyle: "none", fontSize: 14, display: "flex", flexDirection: "column", gap: 12, marginTop: 10, padding: 0 }}>
+              {p.features.map(f => <li key={f} style={{ display: "flex", gap: 8, alignItems: "flex-start" }}><span>✓</span> {f}</li>)}
             </ul>
           </Motion.div>
         ))}
       </div>
       {selectedPlan && (
-        <InfoModal title={`Plan ${selectedPlan.name}`} onClose={() => setSelectedPlan(null)}>
-          <p>{selectedPlan.popupIntro}</p>
-          <div>
-            <h3 style={{ color: C.dark, fontSize: 16, marginBottom: 8 }}>Ce que vous obtenez</h3>
-            <ul style={{ paddingLeft: 18 }}>
-              {selectedPlan.features.map((feature) => <li key={feature}>{feature}</li>)}
-            </ul>
+        <InfoModal title={`Formule ${selectedPlan.name}`} onClose={() => setSelectedPlan(null)}>
+          <p style={{ fontSize: 15, lineHeight: "1.6", color: C.dark80 }}>{selectedPlan.popupIntro}</p>
+          <div style={{ marginTop: 16 }}>
+            <h3 style={{ color: C.dark, fontSize: 16, mountaineer: 600, marginBottom: 6 }}>Pour qui ?</h3>
+            <p style={{ fontSize: 14, color: C.dark80 }}>{selectedPlan.popupBestFor}</p>
           </div>
-          <div>
-            <h3 style={{ color: C.dark, fontSize: 16, marginBottom: 8 }}>Pour qui ?</h3>
-            <p>{selectedPlan.popupBestFor}</p>
+          <div style={{ marginTop: 16 }}>
+            <h3 style={{ color: C.dark, fontSize: 16, mountaineer: 600, marginBottom: 6 }}>Prochaine étape</h3>
+            <p style={{ fontSize: 14, color: C.dark80 }}>{selectedPlan.popupNextStep}</p>
           </div>
-          <div>
-            <h3 style={{ color: C.dark, fontSize: 16, marginBottom: 8 }}>Prochaine étape</h3>
-            <p>{selectedPlan.popupNextStep}</p>
-          </div>
-          <div className="modal-actions">
-            <a href="/login" className="pill-btn modal-primary-action">Accéder à la plateforme</a>
-            <button type="button" className="modal-secondary-action" onClick={() => setSelectedPlan(null)}>Fermer</button>
+          <div className="modal-actions" style={{ marginTop: 24, display: "flex", gap: 12 }}>
+            <a href="/login" className="pill-btn modal-primary-action" style={{ backgroundColor: C.green, color: C.light, padding: "10px 20px", borderRadius: 8, fontWeight: 600, textDecoration: "none" }}>Accéder à la démo</a>
+            <button type="button" className="modal-secondary-action" onClick={() => setSelectedPlan(null)} style={{ background: "transparent", border: `1px solid ${C.dark10}`, padding: "10px 20px", borderRadius: 8, cursor: "pointer" }}>Fermer</button>
           </div>
         </InfoModal>
       )}
@@ -335,21 +359,22 @@ function PricingSection() {
 function FaqSection() {
   const [open, setOpen] = useState(null);
   const faqs = [
-    { q: "Quelles sources sont surveillées ?", a: "Nous surveillons en priorité le Journal Officiel (JORA), ainsi que les sites des ministères et autorités de régulation algériennes." },
-    { q: "Comment fonctionnent les alertes ?", a: "Vous définissez des mots-clés ou des thématiques. Dès qu'un texte correspondant est publié, vous recevez un email et une notification push." },
-    { q: "Puis-je exporter mes rapports ?", a: "Oui, tous vos suivis de conformité peuvent être exportés en PDF ou Excel pour vos audits internes." },
+    { q: "Quelles sont les sources suivies par REGLO ?", a: "REGLO suit en continu le Journal Officiel de la République Algérienne (JORA) ainsi que les publications officielles des principaux ministères sectoriels et autorités de régulation." },
+    { q: "Comment l'alerte intelligente m'évite-t-elle de tout lire ?", a: "Grâce à notre système de filtrage, vous configurez vos thématiques cibles (ex: Code des investissements, taxes douanières). Dès qu'un texte correspondant paraît, vous recevez une alerte ciblée avec un résumé de l'impact." },
+    { q: "Puis-je utiliser REGLO pour réaliser des audits ou rapports de conformité ?", a: "Tout à fait. La plateforme intègre des outils de suivi qui vous permettent d'exporter l'historique de vos textes sauvegardés et le statut de vos actions au format PDF ou Excel pour vos réunions ou audits de certification." },
   ];
 
   return (
     <section className="section-padding container-wide">
-      <h2 style={{ textAlign: "center", marginBottom: 48 }}>Questions Fréquentes</h2>
+      <h2 style={{ textAlign: "center", marginBottom: 12, fontSize: "clamp(28px,3.5vw,44px)", fontWeight: 500 }}>Questions Fréquentes</h2>
+      <p style={{ textAlign: "center", color: C.dark80, marginBottom: 48 }}>Tout ce que vous devez savoir pour démarrer sereinement.</p>
       <div style={{ maxWidth: 700, margin: "0 auto" }}>
         {faqs.map((f, i) => (
-          <div key={i} style={{ borderBottom: `1px solid ${C.dark10}`, padding: "16px 0", cursor: "pointer" }} onClick={() => setOpen(open === i ? null : i)}>
-            <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 500 }}>{f.q} <span>{open === i ? "−" : "+"}</span></div>
+          <div key={i} style={{ borderBottom: `1px solid ${C.dark10}`, padding: "20px 0", cursor: "pointer" }} onClick={() => setOpen(open === i ? null : i)}>
+            <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 600, fontSize: 16, color: C.dark }}>{f.q} <span style={{ color: C.green }}>{open === i ? "−" : "+"}</span></div>
             <AnimatePresence>
               {open === i && (
-                <Motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} style={{ overflow: "hidden", color: C.dark80, marginTop: 10, fontSize: 15 }}>{f.a}</Motion.div>
+                <Motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} style={{ overflow: "hidden", color: C.dark80, marginTop: 12, fontSize: 15, lineHeight: "1.6" }}>{f.a}</Motion.div>
               )}
             </AnimatePresence>
           </div>
@@ -367,26 +392,26 @@ function Footer() {
     <>
       <footer style={{ backgroundColor: C.dark, padding: "60px 24px", color: C.light80, textAlign: "center" }}>
         <div className="container-wide" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 20 }}>
-          <span style={{ fontWeight: 600, color: C.light }}>REGLO©</span>
-          <p>© {currentYear} Projet de Graduation - Université d'Oran 1.</p>
+          <span style={{ fontWeight: 600, color: C.light, fontSize: 18 }}>REGLO©</span>
+          <p style={{ fontSize: 14 }}>© {currentYear} REGLO. Plateforme de veille réglementaire algorithmique.</p>
           <div style={{ display: "flex", gap: 20 }}>
-            <button type="button" onClick={() => setModal("privacy")} style={{ background: "transparent", color: "inherit", padding: 0, fontSize: 14 }}>Confidentialité</button>
-            <button type="button" onClick={() => setModal("legal")} style={{ background: "transparent", color: "inherit", padding: 0, fontSize: 14 }}>Mentions légales</button>
+            <button type="button" onClick={() => setModal("privacy")} style={{ background: "transparent", border: "none", color: "inherit", padding: 0, fontSize: 14, cursor: "pointer" }}>Confidentialité</button>
+            <button type="button" onClick={() => setModal("legal")} style={{ background: "transparent", border: "none", color: "inherit", padding: 0, fontSize: 14, cursor: "pointer" }}>Mentions légales</button>
           </div>
         </div>
       </footer>
       {modal === "privacy" && (
-        <InfoModal title="Confidentialité" onClose={() => setModal(null)}>
-          <p>REGLO utilise les informations fournies dans ce prototype uniquement pour permettre la connexion, présenter les fonctionnalités et répondre aux demandes liées à la démonstration.</p>
-          <p>Aucun paiement n'est traité sur cette page. Les données de contact ne sont pas vendues ni partagées avec des tiers commerciaux.</p>
-          <p>Vous pouvez demander la modification ou la suppression des informations de test en contactant l'équipe projet REGLO.</p>
+        <InfoModal title="Politique de Confidentialité" onClose={() => setModal(null)}>
+          <p style={{ marginBottom: 10 }}>REGLO s'engage à protéger l'ensemble des données collectées au sein de ce prototype à des fins d'évaluation universitaire et de démonstration technique.</p>
+          <p style={{ marginBottom: 10 }}>Aucune coordonnée ou information professionnelle saisie dans le cadre des tests n'est partagée, vendue ou exploitée de manière commerciale auprès de tiers.</p>
+          <p>Pour modifier ou demander la suppression définitive de vos données de test, veuillez contacter directement l'équipe de développement du projet REGLO.</p>
         </InfoModal>
       )}
       {modal === "legal" && (
-        <InfoModal title="Mentions légales" onClose={() => setModal(null)}>
-          <p>REGLO est une plateforme prototype de veille réglementaire réalisée dans un cadre académique.</p>
-          <p>Les informations affichées servent à illustrer le fonctionnement du service. Elles ne remplacent pas une analyse professionnelle ni un avis juridique.</p>
-          <p>Les textes officiels, marques et sources citées restent la propriété de leurs détenteurs respectifs.</p>
+        <InfoModal title="Mentions Légales" onClose={() => setModal(null)}>
+          <p style={{ marginBottom: 10 }}><strong>Nature du projet :</strong> REGLO est une application SaaS prototype développée dans un cadre strictement académique pour l'obtention du diplôme de fin d'études à l'Université d'Oran 1.</p>
+          <p style={{ marginBottom: 10 }}><strong>Contenu informatif :</strong> Les données juridiques et extraits du JORA affichés ont un but purement démonstratif de l'interface utilisateur. Ils ne constituent en aucun cas un conseil juridique formel ou une publication de substitution officielle.</p>
+          <p>Les marques, logos et sources publiques citées restent l'entière propriété exclusive des institutions de la République Algérienne.</p>
         </InfoModal>
       )}
     </>
