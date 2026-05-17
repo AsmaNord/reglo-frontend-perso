@@ -1,7 +1,10 @@
 import axios from 'axios';
 
+// REMPLACEMENT par ton URL officielle Render de production
+const RENDER_BACKEND_URL = 'https://reglo-backend.onrender.com'; 
+
 const axiosInstance = axios.create({
-    baseURL: 'http://127.0.0.1:8000/api/',
+    baseURL: `${RENDER_BACKEND_URL}/api/`,
 });
 
 // 1. Intercepteur de REQUÊTE
@@ -13,13 +16,13 @@ axiosInstance.interceptors.request.use((config) => {
     return config;
 }, (error) => Promise.reject(error));
 
-// 2. NOUVEAU : Intercepteur de RÉPONSE
+// 2. Intercepteur de RÉPONSE
 axiosInstance.interceptors.response.use(
     (response) => response,
     async (error) => {
         const originalRequest = error.config;
 
-        console.log("ERREUR DÉTECTÉE :", error.response?.status); // Vérifie si on capte bien le 401
+        console.log("ERREUR DÉTECTÉE :", error.response?.status);
 
         if ((error.response?.status === 401 || error.response?.status === 403) && !originalRequest._retry) {
             originalRequest._retry = true;
@@ -29,8 +32,8 @@ axiosInstance.interceptors.response.use(
                 const refreshToken = localStorage.getItem('refresh_token');
                 console.log("REFRESH TOKEN UTILISÉ :", refreshToken);
 
-                // Utilise AXIOS (le module de base) ici pour éviter de boucler sur l'intercepteur
-                const res = await axios.post('http://127.0.0.1:8000/api/token/refresh/', {
+                // REMPLACEMENT CI-DESSOUS de l'URL locale pour le rafraîchissement du Token
+                const res = await axios.post(`${RENDER_BACKEND_URL}/api/token/refresh/`, {
                     refresh: refreshToken,
                 });
 
