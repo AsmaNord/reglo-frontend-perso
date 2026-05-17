@@ -192,7 +192,19 @@ EMAIL_HOST = os.getenv("EMAIL_HOST", "")
 EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
-EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS", "true").lower() in {"1", "true", "yes"}
+
+# MODIFICATION : Gestion dynamique TLS / SSL selon le port configuré
+EMAIL_USE_TLS = (
+    os.getenv("EMAIL_USE_TLS", "true").lower() in {"1", "true", "yes"}
+    if os.getenv("EMAIL_PORT") != "464" and os.getenv("EMAIL_PORT") != "465"
+    else False
+)
+EMAIL_USE_SSL = os.getenv("EMAIL_USE_SSL", "false").lower() in {
+    "1",
+    "true",
+    "yes",
+} or os.getenv("EMAIL_PORT") in {"464", "465"}
+
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "noreply@reglo.local")
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
 FREE_LICENSE_MAX_COMPANY_USERS = int(os.getenv("FREE_LICENSE_MAX_COMPANY_USERS", "3"))
