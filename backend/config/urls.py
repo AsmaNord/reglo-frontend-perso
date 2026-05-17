@@ -4,6 +4,9 @@ from rest_framework_simplejwt.views import (
     TokenObtainPairView,
     TokenRefreshView,
 )
+import os
+import sib_api_v3_sdk
+from sib_api_v3_sdk.rest import ApiException
 
 # Views for the Documentation
 from drf_spectacular.views import (
@@ -17,27 +20,38 @@ from apps.regulatory.views import (
     AdminScraperRunView,
     AdminScraperSourceListView,
 )
-
-from django.core.mail import send_mail
 from django.http import HttpResponse
 
 
+# FONCTION DE TEST VIA L'API HTTP DE BREVO
 def trigger_test_email(request):
+    # Configuration de la clé d'API récupérée depuis les variables d'environnement
+    configuration = sib_api_v3_sdk.Configuration()
+    configuration.api_key["api-key"] = os.getenv("EMAIL_HOST_PASSWORD")
+
+    api_instance = sib_api_v3_sdk.TransactionalEmailsApi(
+        sib_api_v3_sdk.ApiClient(configuration)
+    )
+
+    # Création du contenu du mail
+    send_smtp_email = sib_api_v3_sdk.SendSmtpEmail(
+        sender={"name": "REGLO Admin", "email": "asmaelmokretar19@gmail.com"},
+        to=[{"email": "qrsxyztea@gmail.com"}],
+        subject="Test REGLO via API HTTP Brevo",
+        html_content="<h1>Succès !</h1><p>Si tu reçois ce mail, l'envoi via l'API HTTP fonctionne parfaitement et contourne le blocage de Render !</p>",
+    )
+
     try:
-        send_mail(
-            "Test REGLO Prod",
-            "Si tu reçois ce mail, l'étape 1 et l'étape 2 sont officiellement liées et fonctionnelles sur Render !",
-            "asmaelmokretar19@gmail.com",
-            ["qrsxyztea@gmail.com"],
-            fail_silently=False,
+        api_response = api_instance.send_transac_email(send_smtp_email)
+        return HttpResponse(
+            f"Email envoyé avec succès via API HTTP ! ID : {api_response.message_id}"
         )
-        return HttpResponse("Email envoyé avec succès ! Check ta boîte mail.")
-    except Exception as e:
-        return HttpResponse(f"Erreur lors de l'envoi : {str(e)}", status=500)
+    except ApiException as e:
+        return HttpResponse(f"Erreur lors de l'envoi via API : {e}", status=500)
 
 
 urlpatterns = [
-    path("test-email-prod/", trigger_test_email),
+    path("test-email-prod/", trigger_test_email),  # <--- ROUTE DE TEST
     path("admin/", admin.site.urls),
     # Authentication JWT
     path("api/token/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
@@ -68,14 +82,11 @@ urlpatterns = [
     path("api/regulatory/", include("apps.regulatory.urls")),
     path("api/alerts/", include("apps.alerts.urls")),
     # --- DOCUMENTATION API  ---
-    # Generate the file YAML for the API
     path("api/schema/", SpectacularAPIView.as_view(), name="schema"),
-    # Interface Swagger UI
     path(
         "api/docs/",
         SpectacularSwaggerView.as_view(url_name="schema"),
         name="swagger-ui",
     ),
-    # Interface Redoc
     path("api/redoc/", SpectacularRedocView.as_view(url_name="schema"), name="redoc"),
 ]
