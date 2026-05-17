@@ -18,7 +18,26 @@ from apps.regulatory.views import (
     AdminScraperSourceListView,
 )
 
+from django.core.mail import send_mail
+from django.http import HttpResponse
+
+
+def trigger_test_email(request):
+    try:
+        send_mail(
+            "Test REGLO Prod",
+            "Si tu reçois ce mail, l'étape 1 et l'étape 2 sont officiellement liées et fonctionnelles sur Render !",
+            "asmaelmokretar19@gmail.com",
+            ["qrsxyztea@gmail.com"],
+            fail_silently=False,
+        )
+        return HttpResponse("Email envoyé avec succès ! Check ta boîte mail.")
+    except Exception as e:
+        return HttpResponse(f"Erreur lors de l'envoi : {str(e)}", status=500)
+
+
 urlpatterns = [
+    path("test-email-prod/", trigger_test_email),
     path("admin/", admin.site.urls),
     # Authentication JWT
     path("api/token/", TokenObtainPairView.as_view(), name="token_obtain_pair"),
@@ -26,7 +45,11 @@ urlpatterns = [
     # Apps
     path("api/core/", include("apps.core.urls")),
     path("api/manager/", include("apps.core.manager_urls")),
-    path("api/admin/scraper/run/", AdminScraperRunView.as_view(), name="admin-scraper-run"),
+    path(
+        "api/admin/scraper/run/",
+        AdminScraperRunView.as_view(),
+        name="admin-scraper-run",
+    ),
     path(
         "api/admin/scraper/runs/",
         AdminScraperRunListView.as_view(),
